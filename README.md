@@ -6,7 +6,7 @@ A security scanner for AI agent **plugins** (Claude Code, Bob, Codex, GitHub Cop
 
 PluginSpector is an independent community project. It is not affiliated with or endorsed by Anthropic, OpenAI, GitHub, Google or IBM.
 
-Status: 0.1.2. See the [changelog](CHANGELOG.md).
+Status: 0.2.0. See the [changelog](CHANGELOG.md).
 
 ## Install
 
@@ -31,7 +31,15 @@ Scan a plugin folder for the clients you use:
 uvx pluginspector scan ./my-plugin --platform claude,bob
 ```
 
-The target can also be an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git URL (`https://github.com/owner/repo#ref`), or a marketplace repository, which scans every plugin it lists. Add `--format json` for the full report, and `--fail-on high` to fail a CI job on any finding of high severity or worse.
+The target can also be an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git URL (`https://github.com/owner/repo#ref`), a marketplace repository, which scans every plugin it lists, a published package (`npm:<name>`, `pypi:<name>`) or an MCP Registry entry (`registry:<owner>/<name>`, or a snapshot file).
+
+Check the plugin's dependencies for known vulnerabilities (OSV), or analyze their code in an isolated process. Both are off by default: a plain scan makes no network requests.
+
+```sh
+uvx pluginspector scan ./my-plugin --online                 # look dependencies up in OSV.dev
+uvx pluginspector scan ./my-plugin --osv-db ./osv-snapshot  # offline, from an OSV export
+uvx pluginspector scan ./my-plugin --inspect-dependencies   # also scan the dependencies' code
+``` Add `--format json` for the full report, and `--fail-on high` to fail a CI job on any finding of high severity or worse.
 
 Check everything already installed on this machine:
 

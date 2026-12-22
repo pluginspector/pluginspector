@@ -19,7 +19,13 @@ pluginspector scan [OPTIONS] TARGET
 ```
 
 `TARGET` is a folder, a single file, an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git
-URL (`https://host/owner/repo`, optionally `#ref`), or a marketplace repository.
+URL (`https://host/owner/repo`, optionally `#ref`), a marketplace repository, or a published
+package: `npm:<name>[@<version>]` or `pypi:<name>[==<version>]` (needs `--online`; the archive
+is checked against the registry's digest and unpacked, never installed or run), or MCP Registry
+servers: `registry:<snapshot>.json` (the registry API's `{"servers": [...]}` or a list of
+`server.json` objects; each server is one report) or `registry:<owner>/<name>` (looked up on
+registry.modelcontextprotocol.io; needs `--online`). A server is turned into a portable plugin
+whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 
 | Option | Meaning |
 |---|---|
@@ -30,7 +36,10 @@ URL (`https://host/owner/repo`, optionally `#ref`), or a marketplace repository.
 | `--recursive` | Treat each subdirectory of `TARGET` as one plugin. |
 | `--max-plugins N` | Stop after N plugins (marketplaces, `--recursive`). Default 100. |
 | `--exclude GLOB` | Skip matching paths. Repeatable. |
-| `--follow-sources` | Clone the remote repositories a marketplace lists. Off by default: remote sources are listed, not fetched. |
+| `--follow-sources` | Clone the remote repositories a marketplace lists (and, with `--online`, download its npm sources). Off by default: remote sources are listed and checked for pinning, not fetched. |
+| `--online` | Look the plugin's pinned dependencies up in [OSV.dev](https://osv.dev) for known vulnerabilities (rule SU1). Sends package names and versions only; advisories are cached for 24 hours. Without it, dependencies are listed in the report but not checked. |
+| `--osv-db PATH` | Use an offline OSV snapshot instead of OSV.dev: a folder with `npm/all.zip` and `PyPI/all.zip` as published at `https://osv-vulnerabilities.storage.googleapis.com/<ecosystem>/all.zip` (or those zips extracted to `<ecosystem>/*.json`). Default: `PLUGINSPECTOR_OSV_DB_PATH`. |
+| `--inspect-dependencies` | Download the plugin's pinned npm and PyPI dependencies (lockfile versions first, at most 200), check each against the registry's digest, and analyze their code with the code, secrets and signature rules (rule SU8). Implies `--online`. The archives are unpacked and analyzed in a separate process that cannot open network connections or start programs: an audit hook in every case, plus a network namespace on Linux (when the kernel allows one) or `sandbox-exec` on macOS. When only the audit hook was available the report says so (`isolation_reduced`). Nothing is installed or run. |
 | `--fail-on SEVERITY` | Exit 1 if any active finding is at or above `low`, `medium`, `high` or `critical`. |
 | `--fail-on-incomplete` | Exit 1 if any part of a plugin could not be analyzed. |
 | `--min-coverage X` | Exit 1 if less than this share (0.0–1.0) of a plugin's files was analyzed. |
@@ -86,4 +95,6 @@ The two built-in gates (score above 50, active CRITICAL) always apply, so a plai
 | Variable | Used by | Meaning |
 |---|---|---|
 | `PLUGINSPECTOR_BINARY` | npm launcher | Run this binary instead of downloading one. |
-| `XDG_CACHE_HOME` | npm launcher | Cache root for downloaded binaries. |
+| `PLUGINSPECTOR_OSV_DB_PATH` | `scan` | Default for `--osv-db`. |
+| `PLUGINSPECTOR_SIGNATURES_DIR` | `scan` | A folder of extra YARA rules (`*.yar`) to match with the built-in pack (rule SG1). See [shared/signatures](../shared/signatures/README.md). |
+| `XDG_CACHE_HOME` | npm launcher, `scan --online` | Cache root for downloaded binaries and OSV advisories (default `~/.cache`). |

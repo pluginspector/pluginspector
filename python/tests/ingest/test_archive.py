@@ -68,3 +68,14 @@ def test_member_count_cap(tmp_path: Path) -> None:
     a = _zip(tmp_path / "p.zip", {f"f{i}": b"x" for i in range(4)})
     with pytest.raises(IngestError, match="too many members"):
         extract_archive(a, tmp_path / "out", IngestLimits(max_files=3))
+
+
+def test_truncated_tar_is_an_ingest_error(tmp_path: Path) -> None:
+    import tarfile
+
+    info = tarfile.TarInfo("package/huge.bin")
+    info.size = 1024**3  # the header promises 1 GiB; the file ends right after it
+    archive = tmp_path / "a.tgz"
+    archive.write_bytes(info.tobuf(format=tarfile.GNU_FORMAT))
+    with pytest.raises(IngestError, match="not a valid tar archive"):
+        extract_archive(archive, tmp_path / "out", IngestLimits())

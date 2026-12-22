@@ -8,6 +8,7 @@
 # pluginspector/_shared, where pluginspector._paths.shared_dir() looks when sys.frozen is set.
 # The tree-sitter grammars are compiled extension modules: collect_all picks up their
 # shared libraries so the frozen parser loads the same grammars as the wheel.
+# yara (yara-python) is one compiled extension module; the signature pack ships in shared/.
 # ruff: noqa
 from pathlib import Path
 
@@ -17,7 +18,7 @@ ROOT = Path(SPECPATH).resolve().parent.parent  # noqa: F821 - SPECPATH is set by
 
 datas = [(str(ROOT / "shared"), "pluginspector/_shared")]
 binaries = []
-hiddenimports = []
+hiddenimports = ["yara"]
 for pkg in ("tree_sitter", "tree_sitter_bash", "tree_sitter_javascript", "tree_sitter_typescript"):
     d, b, h = collect_all(pkg)
     datas += d

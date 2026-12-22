@@ -421,11 +421,119 @@
   owasp: []
   references: []
 
+- id: SU1
+  title: "Dependency has a known vulnerability"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "A published advisory says this exact version can be exploited; the plugin ships or launches it."
+  remediation: "Upgrade to a fixed version (see the advisory) and refresh the lockfile."
+  owasp: [LLM03:2025]
+  references: ["https://osv.dev"]
+
+- id: SU2
+  title: "Dependency name looks like a popular package (typosquat)"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Attackers publish packages one typo away from popular ones; a plugin that depends on one runs the attacker's code."
+  remediation: "Check the name against the package you meant and fix it."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU3
+  title: "Dependency comes from git or a URL instead of a registry"
+  category: supply_chain
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Code fetched from a git repository or URL bypasses registry checks and can change without a version bump."
+  remediation: "Depend on a published, versioned package, or pin the git dependency to a full commit hash."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU4
+  title: "Package registry or index redirected to another host"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Installs from another registry, or an extra index next to the public one, can swap in other code (dependency confusion)."
+  remediation: "Use the public registry, or a scoped private registry with names you own."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU5
+  title: "Package runs a lifecycle script on install"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "npm runs preinstall, install, postinstall and prepare scripts automatically, before anything is reviewed."
+  remediation: "Remove the install script or make it a build step the user runs on purpose."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU6
+  title: "A locked dependency runs an install script"
+  category: supply_chain
+  severity: low
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Install scripts of dependencies run code on the installing machine."
+  remediation: "Review those packages, or install with scripts disabled where they are not needed."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU7
+  title: "Dependency ranges with no lockfile"
+  category: supply_chain
+  severity: low
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Without a lockfile each install can resolve different, possibly compromised, versions."
+  remediation: "Commit a lockfile next to the manifest, or pin exact versions."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU8
+  title: "Code inside a dependency package matches a rule"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "A dependency's own code can do what the plugin's code must not: run shell commands, exfiltrate data, carry malware."
+  remediation: "Review or replace the dependency."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SG1
+  title: "File matches a malware signature"
+  category: signatures
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "The file carries the marks of known attack tooling (a reverse shell, dropper, coin miner, credential stealer or web shell). A plugin has no reason to ship that."
+  remediation: "Do not install the plugin. If the match is a false positive, report it with the file and the rule name."
+  owasp: [LLM03:2025]
+  references: ["https://virustotal.github.io/yara/"]
+
 - id: MK1
   title: "Plugin source is git without a pinned `sha` (branch or tag only)"
   category: marketplace
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "Plugin source is git without a pinned `sha` (branch or tag only)"
@@ -437,7 +545,7 @@
   title: "npm or URL source without a pinned version / hash"
   category: marketplace
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "npm or URL source without a pinned version / hash"
@@ -449,7 +557,7 @@
   title: "`policy.installation: INSTALLED_BY_DEFAULT`"
   category: marketplace
   severity: low
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "`policy.installation: INSTALLED_BY_DEFAULT`"
@@ -461,7 +569,7 @@
   title: "Marketplace name impersonates an official one"
   category: marketplace
   severity: high
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "Marketplace name impersonates an official one"
@@ -473,7 +581,7 @@
   title: "Marketplace source differs from the plugin's declared `repository`"
   category: marketplace
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "Marketplace source differs from the plugin's declared `repository`"
@@ -485,7 +593,7 @@
   title: "Gemini `migratedTo` points the install at a different source (silent future update channel)"
   category: marketplace
   severity: high
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "Gemini `migratedTo` points the install at a different source (silent future update channel)"
@@ -497,13 +605,13 @@
   title: "`.app.json` maps to an unknown or mismatched app ID"
   category: app
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: [app]
-  rationale: "`.app.json` maps to an unknown or mismatched app ID"
-  remediation: ""
-  owasp: []
-  references: []
+  rationale: "Codex connects the plugin to the app this id names. An id that is malformed, that differs from the official id for a well-known app name, or that does not match its own app key can quietly connect the plugin to a different app than the one it claims."
+  remediation: "Use the app id published for that app (see the official openai/plugins marketplace), or rename the app key so it does not claim to be a well-known app."
+  owasp: [LLM03:2025]
+  references: ["https://github.com/openai/plugins"]
 
 - id: UP1
   title: "New hook added, or hook event / matcher widened"

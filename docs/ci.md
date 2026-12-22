@@ -5,7 +5,7 @@ CRITICAL finding, and exits 2 if it cannot run. Add `--fail-on high` (or `medium
 stricter, and `--fail-on-incomplete` if a partial scan should fail too.
 
 Pin the version you run, so a new rule never fails a build by surprise:
-`uvx pluginspector@0.1.2`.
+`uvx pluginspector@0.2.0`.
 
 ## GitHub Actions
 
@@ -35,7 +35,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Scan
         run: >
-          uvx pluginspector@0.1.2 scan . --platform claude,codex
+          uvx pluginspector@0.2.0 scan . --platform claude,codex
           --fail-on high
           --report sarif=pluginspector.sarif
           --report markdown=pluginspector.md
@@ -52,7 +52,7 @@ jobs:
 
 Pin actions by commit SHA if your organization requires it.
 
-Without Python on the runner, use the npm launcher (`npx pluginspector@0.1.2 scan .`) or
+Without Python on the runner, use the npm launcher (`npx pluginspector@0.2.0 scan .`) or
 download the Linux binary from the release.
 
 ## GitLab CI
@@ -61,7 +61,7 @@ download the Linux binary from the release.
 pluginspector:
   image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
   script:
-    - uvx pluginspector@0.1.2 scan . --fail-on high --report json=pluginspector.json
+    - uvx pluginspector@0.2.0 scan . --fail-on high --report json=pluginspector.json
   artifacts:
     when: always
     paths: [pluginspector.json]
@@ -72,7 +72,7 @@ pluginspector:
 ```yaml
 language: python
 python: "3.12"
-install: pip install pluginspector==0.1.2
+install: pip install pluginspector==0.2.0
 script: pluginspector scan . --fail-on high --report markdown=pluginspector.md
 ```
 

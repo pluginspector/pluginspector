@@ -1,0 +1,15 @@
+;; Sandbox for PluginSpector's dependency inspect worker (macOS sandbox-exec).
+;; The worker only reads archives and writes the unpacked files under WORK: no network,
+;; no child processes, no writes anywhere else. TMP is the system temp folder, which a
+;; frozen (PyInstaller) build unpacks itself into before Python starts.
+(version 1)
+(allow default)
+(deny network*)
+(deny process-fork)
+(deny file-write*)
+(allow file-write*
+    (subpath (param "WORK"))
+    (subpath (param "TMP"))
+    (literal "/dev/null")
+    (literal "/dev/stdout")
+    (literal "/dev/stderr"))

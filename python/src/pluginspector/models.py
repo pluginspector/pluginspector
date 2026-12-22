@@ -177,7 +177,9 @@ class Manifest(BaseModel):
 
 class Provenance(BaseModel):
     source: str
-    kind: Literal["dir", "file", "archive", "git", "installed", "marketplace"]
+    kind: Literal[
+        "dir", "file", "archive", "git", "installed", "marketplace", "package", "registry"
+    ]
     ref: str | None = None
     sha: str | None = None
     fetched_at: datetime
@@ -229,6 +231,49 @@ class Finding(BaseModel):
     fingerprint: str
 
 
+class Dependency(BaseModel):
+    """A package a plugin depends on, from a manifest, a lockfile or a launcher command."""
+
+    ecosystem: Literal["npm", "PyPI"]
+    name: str
+    version: str | None = None  # exact version, when known
+    requirement: str | None = None  # as declared, e.g. "^1.2.0"
+    source: Literal["registry", "git", "url", "path"] = "registry"
+    location: str | None = None  # URL or path when not from a registry
+    declared_in: str
+    direct: bool = True
+    dev: bool = False
+    install_script: bool = False
+    integrity: str | None = None  # npm SRI string, or "sha256:<hex>"
+
+    @property
+    def key(self) -> str:
+        return f"{self.ecosystem}:{self.name}@{self.version}"
+
+
+class Vulnerability(BaseModel):
+    """A published advisory (OSV) that affects a dependency's exact version."""
+
+    id: str
+    aliases: list[str] = []
+    summary: str = ""
+    severity: Severity
+    fixed: list[str] = []
+    url: str
+
+
+class DependencyReport(BaseModel):
+    """A plugin's dependencies and the advisories found for them (keyed by ``Dependency.key``)."""
+
+    check: Literal["online", "offline", "skipped"]
+    dependencies: list[Dependency]
+    vulnerabilities: dict[str, list[Vulnerability]] = {}
+    # With --inspect-dependencies: the packages whose code was analyzed, and how the
+    # worker that did it was isolated (netns+audit, sandbox-exec+audit or audit).
+    inspected: list[str] = []
+    isolation: str | None = None
+
+
 class CompletenessIssue(BaseModel):
     reason: str
     path: str | None = None
@@ -274,6 +319,7 @@ class PluginReport(BaseModel):
     capability_card: CapabilityCard
     analysis_completeness: AnalysisCompleteness
     llm_usage: LlmUsage | None = None
+    dependencies: DependencyReport | None = None
 
 
 class ToolInfo(BaseModel):

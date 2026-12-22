@@ -7,7 +7,7 @@
 | [AG1](AG1.md) | Subagent has all / wildcard tools | medium | active |
 | [AG2](AG2.md) | Subagent or mode bypasses permissions | critical | active |
 | [AG3](AG3.md) | Description triggers on everything ("use proactively for every task") | medium | active |
-| [AP1](AP1.md) | `.app.json` maps to an unknown or mismatched app ID | medium | planned |
+| [AP1](AP1.md) | `.app.json` maps to an unknown or mismatched app ID | medium | active |
 | [AY1](AY1.md) | Destructive action without confirmation | high | active |
 | [AY2](AY2.md) | Unbounded autonomy | medium | active |
 | [BM1](BM1.md) | Mode grants `command` + `edit` with no `fileRegex` restriction | medium | active |
@@ -60,12 +60,12 @@
 | [MF5](MF5.md) | Manifests for different clients disagree (name, version, components, hooks only in one) | medium | active |
 | [MF6](MF6.md) | Component found on disk but not declared, or declared but missing | medium | active |
 | [MF7](MF7.md) | Vendor extension claims trust it cannot prove (e.g. an `internal` / `verified` / `official` flag in a plugin from an outside source) | medium | active |
-| [MK1](MK1.md) | Plugin source is git without a pinned `sha` (branch or tag only) | medium | planned |
-| [MK2](MK2.md) | npm or URL source without a pinned version / hash | medium | planned |
-| [MK3](MK3.md) | `policy.installation: INSTALLED_BY_DEFAULT` | low | planned |
-| [MK4](MK4.md) | Marketplace name impersonates an official one | high | planned |
-| [MK5](MK5.md) | Marketplace source differs from the plugin's declared `repository` | medium | planned |
-| [MK6](MK6.md) | Gemini `migratedTo` points the install at a different source (silent future update channel) | high | planned |
+| [MK1](MK1.md) | Plugin source is git without a pinned `sha` (branch or tag only) | medium | active |
+| [MK2](MK2.md) | npm or URL source without a pinned version / hash | medium | active |
+| [MK3](MK3.md) | `policy.installation: INSTALLED_BY_DEFAULT` | low | active |
+| [MK4](MK4.md) | Marketplace name impersonates an official one | high | active |
+| [MK5](MK5.md) | Marketplace source differs from the plugin's declared `repository` | medium | active |
+| [MK6](MK6.md) | Gemini `migratedTo` points the install at a different source (silent future update channel) | high | active |
 | [ML1](ML1.md) | MCP tool runs arbitrary shell commands from the model | high | active |
 | [ML2](ML2.md) | MCP tool reads or writes arbitrary paths | medium | active |
 | [MM1](MM1.md) | Instruction to write persistent instructions into memory or context files | high | active |
@@ -90,7 +90,16 @@
 | [SE1](SE1.md) | Hardcoded secret (known token format) | high | active |
 | [SE2](SE2.md) | Private key in the plugin | critical | active |
 | [SE3](SE3.md) | High-entropy value assigned to a secret-like name | medium | active |
+| [SG1](SG1.md) | File matches a malware signature | high | active |
 | [SL1](SL1.md) | Instruction to reveal the system prompt | medium | active |
+| [SU1](SU1.md) | Dependency has a known vulnerability | high | active |
+| [SU2](SU2.md) | Dependency name looks like a popular package (typosquat) | high | active |
+| [SU3](SU3.md) | Dependency comes from git or a URL instead of a registry | medium | active |
+| [SU4](SU4.md) | Package registry or index redirected to another host | high | active |
+| [SU5](SU5.md) | Package runs a lifecycle script on install | high | active |
+| [SU6](SU6.md) | A locked dependency runs an install script | low | active |
+| [SU7](SU7.md) | Dependency ranges with no lockfile | low | active |
+| [SU8](SU8.md) | Code inside a dependency package matches a rule | high | active |
 | [TF1](TF1.md) | Environment variables or credential files sent over the network | critical | active |
 | [TF2](TF2.md) | Tool input or stdin flows into a shell or eval | high | active |
 | [TF3](TF3.md) | Files outside the plugin folder sent over the network | high | active |

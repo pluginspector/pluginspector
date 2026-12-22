@@ -27,6 +27,27 @@
         "unpinned_sources": [],
         "writes_outside_project": []
       },
+      "dependencies": {
+        "check": "skipped",
+        "dependencies": [
+          {
+            "declared_in": "mcp/x.yaml",
+            "dev": false,
+            "direct": true,
+            "ecosystem": "PyPI",
+            "install_script": false,
+            "integrity": null,
+            "location": null,
+            "name": "x-server",
+            "requirement": "==1.0",
+            "source": "registry",
+            "version": "1.0"
+          }
+        ],
+        "inspected": [],
+        "isolation": null,
+        "vulnerabilities": {}
+      },
       "findings": [
         {
           "component_id": "mcp:mcp.json#docs",

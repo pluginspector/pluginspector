@@ -23,6 +23,7 @@
         "unpinned_sources": [],
         "writes_outside_project": []
       },
+      "dependencies": null,
       "findings": [
         {
           "component_id": null,
@@ -282,8 +283,8 @@
             "is_symlink": false,
             "kind": "app_config",
             "path": ".app.json",
-            "sha256": "b8452148d7f2e09a69ce940f0aa736a2ababe44ef5398aa1e7bb1e48fa13ce09",
-            "size": 59,
+            "sha256": "e88225c8361599f186977f75507e4340b7a737747f7156ffe75bc28de55565df",
+            "size": 96,
             "skipped_reason": null,
             "symlink_target": null,
             "target_outside_root": false

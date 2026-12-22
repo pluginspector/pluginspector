@@ -5,6 +5,58 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 0.2.0
+
+Supply chain: what a plugin depends on, where it comes from, and what is inside it.
+
+### New rules
+
+- SU1: a dependency's exact version has a published advisory (OSV), with the fixed versions.
+  Advisories in development dependencies are reported as LOW: they do not run for users.
+- SU2: a dependency or launched package looks like a popular npm or PyPI package
+  (one edit or look-alike characters away from the top 5,000).
+- SU3: a dependency installed from git or a URL instead of the registry.
+- SU4: `.npmrc`, `.yarnrc.yml`, `pip.conf`, requirements or `pyproject.toml` send installs
+  to another registry or index.
+- SU5: `package.json` install scripts, high when they (or the file they run) download or
+  evaluate code.
+- SU6: locked dependencies that run install scripts. SU7: version ranges with no lockfile.
+- SU8: findings inside dependency packages (`--inspect-dependencies`). A signature match
+  keeps its severity; code and secrets findings in library code are LOW leads to review.
+- SG1: a file matches the YARA signature pack (reverse shells, droppers, miners,
+  stealers, web shells). Add your own rules with `PLUGINSPECTOR_SIGNATURES_DIR`.
+- MK1–MK6: marketplace entries without a pinned commit or exact version, installed by
+  default, with an impersonating marketplace name, a source that differs from the
+  plugin's `repository`, or a Gemini `migratedTo` that moves future updates elsewhere.
+- AP1: a Codex `.app.json` id that is malformed, does not match its app key, or gives a
+  well-known app name another app's id.
+
+### New options and targets
+
+- `--online` looks pinned dependencies up in OSV.dev (cached for a day); `--osv-db PATH`
+  (or `PLUGINSPECTOR_OSV_DB_PATH`) uses an offline OSV snapshot instead.
+- `--inspect-dependencies` downloads pinned npm and PyPI dependencies, checks their
+  digests and analyzes their code in an isolated worker process.
+- Targets `npm:<name>[@<version>]`, `pypi:<name>[==<version>]` (with `--online`), and
+  `registry:<snapshot>.json` / `registry:<owner>/<name>` for MCP Registry servers.
+- `--follow-sources` with `--online` also downloads a marketplace's npm sources.
+- Reports have a `dependencies` section per plugin: every dependency, how it was checked,
+  the advisories found and how dependency code was isolated. Terminal and Markdown show a
+  one-line summary.
+
+### Changes
+
+- A marketplace scan lists every entry. Entries whose source was not fetched get a report
+  of their own with the marketplace rules, marked incomplete, never SAFE.
+- The standalone binary bundles `yara-python` and the signature pack.
+
+### Fixes
+
+- A marketplace entry name with `../` could place a fetched source outside the scan's
+  temporary folder; entry names no longer shape paths.
+- A tar archive whose header promises more data than the file holds is reported as an
+  invalid archive instead of stopping the scan.
+
 ## 0.1.2
 
 ### Fixes

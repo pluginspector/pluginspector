@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "helper": "git+https://example.invalid/helper.git#main"
+  }
+}

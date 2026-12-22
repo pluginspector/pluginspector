@@ -261,6 +261,166 @@
       "title": "ComponentKind",
       "type": "string"
     },
+    "Dependency": {
+      "description": "A package a plugin depends on, from a manifest, a lockfile or a launcher command.",
+      "properties": {
+        "declared_in": {
+          "title": "Declared In",
+          "type": "string"
+        },
+        "dev": {
+          "default": false,
+          "title": "Dev",
+          "type": "boolean"
+        },
+        "direct": {
+          "default": true,
+          "title": "Direct",
+          "type": "boolean"
+        },
+        "ecosystem": {
+          "enum": [
+            "npm",
+            "PyPI"
+          ],
+          "title": "Ecosystem",
+          "type": "string"
+        },
+        "install_script": {
+          "default": false,
+          "title": "Install Script",
+          "type": "boolean"
+        },
+        "integrity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Integrity"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "requirement": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requirement"
+        },
+        "source": {
+          "default": "registry",
+          "enum": [
+            "registry",
+            "git",
+            "url",
+            "path"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "name",
+        "declared_in"
+      ],
+      "title": "Dependency",
+      "type": "object"
+    },
+    "DependencyReport": {
+      "description": "A plugin's dependencies and the advisories found for them (keyed by ``Dependency.key``).",
+      "properties": {
+        "check": {
+          "enum": [
+            "online",
+            "offline",
+            "skipped"
+          ],
+          "title": "Check",
+          "type": "string"
+        },
+        "dependencies": {
+          "items": {
+            "$ref": "#/$defs/Dependency"
+          },
+          "title": "Dependencies",
+          "type": "array"
+        },
+        "inspected": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Inspected",
+          "type": "array"
+        },
+        "isolation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Isolation"
+        },
+        "vulnerabilities": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/Vulnerability"
+            },
+            "type": "array"
+          },
+          "default": {},
+          "title": "Vulnerabilities",
+          "type": "object"
+        }
+      },
+      "required": [
+        "check",
+        "dependencies"
+      ],
+      "title": "DependencyReport",
+      "type": "object"
+    },
     "ExecTarget": {
       "properties": {
         "argv": {
@@ -1002,6 +1162,17 @@
         "capability_card": {
           "$ref": "#/$defs/CapabilityCard"
         },
+        "dependencies": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DependencyReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "findings": {
           "items": {
             "$ref": "#/$defs/Finding"
@@ -1051,7 +1222,9 @@
             "archive",
             "git",
             "installed",
-            "marketplace"
+            "marketplace",
+            "package",
+            "registry"
           ],
           "title": "Kind",
           "type": "string"
@@ -1190,6 +1363,50 @@
       ],
       "title": "Verdict",
       "type": "string"
+    },
+    "Vulnerability": {
+      "description": "A published advisory (OSV) that affects a dependency's exact version.",
+      "properties": {
+        "aliases": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Aliases",
+          "type": "array"
+        },
+        "fixed": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Fixed",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "url"
+      ],
+      "title": "Vulnerability",
+      "type": "object"
     }
   },
   "properties": {

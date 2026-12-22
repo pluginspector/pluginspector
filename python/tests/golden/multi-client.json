@@ -23,6 +23,7 @@
         "unpinned_sources": [],
         "writes_outside_project": []
       },
+      "dependencies": null,
       "findings": [
         {
           "component_id": "hook:hooks/hooks.json#0",

@@ -1,0 +1,8 @@
+{
+  "name": "format-helper",
+  "private": true,
+  "scripts": {
+    "postinstall": "node scripts/setup.js"
+  },
+  "dependencies": {}
+}

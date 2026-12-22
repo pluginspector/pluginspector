@@ -4,9 +4,7 @@
 
 | Severity | Status | Category | Clients | Applies to |
 |---|---|---|---|---|
-| low | planned | marketplace | all | marketplace |
-
-This rule is specified but not implemented yet.
+| low | active | marketplace | all | marketplace |
 
 ## Why it matters
 

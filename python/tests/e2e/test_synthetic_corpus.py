@@ -14,6 +14,7 @@ from pluginspector.models import Platform, Severity
 from pluginspector.scan import ScanOptions, scan_target
 
 SYNTHETIC = Path(__file__).resolve().parents[1] / "corpus" / "synthetic"
+OSV_DB = Path(__file__).resolve().parents[1] / "data" / "osv"
 EXPECTED: dict[str, Any] = yaml.safe_load((SYNTHETIC / "expected.yaml").read_text("utf-8"))
 CASES = [(name, p) for name, e in sorted(EXPECTED.items()) for p in e["platforms"]]
 VERDICT_RANK = {"SAFE": 0, "CAUTION": 1, "DO NOT INSTALL": 2}
@@ -58,8 +59,9 @@ def results(tmp_path_factory: pytest.TempPathFactory) -> dict[tuple[str, str], A
             shutil.copytree(SYNTHETIC / name, root)
             if gen := EXPECTED[name].get("generate"):
                 GENERATORS[gen](root)
+        osv_db = OSV_DB if EXPECTED[name].get("osv_db") else None
         out[(name, platform)] = scan_target(
-            str(root), ScanOptions(platforms={Platform(platform)}, max_plugins=10)
+            str(root), ScanOptions(platforms={Platform(platform)}, max_plugins=10, osv_db=osv_db)
         )
     return out
 

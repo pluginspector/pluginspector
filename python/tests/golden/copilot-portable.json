@@ -26,6 +26,27 @@
         "unpinned_sources": [],
         "writes_outside_project": []
       },
+      "dependencies": {
+        "check": "skipped",
+        "dependencies": [
+          {
+            "declared_in": "mcp.json",
+            "dev": false,
+            "direct": true,
+            "ecosystem": "npm",
+            "install_script": false,
+            "integrity": null,
+            "location": null,
+            "name": "s-server",
+            "requirement": "s-server@1.2.3",
+            "source": "registry",
+            "version": "1.2.3"
+          }
+        ],
+        "inspected": [],
+        "isolation": null,
+        "vulnerabilities": {}
+      },
       "findings": [
         {
           "component_id": null,

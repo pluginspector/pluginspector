@@ -147,6 +147,23 @@ def main() -> None:
 @click.option("--exclude", multiple=True, metavar="GLOB")
 @gate_options
 @click.option("--follow-sources", is_flag=True, help="Clone remote marketplace sources.")
+@click.option(
+    "--online",
+    is_flag=True,
+    help="Look dependencies up in OSV.dev (sends package names and versions only).",
+)
+@click.option(
+    "--osv-db",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    envvar="PLUGINSPECTOR_OSV_DB_PATH",
+    help="Offline OSV snapshot folder (npm/all.zip, PyPI/all.zip); used instead of OSV.dev.",
+)
+@click.option(
+    "--inspect-dependencies",
+    is_flag=True,
+    help="Download pinned dependencies and analyze their code in an isolated process "
+    "(implies --online).",
+)
 @click.option("--no-llm", is_flag=True, help="Accepted; the LLM stage is not built yet.")
 @click.option("--max-file-bytes", type=click.IntRange(min=1), hidden=True)
 def scan(
@@ -162,10 +179,13 @@ def scan(
     fail_on_incomplete: bool,
     min_coverage: float | None,
     follow_sources: bool,
+    online: bool,
+    osv_db: Path | None,
+    inspect_dependencies: bool,
     no_llm: bool,
     max_file_bytes: int | None,
 ) -> None:
-    """Scan a plugin folder, file, archive, git URL or marketplace."""
+    """Scan a plugin, archive, git URL, marketplace, npm:/pypi: package or registry: entry."""
     limits = IngestLimits(max_file_bytes=max_file_bytes) if max_file_bytes else IngestLimits()
     options = ScanOptions(
         platforms=platforms,
@@ -174,6 +194,9 @@ def scan(
         exclude=exclude,
         limits=limits,
         follow_sources=follow_sources,
+        online=online or inspect_dependencies,
+        osv_db=osv_db,
+        inspect_dependencies=inspect_dependencies,
     )
     try:
         report = scan_target(target, options)
@@ -224,6 +247,14 @@ def inventory(
         fail_on_incomplete,
         min_coverage,
     )
+
+
+@main.command("_inspect-worker", hidden=True)
+def inspect_worker() -> None:
+    """Internal: the isolated process that unpacks and analyzes dependency packages."""
+    from pluginspector.ingest.isolate import worker_main
+
+    worker_main(sys.stdin, sys.stdout)
 
 
 @main.command()
