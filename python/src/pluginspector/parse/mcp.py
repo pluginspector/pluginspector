@@ -31,7 +31,7 @@ class ParsedMcpServer:
     template: bool = False
 
 
-def _prog(command: str) -> str:
+def prog_name(command: str) -> str:
     name = posixpath.basename(command.replace("\\", "/")).lower()
     for ext in (".cmd", ".exe", ".bat"):
         if name.endswith(ext):
@@ -39,7 +39,7 @@ def _prog(command: str) -> str:
     return name
 
 
-def _first_positional(args: list[str]) -> str | None:
+def first_positional(args: list[str]) -> str | None:
     return next((a for a in args if not a.startswith("-")), None)
 
 
@@ -78,11 +78,11 @@ def _docker_pinned(args: list[str]) -> bool:
 def is_pinned(command: str | None, args: list[str]) -> bool | None:
     if not command:
         return None
-    prog = _prog(command)
+    prog = prog_name(command)
     if prog in ("npx", "bunx"):
-        return _npm_pinned(_first_positional(args))
+        return _npm_pinned(first_positional(args))
     if prog in ("pnpm", "yarn") and args[:1] == ["dlx"]:
-        return _npm_pinned(_first_positional(args[1:]))
+        return _npm_pinned(first_positional(args[1:]))
     if prog == "uvx" or (prog == "pipx" and args[:1] == ["run"]):
         return any("==" in a for a in args)
     if prog in ("docker", "podman") and args[:1] == ["run"]:

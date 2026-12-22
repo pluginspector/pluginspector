@@ -27,7 +27,7 @@ def normalize_pypi(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-def _table(d: dict[str, Any], key: str) -> dict[str, Any]:
+def table(d: dict[str, Any], key: str) -> dict[str, Any]:
     v = d.get(key)
     return v if isinstance(v, dict) else {}
 
@@ -187,7 +187,7 @@ def read_pyproject(path: str, text: str) -> ReadResult:
     if doc is None:
         return [], issues
     deps: list[Dependency] = []
-    project = _table(doc, "project")
+    project = table(doc, "project")
     groups: list[tuple[Any, bool]] = [(project.get("dependencies"), False)]
     optional = project.get("optional-dependencies")
     groups += [(v, True) for v in (optional.values() if isinstance(optional, dict) else [])]
@@ -197,7 +197,7 @@ def read_pyproject(path: str, text: str) -> ReadResult:
         for item in items if isinstance(items, list) else []:
             if isinstance(item, str) and (d := parse_requirement(item, path, dev=dev)):
                 deps.append(d)
-    poetry = _table(_table(doc, "tool"), "poetry")
+    poetry = table(table(doc, "tool"), "poetry")
     tables: list[tuple[Any, bool]] = [
         (poetry.get("dependencies"), False),
         (poetry.get("dev-dependencies"), True),
@@ -206,8 +206,8 @@ def read_pyproject(path: str, text: str) -> ReadResult:
     for group in pgroups.values() if isinstance(pgroups, dict) else []:
         if isinstance(group, dict):
             tables.append((group.get("dependencies"), True))
-    for table, dev in tables:
-        for name, spec in table.items() if isinstance(table, dict) else []:
+    for section, dev in tables:
+        for name, spec in section.items() if isinstance(section, dict) else []:
             if d := _poetry_dep(str(name), spec, path, dev):
                 deps.append(d)
     return deps, issues
@@ -232,7 +232,7 @@ def _locked_packages(path: str, text: str, kind: str) -> ReadResult:
         if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
             continue
         name, version = entry["name"], str(entry.get("version", "")) or None
-        src = _table(entry, "source")
+        src = table(entry, "source")
         source: Source = "registry"
         location = None
         if kind == "uv":

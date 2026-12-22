@@ -5,11 +5,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pluginspector.models import CompletenessIssue, Platform
 from pluginspector.reach.profiles import Profile
 from pluginspector.rules.registry import Rule
+
+if TYPE_CHECKING:
+    from pluginspector.deps.collect import Collected
 
 
 @dataclass
@@ -22,3 +25,5 @@ class AnalysisContext:
     issues: list[CompletenessIssue] = field(default_factory=list)
     # Per-plugin memo shared by analyzers (one context per plugin per scan).
     cache: dict[str, Any] = field(default_factory=dict)
+    # The plugin's dependencies, collected once per plugin by the scan (or on first use).
+    dependencies: Collected | None = None
