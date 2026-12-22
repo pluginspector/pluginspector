@@ -3,10 +3,10 @@ name: release
 # Tag-triggered release. Tag, Python, npm and changelog versions must all match.
 #   versions -> python (build, test the wheel, SBOM) -> github-release (sdist, wheel, SBOM)
 #     -> pypi (trusted publishing; does not wait for binaries)
+#          -> npm (the launcher fetches its binary at run time and falls back to the PyPI
+#             package through uvx while a platform's binary is missing)
 #     -> binaries (each build signs and attaches itself to the release)
 #          -> checksums (SHA256SUMS over whatever is attached)
-#          -> npm (once every build has finished; the launcher falls back to uvx for a
-#             platform whose binary is missing)
 # A cancelled build (macOS arm64 runners are often short) is re-run on its own later.
 # Maintainer setup (trusted publisher, environments, NPM_TOKEN): see RELEASING.md.
 
@@ -154,10 +154,9 @@ jobs:
           skip-existing: true
 
   npm:
-    # After the binary builds have finished (successfully or not): the launcher downloads its
-    # binary from the release, and falls back to uvx for any platform whose binary is missing.
-    needs: [versions, github-release, binaries]
-    if: always() && needs.github-release.result == 'success'
+    # After PyPI, not after the binaries: the launcher downloads its binary when it runs, and
+    # until a platform's binary is attached it runs this version from PyPI through uvx.
+    needs: [versions, pypi]
     runs-on: ubuntu-24.04
     environment: npm
     permissions:
