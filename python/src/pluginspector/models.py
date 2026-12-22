@@ -177,7 +177,9 @@ class Manifest(BaseModel):
 
 class Provenance(BaseModel):
     source: str
-    kind: Literal["dir", "file", "archive", "git", "installed", "marketplace", "package"]
+    kind: Literal[
+        "dir", "file", "archive", "git", "installed", "marketplace", "package", "registry"
+    ]
     ref: str | None = None
     sha: str | None = None
     fetched_at: datetime

@@ -39,6 +39,7 @@ from pluginspector.ingest.isolate import limits_payload, run_worker
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.ingest.local import walk_tree
 from pluginspector.ingest.packages import PackageRef, download_package, fetch_package
+from pluginspector.ingest.registry import load_servers, server_to_tree
 from pluginspector.ingest.target import IngestedTarget, ingest_target, list_children
 from pluginspector.ir.build import build_plugin
 from pluginspector.ir.marketplace import Marketplace, expand_marketplace, parse_marketplace
@@ -434,10 +435,38 @@ def _remote(e: MarketplaceEntry) -> tuple[str, str] | None:
     return None
 
 
+def _registry_reports(
+    spec: str, scanner: _Scanner, workdir: Path
+) -> tuple[list[PluginReport], list[str]]:
+    """One plugin report per MCP Registry server the spec names."""
+    reports: list[PluginReport] = []
+    errors: list[str] = []
+    servers = load_servers(spec, online=scanner.options.online)
+    for n, server in enumerate(servers):
+        if len(reports) >= scanner.options.max_plugins:
+            errors.append(f"max plugins reached ({scanner.options.max_plugins})")
+            break
+        name, version = server.get("name"), server.get("version")
+        dest = workdir / "registry" / str(n)
+        server_to_tree(server, dest)
+        prov = Provenance(
+            source=f"registry:{name}@{version}", kind="registry", fetched_at=datetime.now(UTC)
+        )
+        try:
+            reports.append(
+                scanner.plugin_report(scanner.subtree(dest, prov), scanner.options.platforms)
+            )
+        except IngestError as exc:
+            errors.append(f"{name}: {exc}")
+    return reports, errors
+
+
 def scan_target(spec: str, options: ScanOptions, runner: Runner = subprocess.run) -> Report:
     scanner = _Scanner(options, runner)
     with tempfile.TemporaryDirectory(prefix="pluginspector-") as tmp:
         workdir = Path(tmp)
+        if spec.startswith("registry:") and not Path(spec).exists():
+            return redact(build_report(spec, *_registry_reports(spec, scanner, workdir)))
         target = ingest_target(
             spec, workdir, options.limits, options.exclude, runner, online=options.online
         )

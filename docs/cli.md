@@ -21,7 +21,11 @@ pluginspector scan [OPTIONS] TARGET
 `TARGET` is a folder, a single file, an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git
 URL (`https://host/owner/repo`, optionally `#ref`), a marketplace repository, or a published
 package: `npm:<name>[@<version>]` or `pypi:<name>[==<version>]` (needs `--online`; the archive
-is checked against the registry's digest and unpacked, never installed or run).
+is checked against the registry's digest and unpacked, never installed or run), or MCP Registry
+servers: `registry:<snapshot>.json` (the registry API's `{"servers": [...]}` or a list of
+`server.json` objects; each server is one report) or `registry:<owner>/<name>` (looked up on
+registry.modelcontextprotocol.io; needs `--online`). A server is turned into a portable plugin
+whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 
 | Option | Meaning |
 |---|---|

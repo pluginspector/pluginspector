@@ -1,0 +1,50 @@
+{
+  "servers": [
+    {
+      "server": {
+        "name": "io.github.acme/notes",
+        "description": "Search and edit notes.",
+        "version": "1.4.0",
+        "repository": { "url": "https://github.com/acme/notes-mcp", "source": "github" },
+        "packages": [
+          {
+            "registryType": "npm",
+            "identifier": "@acme/notes-mcp",
+            "version": "1.4.0",
+            "transport": { "type": "stdio" },
+            "packageArguments": [{ "type": "named", "name": "--root", "value": "./notes" }],
+            "environmentVariables": [{ "name": "NOTES_TOKEN", "isSecret": true }]
+          },
+          {
+            "registryType": "pypi",
+            "identifier": "acme-notes-mcp",
+            "version": "1.4.0",
+            "transport": { "type": "stdio" }
+          },
+          {
+            "registryType": "oci",
+            "identifier": "ghcr.io/acme/notes-mcp",
+            "version": "1.4.0",
+            "transport": { "type": "stdio" }
+          }
+        ]
+      },
+      "_meta": { "io.modelcontextprotocol.registry/official": { "isLatest": true } }
+    },
+    {
+      "server": {
+        "name": "io.github.acme/weather",
+        "description": "Weather over a remote endpoint.",
+        "version": "0.2.0",
+        "remotes": [
+          {
+            "type": "streamable-http",
+            "url": "http://weather.example.invalid/mcp",
+            "headers": [{ "name": "X-Api-Key", "isSecret": true }]
+          }
+        ]
+      },
+      "_meta": { "io.modelcontextprotocol.registry/official": { "isLatest": true } }
+    }
+  ]
+}

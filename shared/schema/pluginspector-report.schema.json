@@ -1223,7 +1223,8 @@
             "git",
             "installed",
             "marketplace",
-            "package"
+            "package",
+            "registry"
           ],
           "title": "Kind",
           "type": "string"
