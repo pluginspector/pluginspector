@@ -101,8 +101,8 @@ def test_secret_masked_in_every_format(tmp_path: Path) -> None:
     for raw in secrets:
         assert raw not in result.output
         for path in out.values():
-            assert raw not in path.read_text(), path.name
-    assert "AKIA…MPLE" in out["json"].read_text()
+            assert raw not in path.read_text(encoding="utf-8"), path.name
+    assert "AKIA…MPLE" in out["json"].read_text(encoding="utf-8")
 
 
 def test_report_redacts_everywhere(tmp_path: Path) -> None:

@@ -57,6 +57,10 @@ def normalize(node: Any, root: str) -> Any:
 def test_golden_json(path: Path) -> None:
     _, doc = _scan_json(path)
     doc["tool"]["version"] = "<version>"
+    for pr in doc["plugins"]:
+        # The plugin id hashes the target as given (an absolute path here), so it depends
+        # on where the repository is checked out.
+        pr["plugin"]["id"] = "<id>"
     got = normalize(doc, str(path))
     golden = GOLDEN / f"{path.name}.json"
     if os.environ.get("PLUGINSPECTOR_UPDATE_GOLDEN") == "1":

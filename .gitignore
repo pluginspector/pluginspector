@@ -239,3 +239,9 @@ python/tests/corpus/.cache/
 ts/**/node_modules/
 ts/**/dist/
 ts/**/build-test/
+
+# Test fixtures are scanner input and must be committed whatever their names.
+!python/tests/fixtures/**/dist/
+!python/tests/corpus/synthetic/**/dist/
+# The release binary's PyInstaller spec (the generic *.spec rule above is for generated ones).
+!packaging/pyinstaller/pluginspector.spec

@@ -34,7 +34,8 @@ def resolve_vars(
 def command_paths(argv: list[str], root: Path) -> list[str]:
     """Tokens of ``argv`` that name an existing file inside ``root``, as POSIX relative paths."""
     root_abs = root.resolve()
-    prefix = str(root_abs).rstrip(os.sep) + "/"
+    # Tokens are compared with forward slashes, so the root must be too (Windows paths).
+    prefix = root_abs.as_posix().rstrip("/") + "/"
     out: list[str] = []
     for token in argv:
         token = token.replace("\\", "/")
