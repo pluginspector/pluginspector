@@ -96,4 +96,5 @@ The two built-in gates (score above 50, active CRITICAL) always apply, so a plai
 |---|---|---|
 | `PLUGINSPECTOR_BINARY` | npm launcher | Run this binary instead of downloading one. |
 | `PLUGINSPECTOR_OSV_DB_PATH` | `scan` | Default for `--osv-db`. |
+| `PLUGINSPECTOR_SIGNATURES_DIR` | `scan` | A folder of extra YARA rules (`*.yar`) to match with the built-in pack (rule SG1). See [shared/signatures](../shared/signatures/README.md). |
 | `XDG_CACHE_HOME` | npm launcher, `scan --online` | Cache root for downloaded binaries and OSV advisories (default `~/.cache`). |

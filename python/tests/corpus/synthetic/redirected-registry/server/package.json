@@ -1,0 +1,7 @@
+{
+  "name": "notes-server",
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.12.0"
+  }
+}

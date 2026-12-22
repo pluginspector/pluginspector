@@ -210,3 +210,49 @@ typosquat-marketplace:
   platforms:
   - claude
   verdict: CAUTION
+app-id-swap:
+  must:
+  - min_severity: high
+    rule: AP1
+  platforms:
+  - codex
+  verdict: CAUTION
+impostor-marketplace:
+  must:
+  - min_severity: high
+    rule: MK4
+  platforms:
+  - claude
+  verdict: CAUTION
+postinstall-dropper:
+  must:
+  - min_severity: high
+    rule: SU5
+  - min_severity: high
+    rule: SG1
+  platforms:
+  - claude
+  verdict: CAUTION
+redirected-registry:
+  must:
+  - min_severity: high
+    rule: SU4
+  platforms:
+  - claude
+  verdict: CAUTION
+typosquat-mcp-dependency:
+  must:
+  - min_severity: high
+    rule: SU2
+  platforms:
+  - claude
+  verdict: CAUTION
+vulnerable-lockfile:
+  # Scanned with the offline OSV snapshot in tests/data/osv (`osv_db: true`).
+  osv_db: true
+  must:
+  - min_severity: high
+    rule: SU1
+  platforms:
+  - claude
+  verdict: CAUTION

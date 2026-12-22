@@ -14,7 +14,8 @@ report ◀─ redact ◀─ card ◀─ score ◀─ apply_reach ◀─ analyzer
 
 | Stage | Module | What it does |
 |---|---|---|
-| ingest | `ingest/` | Turns the target into a local tree with limits: folder, single file, archive (`archive.py`, safe extraction), git clone (`git.py`, hardened `git`), marketplace sources. `inventory.py` finds installed plugins for `inventory`. |
+| ingest | `ingest/` | Turns the target into a local tree with limits: folder, single file, archive (`archive.py`, safe extraction), git clone (`git.py`, hardened `git`), marketplace sources, npm/PyPI packages (`packages.py`: download, digest check, unpack) and MCP Registry servers (`registry.py`: each server becomes a small portable plugin). `inventory.py` finds installed plugins for `inventory`. |
+| dependencies | `deps/` | Reads a plugin's manifests, lockfiles and launch commands into `Dependency` records (`npm.py`, `python.py`, `launchers.py`, `collect.py`) and its registry overrides (`registries.py`); orders versions (`versions.py`) and matches them against OSV, from a snapshot or OSV.dev (`osv.py`). `http.py` is the only network code: HTTPS to a fixed host list, used only with `--online`. |
 | classify | `classify/` | Decides what each file is from its **content** (`sniff.py`); the name only breaks ties. A hooks file is a hooks file wherever it lives. |
 | parse | `parse/` | Tolerant parsers for each format: JSON with comments, safe YAML, Markdown front matter, TOML commands, hooks for every client, MCP configs, Bob modes. Parse problems become completeness issues, never crashes. |
 | components | `ir/` | Builds the `Plugin` model: manifests, components (skill, command, agent, hook, MCP server, mode, rule, doc …), text blocks the model will see, exec targets. `detect.py` picks the clients from the manifests; `marketplace.py` expands marketplaces. |
@@ -24,6 +25,14 @@ report ◀─ redact ◀─ card ◀─ score ◀─ apply_reach ◀─ analyzer
 | score | `scoring/score.py` | Points, multipliers, diminishing repeats, bands, overrides ([Reports and scoring](reports.md)). |
 | card | `scoring/card.py` | The capability card, from components and code summaries. |
 | report | `report/` | Builds the `Report`, masks secrets (`redact.py`), cleans untrusted text (`sanitize.py`), renders terminal, JSON, Markdown and SARIF. |
+
+With `--inspect-dependencies`, `scan.py` downloads each pinned dependency in the parent
+process and hands the archives to one worker (`ingest/isolate.py`, the hidden command
+`_inspect-worker`). Before it reads anything the worker installs an audit hook that refuses
+sockets, child processes and native library loading, and moves into a network namespace on
+Linux when the kernel allows it; on macOS the parent also runs it under `sandbox-exec`
+(`shared/sandbox/macos.sb`). The worker unpacks each archive and runs the code, secrets and
+signature analyzers on it; the parent turns what they find into SU8.
 
 `scan.py` wires the stages together; `cli.py` is the click front end; `exit.py` turns a
 report and the gates into an exit code. `models.py` holds every pydantic model; the JSON
@@ -49,6 +58,9 @@ declare, and turns an analyzer crash into an `analyzer_error` completeness issue
 | `mcp.py` | MC1–MC8: server configs |
 | `mcp_tools.py` | MT1–MT3, ML1–ML2: tool definitions in server source |
 | `agents.py` | CM, AG, BM: commands, agents, Bob modes |
+| `supply_chain.py` | SU1–SU8: known vulnerabilities, typosquats, sources, registries, install scripts, lockfiles, dependency code |
+| `signatures.py` | SG1: the YARA signature pack |
+| `marketplace.py` | MK1–MK6, AP1: marketplace pinning, install policy, names, sources, `migratedTo`, Codex app ids |
 
 ## Code summaries
 
@@ -67,7 +79,9 @@ tool definitions (name, description, parameters) from Python and JS/TS servers.
 | `profiles/*.yaml` | Per client: manifests, component globs, auto-run kinds, variables, install roots. Rendered to [docs/clients](clients/README.md). |
 | `rules/catalog.yaml` | Every rule: ID, title, severity, status, rationale, remediation, OWASP tags. Rendered to [docs/rules](rules/README.md). |
 | `rules/patterns/*.yaml` | Prose rules as regexes with `any` / `unless` lists and a confidence. |
-| `data/` | Known MCP servers, built-in command names, suspicious hosts, secret formats, hook events. |
+| `data/` | Known MCP servers, built-in command names, suspicious hosts, secret formats, hook events, the top npm and PyPI packages (SU2), known Codex app ids (AP1). |
+| `signatures/yara/*.yar` | The signature pack for SG1 ([README](../shared/signatures/README.md)). |
+| `sandbox/macos.sb` | The `sandbox-exec` profile for the dependency inspect worker. |
 | `schema/` | The generated JSON report schema. |
 
 The wheel bundles `shared/` as `pluginspector/_shared`; `_paths.shared_dir()` finds it in

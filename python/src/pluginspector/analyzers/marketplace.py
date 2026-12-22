@@ -19,6 +19,7 @@ from pluginspector.models import (
     Location,
     MarketplaceEntry,
     Plugin,
+    Severity,
 )
 from pluginspector.parse.jsonc import loads_jsonc
 
@@ -133,12 +134,15 @@ class MarketplaceAnalyzer:
                 app_id = spec.get("id") if isinstance(spec, dict) else None
                 problem = app_problem(str(key), app_id) if isinstance(app_id, str) else None
                 if problem:
+                    # A well-known app name pointing at another app is impersonation.
+                    known = known_apps().get(str(key).lower())
                     yield make_finding(
                         ctx.rules["AP1"],
                         message=problem,
                         component=None,
                         location=Location(path=path),
                         evidence=f"{key}: {app_id}",
+                        severity=Severity.HIGH if known and known != app_id else None,
                     )
 
     def _finding(self, ctx: AnalysisContext, rule: str, e: MarketplaceEntry, msg: str) -> Finding:

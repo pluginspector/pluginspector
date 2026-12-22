@@ -18,15 +18,36 @@ from pluginspector.utils.similarity import damerau_levenshtein, skeleton
 
 MIN_NAME = 5
 MAX_SU8_PER_PACKAGE = 20
+# Install scripts run when someone runs `npm install` in the plugin, which clients do not do
+# when they install it: a hygiene note, weighted so it cannot decide a verdict on its own.
+INSTALL_TIME_CONFIDENCE = 0.4
 _FETCH_OR_EVAL = re.compile(
     r"\b(curl|wget|iwr|invoke-webrequest|invoke-expression|iex|certutil|bitsadmin)\b"
-    r"|https?://|node\s+-e\b|\beval\b|base64",
+    r"|https?://|\beval\b|base64",
     re.I,
+)
+# In a script file an install hook runs: real download or eval calls, not any URL (licences).
+_CODE_FETCH_OR_EVAL = re.compile(
+    r"\b(?:fetch|https?\.(?:get|request)|axios(?:\.\w+)?|got|urlopen|requests\.(?:get|post)"
+    r"|Invoke-WebRequest|Invoke-RestMethod)\s*\(|\b(?:curl|wget)\s+\S|\beval\s*\("
+    r"|\bnew\s+Function\s*\(|\bvm\.runIn\w*\(|\bexec(?:Sync)?\s*\(\s*\S*(?:curl|wget)"
 )
 _BUILD_STEPS = re.compile(
     r"^\s*(?:npm run \S+|yarn (?:run )?\S+|pnpm (?:run )?\S+|tsc\b.*|husky\b.*|node-gyp\b.*"
     r"|prebuild-install\b.*|patch-package\b.*|ngcc\b.*|electron-builder install-app-deps)\s*$"
 )
+
+
+_RUNNERS = {"node", "sh", "bash", "python", "python3", "deno", "bun"}
+
+
+def _script_file(manifest: str, command: str) -> str | None:
+    """The local file an install script runs (``node lib/setup.js``), relative to the plugin."""
+    words = command.split()
+    if len(words) < 2 or words[0] not in _RUNNERS or words[1].startswith("-"):
+        return None
+    target = posixpath.normpath(posixpath.join(posixpath.dirname(manifest), words[1]))
+    return None if target.startswith("..") or posixpath.isabs(target) else target
 
 
 def dependencies_of(plugin: Plugin, ctx: AnalysisContext) -> Collected:
@@ -150,7 +171,8 @@ class SupplyChainAnalyzer:
         flagged: set[tuple[str, str, str]] = set()
         for d in deps.dependencies:
             loc = Location(path=d.declared_in)
-            if d.source == "registry":
+            # Only the plugin author picks direct dependencies; transitive names are upstream's.
+            if d.source == "registry" and d.direct:
                 target = typosquat_target(d.ecosystem, d.name)
                 if target and (d.name, target, d.declared_in) not in flagged:
                     flagged.add((d.name, target, d.declared_in))
@@ -198,15 +220,22 @@ class SupplyChainAnalyzer:
                 continue
             text = ctx.read_text(path) or ""
             for hook, command in install_scripts(text).items():
+                ran = _script_file(path, command)
+                ran_text = ctx.read_text(ran) if ran else None
+                message = f"npm runs the {hook} script when this package is installed"
                 if _FETCH_OR_EVAL.search(command):
                     severity = Severity.HIGH
+                elif ran and ran_text and _CODE_FETCH_OR_EVAL.search(ran_text):
+                    severity = Severity.HIGH
+                    message += f"; it runs {ran}, which downloads or evaluates code"
                 elif _BUILD_STEPS.match(command):
                     severity = Severity.LOW
                 else:
                     severity = Severity.MEDIUM
                 yield make_finding(
                     ctx.rules["SU5"],
-                    message=f"npm runs the {hook} script when this package is installed",
+                    confidence=1.0 if severity == Severity.HIGH else INSTALL_TIME_CONFIDENCE,
+                    message=message,
                     component=None,
                     location=Location(path=path),
                     evidence=f"{hook}: {command}",
@@ -222,6 +251,7 @@ class SupplyChainAnalyzer:
             shown = ", ".join(sorted(names)[:10]) + (" …" if len(names) > 10 else "")
             yield make_finding(
                 ctx.rules["SU6"],
+                confidence=INSTALL_TIME_CONFIDENCE,
                 message=f"{len(names)} locked dependencies run install scripts: {shown}",
                 component=None,
                 location=Location(path=lock),

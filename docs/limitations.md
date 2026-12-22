@@ -18,9 +18,18 @@ It reads a plugin the way a careful reviewer would, without running anything:
   payload later, decides what to do from a server response, or hides behind layers of
   indirection the analyzers do not follow can look clean. Download-and-run and
   network-to-shell patterns are flagged precisely because the scanner cannot see past them.
-- **Remote content is not scanned.** Packages an MCP server launches (`npx some-server`,
-  `uvx tool`, a container image) are not fetched. Unpinned launches are flagged so you
-  know where trust is being extended.
+- **Remote content is not scanned by default.** Packages an MCP server launches
+  (`npx some-server`, `uvx tool`, a container image) and the plugin's dependencies are
+  read from its manifests and lockfiles, not fetched. `--inspect-dependencies` downloads
+  pinned npm and PyPI dependencies and analyzes their code; container images and git
+  dependencies are never fetched. Unpinned launches are flagged so you know where trust
+  is being extended.
+- **Known vulnerabilities need a source.** Without `--online` or `--osv-db`, dependencies
+  are listed in the report but not checked against OSV, and the report says so. Only
+  exact versions (from a lockfile or a pinned launch) can be checked.
+- **Signatures find known tooling.** The YARA pack (SG1) recognises common reverse
+  shells, droppers, miners, stealers and web shells. Custom or obfuscated malware will
+  not match; the code rules and the capability card are the backstop.
 - **Updates change things.** A scan covers one version. Pin what you install and scan
   again when it changes.
 - **Prose detection is pattern-based.** It catches the common and the known; a novel
@@ -42,8 +51,18 @@ plugins; the maintainers track how often each rule fires there.
 
 Scanning a hostile plugin must not hurt the machine doing the scan:
 
-- Nothing in the target is executed, imported or `eval`ed. The only external program is
-  `git`, to clone a URL target, run with hooks and credential prompts disabled.
+- Nothing in the target is executed, imported or `eval`ed, and no package manager is run.
+  The only external programs are `git`, to clone a URL target, run with hooks and
+  credential prompts disabled, and PluginSpector's own inspect worker.
+- A scan opens no network connection unless you ask: `--online` (OSV.dev, npm, PyPI, the
+  MCP Registry), `--inspect-dependencies`, a git URL target or `--follow-sources`. Online
+  requests go over HTTPS to a fixed list of hosts and send package names and versions
+  only.
+- `--inspect-dependencies` unpacks dependency archives in a separate worker process that
+  cannot open sockets or start programs (an audit hook in Python). On Linux it also gets
+  its own network namespace when the kernel allows unprivileged ones; on macOS it runs
+  under `sandbox-exec`. On Windows, and on Linux systems that forbid namespaces, only the
+  audit hook applies; the report says so (`isolation_reduced`).
 - Archives are extracted with limits on size, file count, depth and compression ratio;
   members with absolute paths, `..` or links out of the tree are skipped.
 - Every parser has a size limit and a time or depth limit; a file that hits one is

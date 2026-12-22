@@ -142,6 +142,7 @@ def test_ap1_fixture(polarity: str) -> None:
 def test_ap1_unknown_id_format(tmp_path: Path) -> None:
     [f] = findings(_codex_app(tmp_path, {"helper": {"id": "app_from_somewhere"}}), "AP1")
     assert "app_from_somewhere" in f.message
+    assert f.severity.value == "medium"
     assert f.location is not None and f.location.path == ".app.json"
 
 
@@ -149,6 +150,7 @@ def test_ap1_known_name_wrong_id(tmp_path: Path) -> None:
     report = _codex_app(tmp_path, {"github": {"id": "asdk_app_" + "a" * 32}})
     [f] = findings(report, "AP1")
     assert "github" in f.message and "connector_76869538009648d5b282a4bb21c3d157" in f.message
+    assert f.severity.value == "high"  # impersonates a well-known app
 
 
 def test_ap1_app_key_hex_mismatch(tmp_path: Path) -> None:
