@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "sessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo ready",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,98 @@
+name: binaries
+
+# Standalone one-file binaries (PyInstaller) for the five release targets, each with a
+# .sha256 and a Sigstore bundle (.sigstore.json), kept as workflow artifacts.
+# release.yml calls this workflow on tags and attaches the artifacts to the GitHub Release;
+# run it by hand to test the builds.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: macos-arm64, runner: macos-14 }
+          - { target: macos-x64, runner: macos-15-intel }
+          - { target: linux-x64, runner: ubuntu-24.04 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+          - { target: windows-x64, runner: windows-2022, ext: .exe }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write # Sigstore signing with the workflow's OIDC identity
+      attestations: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - name: Install the Python project
+        working-directory: python
+        run: uv sync --no-dev
+      - name: Read the version
+        id: version
+        working-directory: python
+        run: |
+          version=$(uv run --no-dev python -c 'import pluginspector; print(pluginspector.__version__)')
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "tag $GITHUB_REF_NAME does not match package version $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build the binary
+        working-directory: python
+        run: >
+          uv run --no-dev --with 'pyinstaller>=6.10'
+          pyinstaller ../packaging/pyinstaller/pluginspector.spec
+          --distpath ../dist --workpath ../build/pyinstaller --noconfirm
+      - name: Name the asset
+        id: asset
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          EXT: ${{ matrix.ext }}
+        run: |
+          asset="pluginspector-${VERSION}-${TARGET}${EXT}"
+          mkdir -p out
+          mv "dist/pluginspector${EXT}" "out/${asset}"
+          echo "name=${asset}" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        env:
+          ASSET: ${{ steps.asset.outputs.name }}
+        run: |
+          "out/${ASSET}" --version
+          "out/${ASSET}" scan python/tests/fixtures/plugins/claude-basic --format json > /dev/null
+      - name: Checksum
+        working-directory: out
+        env:
+          ASSET: ${{ steps.asset.outputs.name }}
+        run: >
+          uv run --no-project python -c "import hashlib, sys; n = sys.argv[1];
+          print(hashlib.sha256(open(n, 'rb').read()).hexdigest() + '  ' + n)" "$ASSET"
+          > "${ASSET}.sha256"
+      - name: Sign (Sigstore, GitHub OIDC)
+        id: attest
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: out/${{ steps.asset.outputs.name }}
+      - name: Keep the Sigstore bundle next to the binary
+        env:
+          ASSET: ${{ steps.asset.outputs.name }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: cp "$BUNDLE" "out/${ASSET}.sigstore.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.asset.outputs.name }}
+          path: out/
+          if-no-files-found: error

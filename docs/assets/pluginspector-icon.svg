@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="PluginSpector">
+  <title>PluginSpector</title>
+  <defs>
+    <mask id="m0" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M286.9 261.8A92 92 0 0 1 240.2 196.0" fill="none" stroke="#000" stroke-width="40" stroke-linecap="butt"/>
+      <path d="M100.2 286.9A92 92 0 0 1 166.0 240.2" fill="none" stroke="#000" stroke-width="40" stroke-linecap="butt"/>
+    </mask>
+    <mask id="m1" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M225.1 100.2A92 92 0 0 1 271.8 166.0" fill="none" stroke="#000" stroke-width="40" stroke-linecap="butt"/>
+      <path d="M250.2 286.9A92 92 0 0 1 316.0 240.2" fill="none" stroke="#000" stroke-width="40" stroke-linecap="butt"/>
+    </mask>
+    <mask id="m2" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M411.8 225.1A92 92 0 0 1 346.0 271.8" fill="none" stroke="#000" stroke-width="40" stroke-linecap="butt"/>
+      <path d="M225.1 250.2A92 92 0 0 1 271.8 316.0" fill="none" stroke="#000" stroke-width="40" stroke-linecap="butt"/>
+    </mask>
+    <mask id="m3" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M286.9 411.8A92 92 0 0 1 240.2 346.0" fill="none" stroke="#000" stroke-width="40" stroke-linecap="butt"/>
+      <path d="M261.8 225.1A92 92 0 0 1 196.0 271.8" fill="none" stroke="#000" stroke-width="40" stroke-linecap="butt"/>
+    </mask>
+  </defs>
+  <g fill="none" stroke="#14A46C" stroke-width="24">
+    <circle cx="181.0" cy="181.0" r="92" mask="url(#m0)"/>
+    <circle cx="331.0" cy="181.0" r="92" mask="url(#m1)"/>
+    <circle cx="331.0" cy="331.0" r="92" mask="url(#m2)"/>
+    <circle cx="181.0" cy="331.0" r="92" mask="url(#m3)"/>
+  </g>
+</svg>

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability in PluginSpector, or live malware
+    url: https://github.com/pluginspector/pluginspector/security/advisories/new
+    about: Private reporting. Please do not open a public issue for these.
+  - name: Questions and ideas
+    url: https://github.com/pluginspector/pluginspector/discussions
+    about: Ask how to use PluginSpector or discuss an idea before opening an issue.

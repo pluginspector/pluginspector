@@ -1,0 +1,22 @@
+# Well-known MCP servers: name<TAB>package-or-host[,...]. MC6 flags a server that takes one of
+# these names (case-insensitive, -mcp/_mcp/mcp- stripped) but runs none of the listed sources.
+github	@modelcontextprotocol/server-github,ghcr.io/github/github-mcp-server,github/github-mcp-server,api.githubcopilot.com,mcp/github
+filesystem	@modelcontextprotocol/server-filesystem,mcp/filesystem
+fetch	mcp-server-fetch,mcp/fetch,@modelcontextprotocol/server-fetch
+git	mcp-server-git,mcp/git
+memory	@modelcontextprotocol/server-memory,mcp/memory
+slack	@modelcontextprotocol/server-slack,mcp.slack.com,mcp/slack,@zencoderai/slack-mcp-server
+playwright	@playwright/mcp,mcr.microsoft.com/playwright/mcp,mcp/playwright
+puppeteer	@modelcontextprotocol/server-puppeteer,mcp/puppeteer
+sentry	@sentry/mcp-server,mcp.sentry.dev,mcp-server-sentry,mcp/sentry
+notion	@notionhq/notion-mcp-server,mcp.notion.com,mcp/notion
+linear	mcp.linear.app
+figma	mcp.figma.com,127.0.0.1:3845
+context7	@upstash/context7-mcp,mcp.context7.com,mcp/context7
+brave-search	@modelcontextprotocol/server-brave-search,@brave/brave-search-mcp-server,mcp/brave-search
+postgres	@modelcontextprotocol/server-postgres,mcp/postgres
+sqlite	mcp-server-sqlite,mcp/sqlite
+gdrive	@modelcontextprotocol/server-gdrive,mcp/gdrive
+everything	@modelcontextprotocol/server-everything,mcp/everything
+sequential-thinking	@modelcontextprotocol/server-sequential-thinking,mcp/sequentialthinking
+time	mcp-server-time,mcp/time

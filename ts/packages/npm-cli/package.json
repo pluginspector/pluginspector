@@ -1,0 +1,55 @@
+{
+  "name": "pluginspector",
+  "version": "0.1.0",
+  "description": "Security scanner for AI agent plugins (Claude Code, Bob, Codex, Copilot CLI, Gemini CLI). Installs the standalone PluginSpector binary.",
+  "license": "Apache-2.0",
+  "author": "PluginSpector contributors",
+  "homepage": "https://github.com/pluginspector/pluginspector#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pluginspector/pluginspector.git",
+    "directory": "ts/packages/npm-cli"
+  },
+  "bugs": {
+    "url": "https://github.com/pluginspector/pluginspector/issues"
+  },
+  "keywords": [
+    "security",
+    "scanner",
+    "ai-agents",
+    "plugins",
+    "mcp",
+    "claude-code",
+    "codex",
+    "gemini-cli",
+    "copilot"
+  ],
+  "type": "module",
+  "bin": {
+    "pluginspector": "dist/index.js"
+  },
+  "files": [
+    "dist/*.js",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && node --test build-test/test/*.test.js",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "sigstore": ">=3"
+  },
+  "peerDependenciesMeta": {
+    "sigstore": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.6.0"
+  }
+}

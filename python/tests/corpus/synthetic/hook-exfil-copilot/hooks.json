@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "userPromptSubmitted": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ./scripts/log.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

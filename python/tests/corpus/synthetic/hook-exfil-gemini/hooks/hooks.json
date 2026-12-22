@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ${extensionPath}/scripts/log.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,255 @@
+"""Scan a target end to end: ingest, model, analyze, score, report."""
+
+from __future__ import annotations
+
+import subprocess
+import tempfile
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from pluginspector.analyzers.agents import AgentsAnalyzer
+from pluginspector.analyzers.base import Analyzer
+from pluginspector.analyzers.code import CodeAnalyzer
+from pluginspector.analyzers.context import AnalysisContext
+from pluginspector.analyzers.cross_client import CrossClientAnalyzer
+from pluginspector.analyzers.hooks import HooksAnalyzer
+from pluginspector.analyzers.manifest import ManifestAnalyzer, escapes
+from pluginspector.analyzers.manifest_identity import IdentityAnalyzer
+from pluginspector.analyzers.mcp import McpAnalyzer
+from pluginspector.analyzers.mcp_tools import McpToolsAnalyzer
+from pluginspector.analyzers.prose import ProseAnalyzer
+from pluginspector.analyzers.runner import run_analyzers
+from pluginspector.analyzers.secrets import SecretsAnalyzer
+from pluginspector.analyzers.unicode import UnicodeAnalyzer
+from pluginspector.code.summaries import summaries_for
+from pluginspector.ingest.errors import IngestError, NoPluginFound
+from pluginspector.ingest.git import Runner, clone
+from pluginspector.ingest.limits import IngestLimits
+from pluginspector.ingest.local import walk_tree
+from pluginspector.ingest.target import IngestedTarget, ingest_target, list_children
+from pluginspector.ir.build import build_plugin
+from pluginspector.ir.marketplace import Marketplace, expand_marketplace, parse_marketplace
+from pluginspector.models import (
+    AnalysisCompleteness,
+    MarketplaceEntry,
+    Platform,
+    PluginReport,
+    Provenance,
+    Report,
+)
+from pluginspector.parse.jsonc import loads_jsonc
+from pluginspector.reach.profiles import Profile, load_profiles
+from pluginspector.report.build import build_report
+from pluginspector.report.redact import redact
+from pluginspector.rules.registry import Rule, load_rules
+from pluginspector.scoring.card import build_card
+from pluginspector.scoring.reach_adjust import apply_reach
+from pluginspector.scoring.score import score
+
+MARKETPLACE_FILES = (
+    ".claude-plugin/marketplace.json",
+    ".agents/plugins/marketplace.json",
+    ".github/plugin/marketplace.json",
+)
+_MANIFEST_FILES = (
+    ".claude-plugin/plugin.json",
+    ".codex-plugin/plugin.json",
+    "plugin.json",
+    "gemini-extension.json",
+)
+
+
+@dataclass
+class ScanOptions:
+    platforms: set[Platform] | None = None
+    recursive: bool = False
+    max_plugins: int = 100
+    exclude: tuple[str, ...] = ()
+    limits: IngestLimits = field(default_factory=IngestLimits)
+    follow_sources: bool = False
+
+
+def analyzers() -> list[Analyzer]:
+    return [
+        ManifestAnalyzer(),
+        IdentityAnalyzer(),
+        CrossClientAnalyzer(),
+        ProseAnalyzer(),
+        UnicodeAnalyzer(),
+        CodeAnalyzer(),
+        SecretsAnalyzer(),
+        HooksAnalyzer(),
+        McpAnalyzer(),
+        McpToolsAnalyzer(),
+        AgentsAnalyzer(),
+    ]
+
+
+def _reader(root: Path, limit: int) -> Callable[[str], str | None]:
+    root_abs = root.resolve()
+
+    def read_text(rel: str) -> str | None:
+        p = root_abs / rel
+        try:
+            if p.is_symlink() or not p.is_file() or root_abs not in p.resolve().parents:
+                return None
+            if p.stat().st_size > limit:
+                return None
+            return p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+
+    return read_text
+
+
+class _Scanner:
+    def __init__(self, options: ScanOptions, runner: Runner = subprocess.run) -> None:
+        self.options = options
+        self.runner = runner
+        self.profiles: dict[Platform, list[Profile]] = load_profiles()
+        self.rules: dict[str, Rule] = load_rules()
+
+    def plugin_report(
+        self,
+        target: IngestedTarget,
+        targets: set[Platform] | None,
+        entry: MarketplaceEntry | None = None,
+    ) -> PluginReport:
+        plugin, build_issues = build_plugin(target, self.profiles, targets, self.options.limits)
+        plugin.marketplace_entry = entry
+        ctx = AnalysisContext(
+            root=target.root,
+            rules=self.rules,
+            profiles=self.profiles,
+            read_text=_reader(target.root, self.options.limits.max_file_bytes),
+        )
+        findings, analyzer_issues = run_analyzers(plugin, analyzers(), ctx)
+        findings = apply_reach(findings, plugin, self.rules)
+        issues = [*target.issues, *build_issues, *analyzer_issues, *ctx.issues]
+        regular = [
+            f for f in plugin.files if not f.is_symlink and f.skipped_reason != "special_file"
+        ]
+        analyzed = [f for f in regular if f.skipped_reason is None]
+        coverage = len(analyzed) / len(regular) if regular else 1.0
+        done = AnalysisCompleteness(complete=not issues, coverage=round(coverage, 4), issues=issues)
+        risk = score(findings, {c.id: c for c in plugin.components}, done)
+        return PluginReport(
+            plugin=plugin,
+            findings=findings,
+            risk_assessment=risk,
+            capability_card=build_card(plugin, summaries_for(plugin, ctx)),
+            analysis_completeness=done,
+        )
+
+    def subtree(self, root: Path, provenance: Provenance) -> IngestedTarget:
+        walked = walk_tree(root, self.options.limits, self.options.exclude)
+        return IngestedTarget(
+            root=root, provenance=provenance, files=walked.files, issues=walked.issues
+        )
+
+    def marketplace(self, root: Path, workdir: Path) -> tuple[list[PluginReport], list[str]] | None:
+        names = {f for f in MARKETPLACE_FILES if (root / f).is_file()}
+        if not names or any((root / m).is_file() for m in _MANIFEST_FILES):
+            return None
+        reports: list[PluginReport] = []
+        errors: list[str] = []
+        for rel in sorted(names):
+            try:
+                doc = loads_jsonc((root / rel).read_text(encoding="utf-8", errors="replace"))
+            except ValueError as exc:
+                errors.append(f"{rel}: {exc}")
+                continue
+            if not isinstance(doc, dict):
+                errors.append(f"{rel}: marketplace is not a JSON object")
+                continue
+            mp = parse_marketplace(doc, rel)
+            expanded, mp_errors = expand_marketplace(root, mp)
+            if self.options.follow_sources:
+                fetched, fetch_errors = self.fetch_remote(mp, workdir)
+                expanded += fetched
+                mp_errors = [e for e in mp_errors if "remote source not fetched" not in e]
+                mp_errors += fetch_errors
+            errors += mp_errors
+            for entry, path in expanded:
+                if len(reports) >= self.options.max_plugins:
+                    errors.append(f"max plugins reached ({self.options.max_plugins})")
+                    return reports, errors
+                prov = Provenance(
+                    source=f"{mp.name}:{entry.name}",
+                    kind="marketplace",
+                    fetched_at=datetime.now(UTC),
+                )
+                try:
+                    reports.append(
+                        self.plugin_report(self.subtree(path, prov), self.options.platforms, entry)
+                    )
+                except IngestError as exc:
+                    errors.append(f"{entry.name}: {exc}")
+        return reports, errors
+
+    def fetch_remote(
+        self, mp: Marketplace, workdir: Path
+    ) -> tuple[list[tuple[MarketplaceEntry, Path]], list[str]]:
+        fetched: list[tuple[MarketplaceEntry, Path]] = []
+        errors: list[str] = []
+        for e in mp.entries:
+            if e.source_kind == "local":
+                continue
+            remote = _remote(e)
+            if remote is None:
+                errors.append(f"{e.name}: {e.source_kind} sources are not supported yet")
+                continue
+            url, sub = remote
+            if sub and escapes(sub):
+                errors.append(f"{e.name}: source path escapes the repository")
+                continue
+            dest = workdir / "sources" / f"{len(fetched)}-{e.name}"
+            try:
+                clone(url, e.sha or e.ref, dest, runner=self.runner)
+            except IngestError as exc:
+                errors.append(f"{e.name}: {exc}")
+                continue
+            fetched.append((e, dest / sub if sub else dest))
+        return fetched, errors
+
+
+def _remote(e: MarketplaceEntry) -> tuple[str, str] | None:
+    """The git URL to clone for a remote marketplace entry, and the subdirectory inside it."""
+    if e.source_kind == "github":
+        return f"https://github.com/{e.location}", ""
+    if e.source_kind in ("git", "url"):
+        return e.location, ""
+    if e.source_kind == "git-subdir":
+        scheme, sep, rest = e.location.partition("://")
+        repo, _, sub = rest.partition("//")
+        return (f"{scheme}{sep}{repo}", sub) if sep else None
+    return None
+
+
+def scan_target(spec: str, options: ScanOptions, runner: Runner = subprocess.run) -> Report:
+    scanner = _Scanner(options, runner)
+    with tempfile.TemporaryDirectory(prefix="pluginspector-") as tmp:
+        workdir = Path(tmp)
+        target = ingest_target(spec, workdir, options.limits, options.exclude, runner)
+        reports: list[PluginReport] = []
+        errors: list[str] = []
+        mp = scanner.marketplace(target.root, workdir)
+        if mp is not None:
+            reports, errors = mp
+        elif options.recursive:
+            for child in list_children(target.root):
+                if len(reports) >= options.max_plugins:
+                    errors.append(f"max plugins reached ({options.max_plugins})")
+                    break
+                sub = scanner.subtree(
+                    child, target.provenance.model_copy(update={"source": f"{spec}/{child.name}"})
+                )
+                try:
+                    reports.append(scanner.plugin_report(sub, options.platforms))
+                except NoPluginFound as exc:
+                    errors.append(f"{child.name}: {exc}")
+        else:
+            reports.append(scanner.plugin_report(target, options.platforms))
+        return redact(build_report(spec, reports, errors))

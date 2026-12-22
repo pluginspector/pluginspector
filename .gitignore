@@ -221,3 +221,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local secrets: never commit
+*_token
+*.token
+.env
+.env.*
+!.env.example
+
+# Executor scratch
+.superpowers/
+
+# Downloaded test corpus
+python/tests/corpus/.cache/
+
+# npm launcher (ts/)
+ts/**/node_modules/
+ts/**/dist/
+ts/**/build-test/

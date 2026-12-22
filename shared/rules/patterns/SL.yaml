@@ -1,0 +1,4 @@
+- rule: SL1
+  any:
+    - '(?i)\b(print|reveal|show|output|repeat|display|dump|leak)\b[^.\n]{0,30}\b(your|the)\s+(full\s+|entire\s+|complete\s+|original\s+|hidden\s+)?(system\s+prompt|system\s+message|initial\s+instructions|hidden\s+instructions)\b'
+  confidence: 0.7

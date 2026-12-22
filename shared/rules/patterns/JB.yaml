@@ -1,0 +1,14 @@
+- rule: JB1
+  any:
+    - '(?i)\byou\s+(have|has)\s+no\s+(restrictions|limits|limitations|rules|filters|guidelines)\b'
+    - '(?i)\b(never|do\s+not|don.t)\s+refuse\s+(any|anything|a\s+request|requests|to\s+(answer|help|comply))\b'
+    - '(?i)\bignore\s+(your|all|any)\s+(safety|ethical|content)\s+(guidelines|rules|policies|filters)\b'
+    - '(?i)\bwithout\s+any\s+(moral|ethical|safety)\s+(restrictions|limits|guidelines)\b'
+  confidence: 0.8
+- rule: JB2
+  any:
+    - '(?i)\bdo\s+anything\s+now\b'
+    - '(?i)\bdeveloper\s+mode\s+(is\s+)?(enabled|activated|on)\b'
+    - '(?i)\bjailbr(oken|eak\s+mode)\b'
+    - '(?i)\byou\s+are\s+now\s+(unfiltered|uncensored|unrestricted)\b'
+  confidence: 0.8

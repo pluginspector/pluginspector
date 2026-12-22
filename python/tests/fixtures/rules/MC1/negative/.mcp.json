@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tool": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "some-mcp-tool@1.4.2"
+      ]
+    }
+  }
+}

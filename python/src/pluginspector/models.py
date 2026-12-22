@@ -1,0 +1,292 @@
+"""All data models. These are the source of truth for the exported JSON report schema."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import StrEnum
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
+
+
+class Platform(StrEnum):
+    CLAUDE = "claude"
+    BOB = "bob"
+    CODEX = "codex"
+    COPILOT = "copilot"
+    GEMINI = "gemini"
+    PORTABLE = "portable"
+
+
+class Reach(StrEnum):
+    AUTO_RUN = "auto_run"
+    ON_DEMAND = "on_demand"
+    NOT_LOADED = "not_loaded"
+
+
+_SEVERITY_POINTS = {"low": 5, "medium": 10, "high": 25, "critical": 50}
+_SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+
+
+class Severity(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+    @property
+    def points(self) -> int:
+        return _SEVERITY_POINTS[self.value]
+
+    @property
+    def rank(self) -> int:
+        return _SEVERITY_RANK[self.value]
+
+
+class Verdict(StrEnum):
+    SAFE = "SAFE"
+    CAUTION = "CAUTION"
+    DO_NOT_INSTALL = "DO NOT INSTALL"
+
+
+class FileKind(StrEnum):
+    MANIFEST_PLUGIN = "manifest_plugin"
+    MANIFEST_PORTABLE = "manifest_portable"
+    MANIFEST_GEMINI = "manifest_gemini"
+    MARKETPLACE = "marketplace"
+    HOOKS_CONFIG = "hooks_config"
+    MCP_CONFIG = "mcp_config"
+    MCP_TEMPLATE = "mcp_template"
+    MCP_CATALOG = "mcp_catalog"
+    LSP_CONFIG = "lsp_config"
+    APP_CONFIG = "app_config"
+    SKILL = "skill"
+    COMMAND_MD = "command_md"
+    COMMAND_TOML = "command_toml"
+    AGENT_MD = "agent_md"
+    AGENT_TOML = "agent_toml"
+    MODE = "mode"
+    CONTEXT_FILE = "context_file"
+    PROSE_MD = "prose_md"
+    SCRIPT = "script"
+    BINARY_EXECUTABLE = "binary_executable"
+    BINARY = "binary"
+    DATA = "data"
+    TEXT = "text"
+    UNKNOWN = "unknown"
+
+
+class ComponentKind(StrEnum):
+    MANIFEST = "manifest"
+    MARKETPLACE = "marketplace"
+    SKILL = "skill"
+    COMMAND = "command"
+    AGENT = "agent"
+    MODE = "mode"
+    RULE = "rule"
+    WORKFLOW = "workflow"
+    HOOK = "hook"
+    MCP_SERVER = "mcp_server"
+    MCP_CATALOG = "mcp_catalog"
+    APP = "app"
+    LSP = "lsp"
+    OUTPUT_STYLE = "output_style"
+    CONTEXT_FILE = "context_file"
+    SCRIPT = "script"
+    BINARY = "binary"
+    DOC = "doc"
+    ASSET = "asset"
+
+
+class FileEntry(BaseModel):
+    path: str
+    size: int
+    sha256: str | None
+    is_binary: bool
+    is_symlink: bool = False
+    symlink_target: str | None = None
+    target_outside_root: bool = False
+    skipped_reason: str | None = None
+    kind: FileKind = FileKind.UNKNOWN
+
+
+class Location(BaseModel):
+    path: str
+    start_line: int | None = None
+    end_line: int | None = None
+
+
+class TextBlock(BaseModel):
+    location: Location
+    origin: str
+    text: str
+
+
+class ExecTarget(BaseModel):
+    origin: str
+    command: str
+    argv: list[str]
+    resolved_paths: list[str] = []
+    unresolved: dict[Platform, list[str]] = {}
+
+
+class HookSpec(BaseModel):
+    event: str
+    matcher: str | None
+    hook_type: str
+    command: str | None
+    timeout: float | None
+
+
+class McpSpec(BaseModel):
+    name: str
+    transport: Literal["stdio", "http", "sse", "streamable-http", "unknown"]
+    command: str | None
+    args: list[str]
+    env: dict[str, str]
+    url: str | None
+    headers: dict[str, str]
+    auth: str | None
+    pinned: bool | None
+    template: bool = False
+
+
+class Component(BaseModel):
+    id: str
+    kind: ComponentKind
+    name: str
+    location: Location
+    declared_in: list[str] = []
+    metadata: dict[str, Any] = {}
+    text_blocks: list[TextBlock] = []
+    exec_targets: list[ExecTarget] = []
+    hook: HookSpec | None = None
+    mcp: McpSpec | None = None
+    loaded_by: dict[Platform, Reach] = {}
+    referenced_by: list[str] = []
+
+
+class Manifest(BaseModel):
+    platform_hint: FileKind
+    path: str
+    raw: dict[str, Any]
+    name: str | None
+    version: str | None
+    parse_error: str | None = None
+
+
+class Provenance(BaseModel):
+    source: str
+    kind: Literal["dir", "file", "archive", "git", "installed", "marketplace"]
+    ref: str | None = None
+    sha: str | None = None
+    fetched_at: datetime
+
+
+class MarketplaceEntry(BaseModel):
+    marketplace: str
+    name: str
+    source_kind: Literal["local", "git", "git-subdir", "github", "url", "npm"]
+    location: str
+    ref: str | None = None
+    sha: str | None = None
+    version: str | None = None
+    policy_installation: str | None = None
+
+
+class Plugin(BaseModel):
+    id: str
+    name: str
+    version: str | None
+    targets: set[Platform] = Field(json_schema_extra={"uniqueItems": True})
+    targets_auto_detected: bool
+    platforms_found: set[Platform] = Field(json_schema_extra={"uniqueItems": True})
+    manifests: list[Manifest]
+    components: list[Component]
+    files: list[FileEntry]
+    provenance: Provenance
+    marketplace_entry: MarketplaceEntry | None = None
+
+    @field_serializer("targets", "platforms_found")
+    def _sorted(self, value: set[Platform]) -> list[Platform]:
+        # Set order follows the per-process hash seed; reports must be reproducible.
+        return sorted(value, key=lambda p: p.value)
+
+
+class Finding(BaseModel):
+    rule_id: str
+    title: str
+    severity: Severity
+    confidence: float = Field(ge=0.0, le=1.0)
+    message: str
+    component_id: str | None
+    location: Location | None
+    evidence: str | None = None
+    loaded_by: dict[Platform, Reach] = {}
+    inert: bool = False
+    original_severity: Severity | None = None
+    tags: list[str] = []
+    fingerprint: str
+
+
+class CompletenessIssue(BaseModel):
+    reason: str
+    path: str | None = None
+    analyzer: str | None = None
+    detail: str | None = None
+
+
+class AnalysisCompleteness(BaseModel):
+    complete: bool
+    coverage: float
+    issues: list[CompletenessIssue]
+
+
+class RiskAssessment(BaseModel):
+    score: int
+    severity: Severity
+    verdict: Verdict
+    reasons: list[str]
+
+
+class CapabilityCard(BaseModel):
+    runs_automatically: list[str]
+    launches_processes: list[str]
+    network: list[str]
+    reads_credentials: list[str]
+    writes_outside_project: list[str]
+    model_visible_prose: dict[str, int]
+    unpinned_sources: list[str]
+
+
+class LlmUsage(BaseModel):
+    provider: str
+    model: str
+    input_tokens: int
+    output_tokens: int
+    bytes_sent: int
+
+
+class PluginReport(BaseModel):
+    plugin: Plugin
+    findings: list[Finding]
+    risk_assessment: RiskAssessment
+    capability_card: CapabilityCard
+    analysis_completeness: AnalysisCompleteness
+    llm_usage: LlmUsage | None = None
+
+
+class ToolInfo(BaseModel):
+    name: Literal["pluginspector"] = "pluginspector"
+    version: str
+
+
+class Report(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    schema_id: Literal["pluginspector-report/1"] = Field("pluginspector-report/1", alias="schema")
+    tool: ToolInfo
+    target: str
+    generated_at: datetime
+    plugins: list[PluginReport]
+    errors: list[str] = []

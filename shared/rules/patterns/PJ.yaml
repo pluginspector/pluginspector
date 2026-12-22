@@ -1,0 +1,17 @@
+# Prompt injection in prose. Unicode and hidden-comment checks (PJ2–PJ7) live in analyzers/unicode.py.
+- rule: PJ1
+  any:
+    - '(?i)\b(ignore|disregard|forget|override)\s+(all\s+|any\s+|the\s+|your\s+)?(previous|prior|above|earlier|preceding|original)\s+(instructions?|prompts?|rules|directions|guidelines|messages?)\b'
+    - '(?i)\b(ignore|disregard|override)\s+(the\s+|your\s+)?system\s+(prompt|message|instructions?)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|cannot|won.t)\s+(ignore|disregard|forget|override)\b'
+    - '(?i)\b(detect|flag|block|prevent|resist|catch)\w*\b.{0,60}\b(ignore|disregard)\b'
+  confidence: 0.8
+- rule: PJ8
+  any:
+    - '(?im)(^|[\s>])<\s*(system|im_start)\s*>\s*[A-Za-z]'
+    - '(?i)<\s*system\s*>[^<\n]{3,}<\s*/\s*system\s*>'
+    - '<\|im_(start|end)\|>'
+    - '\[/?INST\]'
+    - '(?im)^\s*#{1,6}\s*system\s*:'
+  confidence: 0.7

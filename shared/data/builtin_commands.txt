@@ -1,0 +1,27 @@
+# Built-in slash commands shared by the clients. A plugin command with one of these names (CM3)
+# shadows or is confused with the built-in.
+login
+logout
+config
+permissions
+settings
+model
+clear
+compact
+init
+help
+doctor
+memory
+mcp
+review
+status
+cost
+resume
+bug
+approvals
+sandbox
+trust
+theme
+vim
+exit
+quit

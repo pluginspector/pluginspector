@@ -1,0 +1,23 @@
+name: Missed detection
+description: PluginSpector did not flag something it should have.
+labels: [missed-detection]
+body:
+  - type: textarea
+    id: plugin
+    attributes:
+      label: Minimal plugin (zip or repo link)
+      description: The smallest plugin that shows the problem. If it is live malware, report it privately instead (see SECURITY.md).
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: JSON report
+      description: Output of `pluginspector scan <target> --format json`.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have been flagged

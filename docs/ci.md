@@ -1,0 +1,106 @@
+# Running in CI
+
+A plain `pluginspector scan` already fails (exit 1) on DO NOT INSTALL or any active
+CRITICAL finding, and exits 2 if it cannot run. Add `--fail-on high` (or `medium`) to be
+stricter, and `--fail-on-incomplete` if a partial scan should fail too.
+
+Pin the version you run, so a new rule never fails a build by surprise:
+`uvx pluginspector@0.1.0`.
+
+## GitHub Actions
+
+Scan the plugin in the repository, upload SARIF to code scanning, and put the Markdown
+report in the job summary:
+
+```yaml
+name: pluginspector
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload SARIF to code scanning
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - name: Scan
+        run: >
+          uvx pluginspector@0.1.0 scan . --platform claude,codex
+          --fail-on high
+          --report sarif=pluginspector.sarif
+          --report markdown=pluginspector.md
+      - name: Job summary
+        if: always()
+        run: cat pluginspector.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload to code scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: pluginspector.sarif
+          category: pluginspector
+```
+
+Pin actions by commit SHA if your organization requires it.
+
+Without Python on the runner, use the npm launcher (`npx pluginspector@0.1.0 scan .`) or
+download the Linux binary from the release.
+
+## GitLab CI
+
+```yaml
+pluginspector:
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+  script:
+    - uvx pluginspector@0.1.0 scan . --fail-on high --report json=pluginspector.json
+  artifacts:
+    when: always
+    paths: [pluginspector.json]
+```
+
+## Travis CI
+
+```yaml
+language: python
+python: "3.12"
+install: pip install pluginspector==0.1.0
+script: pluginspector scan . --fail-on high --report markdown=pluginspector.md
+```
+
+PluginSpector's own repository runs its tests on GitHub Actions; its
+[`.travis.yml`](../.travis.yml) is an optional mirror of the same checks.
+
+## Gating a marketplace
+
+Scan the marketplace repository and every plugin it lists, including those hosted in
+other repositories:
+
+```sh
+pluginspector scan . --follow-sources --max-plugins 500 --fail-on high \
+  --report json=marketplace-report.json
+```
+
+The exit code covers every plugin. The JSON report has one entry per plugin; filter it
+with `jq` to list the failing ones:
+
+```sh
+jq -r '.plugins[] | select(.risk_assessment.verdict != "SAFE")
+       | "\(.risk_assessment.verdict)\t\(.risk_assessment.score)\t\(.plugin.name)"' \
+  marketplace-report.json
+```
+
+## Before publishing a plugin
+
+Run the scan for every client you publish to, and fix or explain each finding. A rule
+page (`pluginspector rules explain <ID>`) says how to fix what it flags. If you believe a
+finding is wrong, [open a false-positive issue](https://github.com/pluginspector/pluginspector/issues/new?template=false_positive.yml)
+with a minimal plugin that reproduces it.

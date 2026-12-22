@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "bob-basic",
+  "version": "1.0.0",
+  "description": "demo",
+  "extensions": {
+    "com.ibm.bob": {
+      "default-prompt": "Use the bob-basic tools."
+    }
+  }
+}

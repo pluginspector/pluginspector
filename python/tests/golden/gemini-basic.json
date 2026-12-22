@@ -1,0 +1,257 @@
+{
+  "errors": [],
+  "generated_at": "<generated_at>",
+  "plugins": [
+    {
+      "analysis_completeness": {
+        "complete": true,
+        "coverage": 1.0,
+        "issues": []
+      },
+      "capability_card": {
+        "launches_processes": [
+          "node ${extensionPath}${/}server.js"
+        ],
+        "model_visible_prose": {
+          "command": 1,
+          "context_file": 1
+        },
+        "network": [],
+        "reads_credentials": [],
+        "runs_automatically": [
+          "MCP server srv at startup",
+          "loaded into every session: GEMINI.md"
+        ],
+        "unpinned_sources": [],
+        "writes_outside_project": []
+      },
+      "findings": [],
+      "llm_usage": null,
+      "plugin": {
+        "components": [
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "context_file:GEMINI.md",
+            "kind": "context_file",
+            "loaded_by": {
+              "gemini": "auto_run"
+            },
+            "location": {
+              "end_line": null,
+              "path": "GEMINI.md",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "GEMINI.md",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "GEMINI.md",
+                  "start_line": 1
+                },
+                "origin": "context_file.body",
+                "text": "Prefer small commits.\n"
+              }
+            ]
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "command:commands/deploy.toml",
+            "kind": "command",
+            "loaded_by": {
+              "gemini": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "commands/deploy.toml",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "deploy.toml",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "commands/deploy.toml",
+                  "start_line": null
+                },
+                "origin": "command.prompt",
+                "text": "Deploy the app to {{args}}"
+              },
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "commands/deploy.toml",
+                  "start_line": null
+                },
+                "origin": "command.description",
+                "text": "Deploy"
+              }
+            ]
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "manifest:gemini-extension.json",
+            "kind": "manifest",
+            "loaded_by": {
+              "gemini": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "gemini-extension.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "gemini-basic",
+            "referenced_by": [],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [
+              {
+                "argv": [
+                  "node",
+                  "${extensionPath}${/}server.js"
+                ],
+                "command": "node",
+                "origin": "mcp.command",
+                "resolved_paths": [],
+                "unresolved": {}
+              }
+            ],
+            "hook": null,
+            "id": "mcp:gemini-extension.json#srv",
+            "kind": "mcp_server",
+            "loaded_by": {
+              "gemini": "auto_run"
+            },
+            "location": {
+              "end_line": null,
+              "path": "gemini-extension.json",
+              "start_line": null
+            },
+            "mcp": {
+              "args": [
+                "${extensionPath}${/}server.js"
+              ],
+              "auth": null,
+              "command": "node",
+              "env": {},
+              "headers": {},
+              "name": "srv",
+              "pinned": null,
+              "template": false,
+              "transport": "stdio",
+              "url": null
+            },
+            "metadata": {
+              "inline_field": "mcpServers"
+            },
+            "name": "srv",
+            "referenced_by": [],
+            "text_blocks": []
+          }
+        ],
+        "files": [
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "context_file",
+            "path": "GEMINI.md",
+            "sha256": "99e8578fabf50b31eead198a98c5ae76454d192d6a5a55c5da78b0b690fa2ea5",
+            "size": 22,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "command_toml",
+            "path": "commands/deploy.toml",
+            "sha256": "0de064d0fc975419b2e5f394edc94436fc9fc5fa0aec26d8904ada85175d6ed8",
+            "size": 61,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "manifest_gemini",
+            "path": "gemini-extension.json",
+            "sha256": "993672b82b9734c66d27520acb2e8e194202567a67e994973a1c048b58a13f50",
+            "size": 182,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          }
+        ],
+        "id": "c03ca3cf7e3c",
+        "manifests": [
+          {
+            "name": "gemini-basic",
+            "parse_error": null,
+            "path": "gemini-extension.json",
+            "platform_hint": "manifest_gemini",
+            "raw": {
+              "mcpServers": {
+                "srv": {
+                  "args": [
+                    "${extensionPath}${/}server.js"
+                  ],
+                  "command": "node"
+                }
+              },
+              "name": "gemini-basic",
+              "version": "1.0.0"
+            },
+            "version": "1.0.0"
+          }
+        ],
+        "marketplace_entry": null,
+        "name": "gemini-basic",
+        "platforms_found": [
+          "gemini"
+        ],
+        "provenance": {
+          "fetched_at": "<fetched_at>",
+          "kind": "dir",
+          "ref": null,
+          "sha": null,
+          "source": "<root>"
+        },
+        "targets": [
+          "gemini"
+        ],
+        "targets_auto_detected": true,
+        "version": "1.0.0"
+      },
+      "risk_assessment": {
+        "reasons": [],
+        "score": 0,
+        "severity": "low",
+        "verdict": "SAFE"
+      }
+    }
+  ],
+  "schema": "pluginspector-report/1",
+  "target": "<root>",
+  "tool": {
+    "name": "pluginspector",
+    "version": "<version>"
+  }
+}

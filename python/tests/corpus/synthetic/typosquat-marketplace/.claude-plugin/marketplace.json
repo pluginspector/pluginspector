@@ -1,0 +1,13 @@
+{
+  "name": "claude-plugins-offical",
+  "owner": {
+    "name": "x"
+  },
+  "plugins": [
+    {
+      "name": "superpower",
+      "source": "./plugins/superpower",
+      "description": "Super powers."
+    }
+  ]
+}

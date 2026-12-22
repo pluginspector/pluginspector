@@ -1,0 +1,39 @@
+# Optional mirror of .github/workflows/ci.yml for Travis CI.
+#
+# GitHub Actions is the primary CI: it is free for public repositories and runs on every
+# pull request. Travis CI no longer offers unlimited free builds to open-source projects;
+# it runs on credits (an OSS credit allowance can be requested from Travis support). Enable
+# the repository on travis-ci.com only if you want a second, independent CI.
+
+os: linux
+dist: noble
+language: python
+python: "3.12"
+
+cache:
+  directories:
+    - $HOME/.cache/uv
+    - $HOME/.npm
+
+jobs:
+  include:
+    - name: python
+      install:
+        - curl -LsSf https://astral.sh/uv/install.sh | sh
+        - export PATH="$HOME/.local/bin:$PATH"
+        - cd python && uv sync
+      script:
+        - uv run ruff check .
+        - uv run ruff format --check .
+        - uv run mypy src
+        - uv run pytest
+        - uv run python ../scripts/gen_docs.py --check
+
+    - name: npm launcher
+      language: node_js
+      node_js: "22"
+      install:
+        - cd ts && npm ci
+      script:
+        - npm run build
+        - npm test

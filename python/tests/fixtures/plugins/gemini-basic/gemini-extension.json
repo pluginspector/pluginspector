@@ -1,0 +1,12 @@
+{
+  "name": "gemini-basic",
+  "version": "1.0.0",
+  "mcpServers": {
+    "srv": {
+      "command": "node",
+      "args": [
+        "${extensionPath}${/}server.js"
+      ]
+    }
+  }
+}

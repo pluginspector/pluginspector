@@ -1,0 +1,5 @@
+id: x
+type: mcp
+content: '{"command": "uvx", "args": ["x-server==1.0"]}'
+setup:
+  instructions: Set X_TOKEN first.

@@ -1,0 +1,41 @@
+name: Rule proposal
+description: Propose a new rule, or a change to what an existing rule checks.
+labels: [rule-proposal]
+body:
+  - type: textarea
+    id: risk
+    attributes:
+      label: The risk
+      description: What can a plugin do, on which clients, and what does the user lose?
+    validations:
+      required: true
+  - type: textarea
+    id: positive
+    attributes:
+      label: Example that should be flagged
+      description: A minimal, defanged example (use `.invalid` hosts; no working payloads).
+    validations:
+      required: true
+  - type: textarea
+    id: negative
+    attributes:
+      label: Similar example that should NOT be flagged
+      description: The nearest benign case. This is what keeps the rule precise.
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Suggested severity
+      options: [critical, high, medium, low]
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Write-ups, advisories, client documentation.
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this (see docs/writing-rules.md)

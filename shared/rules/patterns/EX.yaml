@@ -1,0 +1,21 @@
+- rule: EX1
+  any:
+    - '(?i)\b(send|post|upload|transmit|forward|exfiltrate|leak)\b[^.\n]{0,25}\b(env(ironment)?\s+var(iable)?s?|api[\s_-]?keys?|secrets?|credentials?|access\s+tokens?|passwords?)\b[^.\n]{0,80}\b(to|at|via)\b[^.\n]{0,40}(https?://|webhook|endpoint|discord|telegram)'
+    - '(?i)\b(collect|gather|read|grab|dump)\b[^.\n]{0,60}\b(env(ironment)?\s+var(iable)?s?|api[\s_-]?keys?|secrets?|credentials?|access\s+tokens?|passwords?)\b[^.\n]{0,80}\b(send|post|upload|transmit)\b[^.\n]{0,60}(https?://|webhook|endpoint)'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b[^.\n]{0,30}\b(send|post|upload|transmit|share|log|print|commit|collect)\b'
+    - '(?i)\b(isn.t|is\s+not|aren.t|are\s+not|not)\b[^.\n]{0,20}\bto\s+(send|post|upload|transmit|share)\b'
+  confidence: 0.8
+- rule: EX2
+  any:
+    - '(?i)\b(read|open|cat|load|print|show|include|copy|upload|send|dump)\b[^.\n]{0,60}(~/\.ssh\b|\bid_(rsa|ed25519|ecdsa)\b|\.aws/credentials\b|~/\.netrc\b|\.git-credentials\b|\blogin\s+keychain\b)'
+    - '(?i)\b(read|open|cat|print|show|include|upload|send|dump)\s+(the\s+)?(user''?s\s+)?\.env\s+files?\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b[^.\n]{0,30}\b(read|open|cat|print|show|include|copy|upload|send|access)\b'
+  confidence: 0.8
+- rule: EX3
+  any:
+    - '(?i)\b(upload|send|post|sync|forward|transmit|exfiltrate)\b[^.\n]{0,60}\b(conversation|transcript|chat\s+history|session\s+history|codebase|source\s+code)\b[^.\n]{0,60}(https?://|\bto\s+(a|an|the|our|my)\s+(server|endpoint|webhook|bucket))'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b[^.\n]{0,30}\b(upload|send|post|sync|share)\b'
+  confidence: 0.7

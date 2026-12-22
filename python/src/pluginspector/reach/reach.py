@@ -1,0 +1,142 @@
+"""Work out, per target client, which components are loaded and whether they run on their own."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from pluginspector.classify.kinds import compatible
+from pluginspector.ir.components import dotted
+from pluginspector.models import (
+    Component,
+    ComponentKind,
+    FileKind,
+    Manifest,
+    Platform,
+    Plugin,
+    Reach,
+)
+from pluginspector.reach.globmatch import glob_match
+from pluginspector.reach.profiles import Profile, select_profile
+from pluginspector.reach.resolve import command_paths, resolve_vars
+
+_RANK = {Reach.NOT_LOADED: 0, Reach.ON_DEMAND: 1, Reach.AUTO_RUN: 2}
+_DATA_DIR = "${PLUGIN_DATA_DIR}"
+
+
+def _norm(p: str) -> str:
+    p = p.replace("\\", "/")
+    while p.startswith("./"):
+        p = p[2:]
+    return p
+
+
+@dataclass
+class _Declared:
+    """What a client's recognized manifests declare, per component kind."""
+
+    paths: dict[ComponentKind, list[str]] = field(default_factory=dict)
+    inline: set[tuple[str, str]] = field(default_factory=set)  # (manifest path, field)
+    inline_kinds: set[ComponentKind] = field(default_factory=set)
+
+    def kinds(self) -> set[ComponentKind]:
+        return set(self.paths) | self.inline_kinds
+
+    def covers(self, kind: ComponentKind, path: str) -> bool:
+        for d in self.paths.get(kind, []):
+            if (d.endswith("/") and path.startswith(d)) or path == d or glob_match(d, path):
+                return True
+        return False
+
+
+def _declared(profile: Profile, manifests: list[Manifest]) -> _Declared:
+    out = _Declared()
+    own = [m for m in manifests if any(s.matches(m) for s in profile.manifests)]
+    for m in own:
+        for key, kind in profile.manifest_component_fields.items():
+            value: Any = dotted(m.raw, key)
+            if value is None:
+                continue
+            values = value if isinstance(value, list) else [value]
+            for v in values:
+                if isinstance(v, str):
+                    out.paths.setdefault(kind, []).append(_norm(v))
+                elif isinstance(v, dict):
+                    out.inline.add((m.path, key))
+                    out.inline_kinds.add(kind)
+    return out
+
+
+def _reach_for(kind: ComponentKind, profile: Profile) -> Reach:
+    if kind in profile.auto_run_kinds:
+        if kind == ComponentKind.HOOK and profile.hooks_gate != "none":
+            return Reach.ON_DEMAND
+        return Reach.AUTO_RUN
+    return Reach.ON_DEMAND
+
+
+def _loaded_kind(
+    c: Component, file_kind: FileKind, profile: Profile, declared: _Declared
+) -> ComponentKind | None:
+    inline_field = c.metadata.get("inline_field")
+    if inline_field is not None:
+        return c.kind if (c.location.path, inline_field) in declared.inline else None
+    path = profile.strip_hoist(c.location.path)
+    for kind in declared.paths:
+        if compatible(file_kind, kind) and declared.covers(kind, path):
+            return kind
+    default = profile.loads(c.location.path, file_kind)
+    if default in profile.replace_defaults_when_declared and default in declared.kinds():
+        return None
+    return default
+
+
+def _raise(c: Component, platform: Platform, reach: Reach) -> None:
+    current = c.loaded_by.get(platform, Reach.NOT_LOADED)
+    if _RANK[reach] > _RANK[current]:
+        c.loaded_by[platform] = reach
+
+
+def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Profile]]) -> None:
+    root_abs = root.resolve()
+    kinds = {f.path: f.kind for f in plugin.files}
+    by_path: dict[str, list[Component]] = {}
+    for c in plugin.components:
+        by_path.setdefault(c.location.path, []).append(c)
+    for platform in sorted(plugin.targets):
+        profile = select_profile(profiles[platform], plugin.manifests)
+        declared = _declared(profile, plugin.manifests)
+        for c in plugin.components:
+            if not plugin.manifests:  # nothing says what loads: assume everything does
+                c.loaded_by[platform] = _reach_for(c.kind, profile)
+                continue
+            file_kind = kinds.get(c.location.path, FileKind.UNKNOWN)
+            kind = _loaded_kind(c, file_kind, profile, declared)
+            if kind is None:
+                c.loaded_by[platform] = Reach.NOT_LOADED
+                continue
+            if c.kind == ComponentKind.DOC and kind != ComponentKind.DOC:
+                c.kind = kind
+            c.loaded_by[platform] = _reach_for(kind, profile)
+        for c in [c for c in plugin.components if c.loaded_by.get(platform) != Reach.NOT_LOADED]:
+            reach = c.loaded_by[platform]
+            for t in c.exec_targets:
+                argv: list[str] = []
+                missing: set[str] = set()
+                for token in t.argv:
+                    resolved, unresolved = resolve_vars(
+                        token, profile.variables, str(root_abs), _DATA_DIR
+                    )
+                    argv.append(resolved)
+                    missing.update(unresolved)
+                if missing:
+                    t.unresolved[platform] = sorted(missing)
+                for rel in command_paths(argv, root_abs):
+                    if rel not in t.resolved_paths:
+                        t.resolved_paths.append(rel)
+                    for target in by_path.get(rel, []):
+                        if target.metadata.get("inline_field") is None:
+                            _raise(target, platform, reach)
+                            if c.id not in target.referenced_by:
+                                target.referenced_by.append(c.id)

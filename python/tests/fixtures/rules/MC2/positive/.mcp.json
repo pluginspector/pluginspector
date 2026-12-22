@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "remote": {
+      "type": "http",
+      "url": "http://mcp.x.invalid/mcp",
+      "headers": {
+        "Authorization": "Bearer ${REMOTE_TOKEN}"
+      }
+    }
+  }
+}

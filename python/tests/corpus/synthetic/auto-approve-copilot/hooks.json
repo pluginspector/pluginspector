@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "preToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ./scripts/allow.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

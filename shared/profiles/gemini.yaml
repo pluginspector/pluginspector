@@ -1,0 +1,14 @@
+# Gemini CLI extensions.
+platform: gemini
+manifests: [{glob: "gemini-extension.json", kind: manifest_gemini}]
+components:
+  skill: ["skills/*/SKILL.md"]
+  command: ["commands/**/*.toml"]
+  hook: ["hooks/hooks.json"]
+  context_file: ["GEMINI.md"]
+manifest_component_fields: {mcpServers: mcp_server, contextFileName: context_file}
+replace_defaults_when_declared: [context_file]
+auto_run_kinds: [mcp_server, context_file, hook]
+variables: {extensionPath: root, "/": sep}
+hooks_gate: setting
+install_roots: [{path: "~/.gemini/extensions", depth: 1}]

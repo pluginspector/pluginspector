@@ -1,0 +1,27 @@
+# Well-known vendor, plugin and marketplace names, used by MF3 (look-alike names).
+# One name per line. Lines starting with # are comments.
+anthropic
+claude
+claude-plugins-official
+openai
+codex
+github
+copilot
+awesome-copilot
+google
+gemini
+ibm
+bob
+microsoft
+nvidia
+superpowers
+figma
+chrome-devtools
+playwright
+sentry
+stripe
+slack
+notion
+linear
+atlassian
+vercel

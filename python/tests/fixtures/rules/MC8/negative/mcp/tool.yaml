@@ -1,0 +1,6 @@
+id: tool
+type: mcp
+content: '{"command": "uvx", "args": ["tool-server==1.0.0"]}'
+setup:
+  instructions: |
+    Set TOOL_TOKEN in your environment before first use.

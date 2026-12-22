@@ -1,0 +1,1 @@
+{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "seven", "version": "1.0.0", "extensions": {"com.example": {"verified": false, "theme": "dark"}}}

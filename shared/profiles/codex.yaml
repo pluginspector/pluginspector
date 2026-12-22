@@ -1,0 +1,30 @@
+# Codex: portable agent-plugins manifest, with the legacy .codex-plugin overlay.
+platform: codex
+manifests:
+  - {glob: "plugin.json", kind: manifest_portable, schema: required}
+  - {glob: ".codex-plugin/plugin.json", kind: manifest_plugin}
+components:
+  skill: ["skills/*/SKILL.md"]
+  hook: ["hooks/hooks.json"]
+  mcp_server: ["mcp.json", ".mcp.json"]
+  app: [".app.json"]
+  command: ["commands/**/*.md"]
+  agent: ["agents/**/*.md", "agents/**/*.toml"]
+  marketplace: [".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json"]
+manifest_component_fields:
+  extensions.com.openai.hooks: hook
+  extensions.com.openai.apps: app
+  extensions.com.openai.onboardingSkill: skill
+  hooks: hook
+  mcpServers: mcp_server
+  skills: skill
+  apps: app
+replace_defaults_when_declared: [hook]
+auto_run_kinds: [hook, mcp_server]
+variables:
+  PLUGIN_ROOT: root
+  CLAUDE_PLUGIN_ROOT: root
+  PLUGIN_DATA: data
+  CLAUDE_PLUGIN_DATA: data
+hooks_gate: trust
+install_roots: [{path: "~/.codex/plugins", depth: 3}]

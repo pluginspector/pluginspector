@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo done",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

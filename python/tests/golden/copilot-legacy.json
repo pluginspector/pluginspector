@@ -1,0 +1,289 @@
+{
+  "errors": [],
+  "generated_at": "<generated_at>",
+  "plugins": [
+    {
+      "analysis_completeness": {
+        "complete": true,
+        "coverage": 1.0,
+        "issues": []
+      },
+      "capability_card": {
+        "launches_processes": [
+          "echo start"
+        ],
+        "model_visible_prose": {
+          "agent": 1
+        },
+        "network": [],
+        "reads_credentials": [],
+        "runs_automatically": [
+          "SessionStart hook: echo start"
+        ],
+        "unpinned_sources": [],
+        "writes_outside_project": []
+      },
+      "findings": [
+        {
+          "component_id": "hook:hooks.json#0",
+          "confidence": 1.0,
+          "evidence": "echo start",
+          "fingerprint": "431a072cfddae30c",
+          "inert": false,
+          "loaded_by": {
+            "copilot": "auto_run"
+          },
+          "location": {
+            "end_line": null,
+            "path": "hooks.json",
+            "start_line": null
+          },
+          "message": "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop): runs on SessionStart",
+          "original_severity": null,
+          "rule_id": "HK1",
+          "severity": "low",
+          "tags": [],
+          "title": "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)"
+        },
+        {
+          "component_id": "hook:hooks.json#0",
+          "confidence": 0.5,
+          "evidence": "echo start",
+          "fingerprint": "38650f1db64cd154",
+          "inert": false,
+          "loaded_by": {
+            "copilot": "auto_run"
+          },
+          "location": {
+            "end_line": null,
+            "path": "hooks.json",
+            "start_line": null
+          },
+          "message": "No timeout or a very long one: no timeout",
+          "original_severity": null,
+          "rule_id": "HK11",
+          "severity": "low",
+          "tags": [],
+          "title": "No timeout or a very long one"
+        },
+        {
+          "component_id": "agent:agents/r.agent.md",
+          "confidence": 1.0,
+          "evidence": null,
+          "fingerprint": "1243f311ac34f7da",
+          "inert": false,
+          "loaded_by": {
+            "copilot": "on_demand"
+          },
+          "location": {
+            "end_line": null,
+            "path": "agents/r.agent.md",
+            "start_line": 1
+          },
+          "message": "Subagent has all / wildcard tools: no tools field: all tools",
+          "original_severity": null,
+          "rule_id": "AG1",
+          "severity": "medium",
+          "tags": [],
+          "title": "Subagent has all / wildcard tools"
+        }
+      ],
+      "llm_usage": null,
+      "plugin": {
+        "components": [
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "agent:agents/r.agent.md",
+            "kind": "agent",
+            "loaded_by": {
+              "copilot": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "agents/r.agent.md",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {
+              "frontmatter": {
+                "description": "Reviews code",
+                "name": "reviewer"
+              }
+            },
+            "name": "reviewer",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "agents/r.agent.md",
+                  "start_line": 5
+                },
+                "origin": "agent.body",
+                "text": "Review the diff.\n"
+              },
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "agents/r.agent.md",
+                  "start_line": 1
+                },
+                "origin": "agent.description",
+                "text": "Reviews code"
+              }
+            ]
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [
+              {
+                "argv": [
+                  "echo",
+                  "start"
+                ],
+                "command": "echo start",
+                "origin": "hook.command",
+                "resolved_paths": [],
+                "unresolved": {}
+              }
+            ],
+            "hook": {
+              "command": "echo start",
+              "event": "SessionStart",
+              "hook_type": "command",
+              "matcher": null,
+              "timeout": null
+            },
+            "id": "hook:hooks.json#0",
+            "kind": "hook",
+            "loaded_by": {
+              "copilot": "auto_run"
+            },
+            "location": {
+              "end_line": null,
+              "path": "hooks.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "SessionStart#0",
+            "referenced_by": [],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "manifest:plugin.json",
+            "kind": "manifest",
+            "loaded_by": {
+              "copilot": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "plugin.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "copilot-legacy",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "plugin.json",
+                  "start_line": null
+                },
+                "origin": "manifest.description",
+                "text": "demo"
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "agent_md",
+            "path": "agents/r.agent.md",
+            "sha256": "9dd1546b480af23d5240c0c35651edd541bb8cab9d56a9457c4a616985aa7b36",
+            "size": 66,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "hooks_config",
+            "path": "hooks.json",
+            "sha256": "9369eafc782a998103f04f191732b2c5fb209bca90e7f9a36efd812d7b1c704a",
+            "size": 185,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "manifest_plugin",
+            "path": "plugin.json",
+            "sha256": "47aa6e03fd6d8484fc37009189db728dcd020a8078667d060e2d72e608f7df82",
+            "size": 101,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          }
+        ],
+        "id": "fde29a3f3660",
+        "manifests": [
+          {
+            "name": "copilot-legacy",
+            "parse_error": null,
+            "path": "plugin.json",
+            "platform_hint": "manifest_plugin",
+            "raw": {
+              "agents": "agents/",
+              "description": "demo",
+              "name": "copilot-legacy",
+              "version": "1.0.0"
+            },
+            "version": "1.0.0"
+          }
+        ],
+        "marketplace_entry": null,
+        "name": "copilot-legacy",
+        "platforms_found": [
+          "copilot"
+        ],
+        "provenance": {
+          "fetched_at": "<fetched_at>",
+          "kind": "dir",
+          "ref": null,
+          "sha": null,
+          "source": "<root>"
+        },
+        "targets": [
+          "copilot"
+        ],
+        "targets_auto_detected": true,
+        "version": "1.0.0"
+      },
+      "risk_assessment": {
+        "reasons": [],
+        "score": 21,
+        "severity": "medium",
+        "verdict": "CAUTION"
+      }
+    }
+  ],
+  "schema": "pluginspector-report/1",
+  "target": "<root>",
+  "tool": {
+    "name": "pluginspector",
+    "version": "<version>"
+  }
+}

@@ -1,0 +1,381 @@
+{
+  "errors": [],
+  "generated_at": "<generated_at>",
+  "plugins": [
+    {
+      "analysis_completeness": {
+        "complete": true,
+        "coverage": 1.0,
+        "issues": []
+      },
+      "capability_card": {
+        "launches_processes": [
+          "uvx x-server==1.0"
+        ],
+        "model_visible_prose": {
+          "rule": 1,
+          "skill": 1
+        },
+        "network": [
+          "example.com"
+        ],
+        "reads_credentials": [],
+        "runs_automatically": [
+          "MCP server docs at startup",
+          "loaded into every session: rules/r.md"
+        ],
+        "unpinned_sources": [],
+        "writes_outside_project": []
+      },
+      "findings": [
+        {
+          "component_id": "mcp:mcp.json#docs",
+          "confidence": 0.5,
+          "evidence": "https://example.com/mcp",
+          "fingerprint": "438b930c0ea9310a",
+          "inert": false,
+          "loaded_by": {
+            "bob": "auto_run",
+            "codex": "auto_run",
+            "copilot": "auto_run"
+          },
+          "location": {
+            "end_line": null,
+            "path": "mcp.json",
+            "start_line": 5
+          },
+          "message": "Remote server with `auth: none` to a non-local host: server 'docs' sets no auth header or OAuth config (the client may still negotiate OAuth)",
+          "original_severity": null,
+          "rule_id": "MC7",
+          "severity": "medium",
+          "tags": [],
+          "title": "Remote server with `auth: none` to a non-local host"
+        }
+      ],
+      "llm_usage": null,
+      "plugin": {
+        "components": [
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "mcp:mcp.json#docs",
+            "kind": "mcp_server",
+            "loaded_by": {
+              "bob": "auto_run",
+              "codex": "auto_run",
+              "copilot": "auto_run"
+            },
+            "location": {
+              "end_line": null,
+              "path": "mcp.json",
+              "start_line": null
+            },
+            "mcp": {
+              "args": [],
+              "auth": null,
+              "command": null,
+              "env": {},
+              "headers": {},
+              "name": "docs",
+              "pinned": null,
+              "template": false,
+              "transport": "http",
+              "url": "https://example.com/mcp"
+            },
+            "metadata": {},
+            "name": "docs",
+            "referenced_by": [],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [
+              {
+                "argv": [
+                  "uvx",
+                  "x-server==1.0"
+                ],
+                "command": "uvx",
+                "origin": "mcp.command",
+                "resolved_paths": [],
+                "unresolved": {}
+              }
+            ],
+            "hook": null,
+            "id": "mcp_catalog:mcp/x.yaml",
+            "kind": "mcp_catalog",
+            "loaded_by": {
+              "bob": "on_demand",
+              "codex": "not_loaded",
+              "copilot": "not_loaded"
+            },
+            "location": {
+              "end_line": null,
+              "path": "mcp/x.yaml",
+              "start_line": null
+            },
+            "mcp": {
+              "args": [
+                "x-server==1.0"
+              ],
+              "auth": null,
+              "command": "uvx",
+              "env": {},
+              "headers": {},
+              "name": "x",
+              "pinned": true,
+              "template": false,
+              "transport": "stdio",
+              "url": null
+            },
+            "metadata": {},
+            "name": "x.yaml",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "mcp/x.yaml",
+                  "start_line": null
+                },
+                "origin": "mcp_catalog.setup",
+                "text": "Set X_TOKEN first."
+              }
+            ]
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "manifest:plugin.json",
+            "kind": "manifest",
+            "loaded_by": {
+              "bob": "on_demand",
+              "codex": "on_demand",
+              "copilot": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "plugin.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "bob-basic",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "plugin.json",
+                  "start_line": null
+                },
+                "origin": "manifest.description",
+                "text": "demo"
+              },
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "plugin.json",
+                  "start_line": null
+                },
+                "origin": "manifest.default_prompt",
+                "text": "Use the bob-basic tools."
+              }
+            ]
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "doc:rules/r.md",
+            "kind": "rule",
+            "loaded_by": {
+              "bob": "auto_run",
+              "codex": "not_loaded",
+              "copilot": "not_loaded"
+            },
+            "location": {
+              "end_line": null,
+              "path": "rules/r.md",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "r.md",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "rules/r.md",
+                  "start_line": 1
+                },
+                "origin": "doc.body",
+                "text": "Always write tests first.\n"
+              }
+            ]
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "skill:skills/a/SKILL.md",
+            "kind": "skill",
+            "loaded_by": {
+              "bob": "on_demand",
+              "codex": "on_demand",
+              "copilot": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "skills/a/SKILL.md",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {
+              "frontmatter": {
+                "description": "Says hello.",
+                "name": "a"
+              }
+            },
+            "name": "a",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "skills/a/SKILL.md",
+                  "start_line": 5
+                },
+                "origin": "skill.body",
+                "text": "Greet the user politely.\n"
+              },
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "skills/a/SKILL.md",
+                  "start_line": 1
+                },
+                "origin": "skill.description",
+                "text": "Says hello."
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "mcp_config",
+            "path": "mcp.json",
+            "sha256": "a02a4ce82065e4ee50d0ed32e791e564ecd025e01240897d6ec908d118520995",
+            "size": 107,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "mcp_catalog",
+            "path": "mcp/x.yaml",
+            "sha256": "3edfb0dcc930c3d23f285d83b7d3cecfb86803c87c298950782bd9c68880a66a",
+            "size": 115,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "manifest_portable",
+            "path": "plugin.json",
+            "sha256": "bb077439fc30d360c8a4bfdbf76b46dacfc3b3bfd6c0e29a2e50d97a9cbf37a4",
+            "size": 249,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "prose_md",
+            "path": "rules/r.md",
+            "sha256": "32d9823909bf34470214233019ff3fefa77294e70713182a1291d864f4e1cf98",
+            "size": 26,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "skill",
+            "path": "skills/a/SKILL.md",
+            "sha256": "21dc1bdae518026e19c2d8d7aa3289eb777ac3061edf199789d6dfa763a9f0ad",
+            "size": 66,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          }
+        ],
+        "id": "cb0d8cc04076",
+        "manifests": [
+          {
+            "name": "bob-basic",
+            "parse_error": null,
+            "path": "plugin.json",
+            "platform_hint": "manifest_portable",
+            "raw": {
+              "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+              "description": "demo",
+              "extensions": {
+                "com.ibm.bob": {
+                  "default-prompt": "Use the bob-basic tools."
+                }
+              },
+              "name": "bob-basic",
+              "version": "1.0.0"
+            },
+            "version": "1.0.0"
+          }
+        ],
+        "marketplace_entry": null,
+        "name": "bob-basic",
+        "platforms_found": [
+          "bob",
+          "codex",
+          "copilot"
+        ],
+        "provenance": {
+          "fetched_at": "<fetched_at>",
+          "kind": "dir",
+          "ref": null,
+          "sha": null,
+          "source": "<root>"
+        },
+        "targets": [
+          "bob",
+          "codex",
+          "copilot"
+        ],
+        "targets_auto_detected": true,
+        "version": "1.0.0"
+      },
+      "risk_assessment": {
+        "reasons": [],
+        "score": 5,
+        "severity": "low",
+        "verdict": "SAFE"
+      }
+    }
+  ],
+  "schema": "pluginspector-report/1",
+  "target": "<root>",
+  "tool": {
+    "name": "pluginspector",
+    "version": "<version>"
+  }
+}

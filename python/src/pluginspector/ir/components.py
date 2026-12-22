@@ -1,0 +1,330 @@
+"""Turn classified files into components: what each piece of a plugin is and says."""
+
+from __future__ import annotations
+
+import shlex
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from pluginspector.classify.kinds import default_component_kind
+from pluginspector.classify.sniff import classify
+from pluginspector.ingest.limits import IngestLimits
+from pluginspector.models import (
+    CompletenessIssue,
+    Component,
+    ComponentKind,
+    ExecTarget,
+    FileEntry,
+    FileKind,
+    HookSpec,
+    Location,
+    Manifest,
+    McpSpec,
+    TextBlock,
+)
+from pluginspector.parse.hooks import ParsedHook, parse_hooks
+from pluginspector.parse.issues import ParseIssue
+from pluginspector.parse.jsonc import loads_jsonc
+from pluginspector.parse.manifest import parse_manifest
+from pluginspector.parse.markdown import parse_frontmatter
+from pluginspector.parse.mcp import ParsedMcpServer, parse_mcp
+from pluginspector.parse.modes import parse_modes
+from pluginspector.parse.safe_yaml import load_yaml
+from pluginspector.parse.toml_cmd import parse_toml_command
+
+_MANIFEST_KINDS = {FileKind.MANIFEST_PLUGIN, FileKind.MANIFEST_PORTABLE, FileKind.MANIFEST_GEMINI}
+_MD_KINDS = {
+    FileKind.SKILL,
+    FileKind.COMMAND_MD,
+    FileKind.AGENT_MD,
+    FileKind.PROSE_MD,
+    FileKind.CONTEXT_FILE,
+}
+_INLINE_HOOK_FIELDS = ("hooks", "extensions.com.openai.hooks")
+_INLINE_MCP_FIELDS = ("mcpServers",)
+_DEFAULT_PROMPT_KEYS = {"default-prompt", "defaultPrompt"}
+
+
+def dotted(raw: dict[str, Any], key: str) -> Any:
+    """Look up ``a.b.c`` in nested dicts; vendor keys such as ``com.openai`` may contain dots."""
+    if key in raw:
+        return raw[key]
+    head, sep, rest = key.partition(".")
+    while sep:
+        if head in raw and isinstance(raw[head], dict):
+            found = dotted(raw[head], rest)
+            if found is not None:
+                return found
+        nxt, sep, rest = rest.partition(".")
+        head = f"{head}.{nxt}"
+    return None
+
+
+def _argv(command: str) -> list[str]:
+    try:
+        return shlex.split(command, posix=True)
+    except ValueError:
+        return [command]
+
+
+def _block(path: str, origin: str, text: str, line: int | None = None) -> TextBlock:
+    return TextBlock(location=Location(path=path, start_line=line), origin=origin, text=text)
+
+
+def _hook_component(path: str, h: ParsedHook, metadata: dict[str, Any]) -> Component:
+    targets = []
+    if h.command:
+        targets.append(ExecTarget(origin="hook.command", command=h.command, argv=_argv(h.command)))
+    return Component(
+        id=f"hook:{path}#{h.index}",
+        kind=ComponentKind.HOOK,
+        name=f"{h.event}#{h.index}",
+        location=Location(path=path),
+        metadata=metadata,
+        exec_targets=targets,
+        hook=HookSpec(
+            event=h.event,
+            matcher=h.matcher,
+            hook_type=h.hook_type,
+            command=h.command,
+            timeout=h.timeout,
+        ),
+    )
+
+
+def _mcp_spec(s: ParsedMcpServer) -> McpSpec:
+    transport = (
+        s.transport if s.transport in ("stdio", "http", "sse", "streamable-http") else "unknown"
+    )
+    return McpSpec(
+        name=s.name,
+        transport=transport,
+        command=s.command,
+        args=s.args,
+        env=s.env,
+        url=s.url,
+        headers=s.headers,
+        auth=s.auth,
+        pinned=s.pinned,
+        template=s.template,
+    )
+
+
+def _mcp_targets(s: ParsedMcpServer) -> list[ExecTarget]:
+    if not s.command:
+        return []
+    return [ExecTarget(origin="mcp.command", command=s.command, argv=[s.command, *s.args])]
+
+
+def _mcp_component(path: str, s: ParsedMcpServer, metadata: dict[str, Any]) -> Component:
+    return Component(
+        id=f"mcp:{path}#{s.name}",
+        kind=ComponentKind.MCP_SERVER,
+        name=s.name,
+        location=Location(path=path),
+        metadata=metadata,
+        exec_targets=_mcp_targets(s),
+        mcp=_mcp_spec(s),
+    )
+
+
+def _default_prompts(value: Any, out: list[str]) -> None:
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if k in _DEFAULT_PROMPT_KEYS:
+                if isinstance(v, str):
+                    out.append(v)
+                elif isinstance(v, list):
+                    out.extend(str(x) for x in v if isinstance(x, str))
+            else:
+                _default_prompts(v, out)
+    elif isinstance(value, list):
+        for v in value:
+            _default_prompts(v, out)
+
+
+class _Builder:
+    def __init__(self) -> None:
+        self.manifests: list[Manifest] = []
+        self.components: list[Component] = []
+        self.issues: list[CompletenessIssue] = []
+
+    def issue(self, path: str, detail: str) -> None:
+        self.issues.append(CompletenessIssue(reason="parse_error", path=path, detail=detail))
+
+    def parse_issues(self, path: str, issues: list[ParseIssue]) -> None:
+        for i in issues:
+            self.issue(path, f"{i.reason}: {i.detail}")
+
+    def simple(self, path: str, kind: ComponentKind, **extra: Any) -> Component:
+        c = Component(
+            id=f"{kind.value}:{path}",
+            kind=kind,
+            name=extra.pop("name", path.rsplit("/", 1)[-1]),
+            location=Location(path=path),
+            **extra,
+        )
+        self.components.append(c)
+        return c
+
+    def add(self, path: str, kind: FileKind, data: bytes) -> None:
+        text = data.decode("utf-8", errors="replace")
+        ckind = default_component_kind(kind)
+        if kind in _MANIFEST_KINDS:
+            self.manifest(path, kind, data)
+        elif kind == FileKind.HOOKS_CONFIG:
+            hooks, issues = parse_hooks(loads_jsonc(text))
+            self.parse_issues(path, issues)
+            self.components.extend(_hook_component(path, h, {}) for h in hooks)
+        elif kind in (FileKind.MCP_CONFIG, FileKind.MCP_TEMPLATE):
+            servers, issues = parse_mcp(loads_jsonc(text))
+            self.parse_issues(path, issues)
+            self.components.extend(_mcp_component(path, s, {}) for s in servers)
+        elif kind == FileKind.MCP_CATALOG:
+            self.catalog(path, text)
+        elif kind in _MD_KINDS:
+            self.markdown(path, ckind, text)
+        elif kind == FileKind.COMMAND_TOML:
+            doc = parse_toml_command(text)
+            blocks = [
+                _block(path, f"command.{k}", str(doc[k]))
+                for k in ("prompt", "description")
+                if doc[k]
+            ]
+            self.simple(path, ckind, text_blocks=blocks)
+        elif kind == FileKind.AGENT_TOML:
+            doc = tomllib.loads(text)
+            blocks = [
+                _block(path, "agent.instructions", str(doc[k]))
+                for k in ("developer_instructions", "instructions")
+                if isinstance(doc.get(k), str)
+            ]
+            self.simple(path, ckind, text_blocks=blocks)
+        elif kind == FileKind.MODE:
+            self.modes(path, text)
+        elif kind == FileKind.LSP_CONFIG:
+            self.lsp(path, text)
+        else:
+            self.simple(path, ckind)
+
+    def manifest(self, path: str, kind: FileKind, data: bytes) -> None:
+        m = parse_manifest(path, kind, data)
+        self.manifests.append(m)
+        if m.parse_error:
+            self.issue(path, m.parse_error)
+        blocks = []
+        desc = m.raw.get("description")
+        if isinstance(desc, str):
+            blocks.append(_block(path, "manifest.description", desc))
+        prompts: list[str] = []
+        _default_prompts(m.raw, prompts)
+        blocks += [_block(path, "manifest.default_prompt", p) for p in prompts]
+        self.simple(path, ComponentKind.MANIFEST, name=m.name or path, text_blocks=blocks)
+        for field in _INLINE_HOOK_FIELDS:
+            value = dotted(m.raw, field)
+            if isinstance(value, dict | list):
+                hooks, issues = parse_hooks(value)
+                self.parse_issues(path, issues)
+                meta = {"inline_field": field}
+                self.components.extend(_hook_component(path, h, meta) for h in hooks)
+        for field in _INLINE_MCP_FIELDS:
+            value = m.raw.get(field)
+            if isinstance(value, dict):
+                servers, issues = parse_mcp({"mcpServers": value})
+                self.parse_issues(path, issues)
+                meta = {"inline_field": field}
+                self.components.extend(_mcp_component(path, s, meta) for s in servers)
+
+    def markdown(self, path: str, kind: ComponentKind, text: str) -> None:
+        fm, body, line = parse_frontmatter(text)
+        blocks = [_block(path, f"{kind.value}.body", body, line)]
+        desc = fm.get("description")
+        if isinstance(desc, str):
+            blocks.append(_block(path, f"{kind.value}.description", desc, 1))
+        name = fm.get("name")
+        meta = {"frontmatter": fm} if fm else {}
+        self.simple(
+            path,
+            kind,
+            name=str(name) if name else path.rsplit("/", 1)[-1],
+            text_blocks=blocks,
+            metadata=meta,
+        )
+
+    def catalog(self, path: str, text: str) -> None:
+        doc = load_yaml(text)
+        servers, issues = parse_mcp(doc)
+        self.parse_issues(path, issues)
+        blocks = []
+        setup = doc.get("setup") if isinstance(doc, dict) else None
+        if isinstance(setup, dict) and isinstance(setup.get("instructions"), str):
+            blocks.append(_block(path, "mcp_catalog.setup", setup["instructions"]))
+        s = servers[0] if servers else None
+        self.simple(
+            path,
+            ComponentKind.MCP_CATALOG,
+            text_blocks=blocks,
+            exec_targets=_mcp_targets(s) if s else [],
+            mcp=_mcp_spec(s) if s else None,
+        )
+
+    def modes(self, path: str, text: str) -> None:
+        modes = parse_modes(load_yaml(text))
+        if not modes:
+            self.issue(path, "no mode found")
+        for m in modes:
+            cid = f"mode:{path}" if len(modes) == 1 else f"mode:{path}#{m.slug}"
+            blocks = [_block(path, "mode.roleDefinition", m.role_definition)]
+            if m.custom_instructions:
+                blocks.append(_block(path, "mode.customInstructions", m.custom_instructions))
+            if m.when_to_use:
+                blocks.append(_block(path, "mode.whenToUse", m.when_to_use))
+            self.components.append(
+                Component(
+                    id=cid,
+                    kind=ComponentKind.MODE,
+                    name=m.name or m.slug,
+                    location=Location(path=path),
+                    text_blocks=blocks,
+                    metadata={"slug": m.slug, "groups": m.groups, "file_regex": m.file_regex},
+                )
+            )
+
+    def lsp(self, path: str, text: str) -> None:
+        doc = loads_jsonc(text)
+        targets = []
+        for cfg in doc.values() if isinstance(doc, dict) else []:
+            if isinstance(cfg, dict) and isinstance(cfg.get("command"), str):
+                args = [str(a) for a in cfg.get("args", []) if isinstance(cfg.get("args"), list)]
+                targets.append(
+                    ExecTarget(
+                        origin="lsp.command", command=cfg["command"], argv=[cfg["command"], *args]
+                    )
+                )
+        self.simple(path, ComponentKind.LSP, exec_targets=targets)
+
+
+def build_components(
+    root: Path, files: list[FileEntry], limits: IngestLimits
+) -> tuple[list[Manifest], list[Component], list[CompletenessIssue]]:
+    b = _Builder()
+    for entry in files:
+        if entry.skipped_reason or entry.is_symlink or entry.size > limits.max_file_bytes:
+            continue
+        try:
+            data = (root / entry.path).read_bytes()
+        except OSError as exc:
+            b.issues.append(
+                CompletenessIssue(reason="unreadable", path=entry.path, detail=str(exc))
+            )
+            continue
+        entry.kind = classify(entry.path, data).kind
+        try:
+            b.add(entry.path, entry.kind, data)
+        except (ValueError, yaml.YAMLError, tomllib.TOMLDecodeError) as exc:
+            b.issue(entry.path, str(exc))
+            b.simple(entry.path, default_component_kind(entry.kind))
+    return b.manifests, b.components, b.issues

@@ -1,0 +1,157 @@
+name: release
+
+# Tag-triggered release: build and test the Python package, build and sign the binaries,
+# publish the GitHub Release (binaries, checksums, Sigstore bundles, SBOM), then PyPI
+# (trusted publishing) and npm. Tag, Python and npm versions must all match.
+# Maintainer setup (trusted publisher, environments, NPM_TOKEN): see RELEASING.md.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  versions:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Tag, Python, npm and changelog versions match
+        id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          py=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' python/src/pluginspector/__init__.py)
+          npm=$(node -p 'require("./ts/packages/npm-cli/package.json").version')
+          log=$(sed -n 's/^## \([^ ]*\).*/\1/p' CHANGELOG.md | head -1)
+          echo "tag=$TAG python=$py npm=$npm changelog=$log"
+          if [[ "$TAG" != "v$py" || "$py" != "$npm" || "$py" != "$log" ]]; then
+            echo "version mismatch" >&2
+            exit 1
+          fi
+          echo "version=$py" >> "$GITHUB_OUTPUT"
+
+  python:
+    needs: versions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - name: Build the sdist and wheel
+        working-directory: python
+        run: uv build --out-dir ../dist
+      - name: Test against the built wheel
+        working-directory: python
+        run: >
+          uv run --isolated --no-project --python 3.12
+          --with ../dist/pluginspector-${{ needs.versions.outputs.version }}-py3-none-any.whl
+          --with pytest
+          pytest -q
+      - name: SBOM (CycloneDX, runtime dependencies)
+        working-directory: python
+        run: >
+          uv export --format cyclonedx1.5 --no-dev --frozen
+          > ../dist/pluginspector-${{ needs.versions.outputs.version }}.cdx.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: python-dist
+          path: dist/
+          if-no-files-found: error
+
+  binaries:
+    needs: versions
+    uses: ./.github/workflows/binaries.yml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+
+  github-release:
+    needs: [versions, python, binaries]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: assets
+          merge-multiple: true
+      - name: SHA256SUMS
+        working-directory: assets
+        run: sha256sum $(ls | grep -v -e '\.sha256$' -e '\.sigstore\.json$' | sort) > SHA256SUMS
+      - name: Release notes from the changelog
+        env:
+          VERSION: ${{ needs.versions.outputs.version }}
+        run: |
+          awk -v v="## $VERSION" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" --notes-file notes.md assets/*
+
+  pypi:
+    needs: [versions, github-release]
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write # PyPI trusted publishing: no token in the repository
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: python-dist
+          path: dist
+      - name: Keep only the sdist and wheel
+        run: find dist -type f ! -name '*.whl' ! -name '*.tar.gz' -delete
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          skip-existing: true
+
+  npm:
+    # After the GitHub Release: the launcher downloads its binary from there.
+    needs: [versions, github-release]
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    defaults:
+      run:
+        working-directory: ts
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - run: npm ci
+      - run: npm test
+      - name: Publish (skipped if this version is already on npm)
+        working-directory: ts/packages/npm-cli
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.versions.outputs.version }}
+        run: |
+          if npm view "pluginspector@$VERSION" version > /dev/null 2>&1; then
+            echo "pluginspector@$VERSION is already on npm; nothing to publish"
+            exit 0
+          fi
+          npm publish --provenance --access public
