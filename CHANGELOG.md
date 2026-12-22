@@ -5,6 +5,14 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 0.1.2
+
+### Distribution
+
+- No macOS binaries: GitHub's macOS runners queue for hours and held up releases. On a Mac,
+  `npx pluginspector` runs the Python package through `uvx` without asking GitHub for a
+  binary; `uvx pluginspector` and `pipx install pluginspector` work as before.
+
 ## 0.1.1
 
 ### Distribution

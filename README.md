@@ -6,7 +6,7 @@ A security scanner for AI agent **plugins** (Claude Code, Bob, Codex, GitHub Cop
 
 PluginSpector is an independent community project. It is not affiliated with or endorsed by Anthropic, OpenAI, GitHub, Google or IBM.
 
-Status: 0.1.1. See the [changelog](CHANGELOG.md).
+Status: 0.1.2. See the [changelog](CHANGELOG.md).
 
 ## Install
 
@@ -18,9 +18,10 @@ pipx install pluginspector                  # install the Python package (Python
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
 ```
 
-Standalone binaries for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64) are
-attached to every [GitHub release](https://github.com/pluginspector/pluginspector/releases),
-each with a `.sha256` file and a Sigstore bundle. They need no Python or Node.
+Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every
+[GitHub release](https://github.com/pluginspector/pluginspector/releases), each with a
+`.sha256` file and a Sigstore bundle. They need no Python or Node. On macOS, use `uvx`,
+`pipx` or `npx` (which runs the Python package through `uvx`).
 
 ## Quick start
 

@@ -30,8 +30,8 @@ function deps(over: Partial<MainDeps>, calls: Call[], spawnResult: Partial<Spawn
   return {
     env: {},
     version: "0.1.0",
-    platform: "darwin",
-    arch: "arm64",
+    platform: "linux",
+    arch: "x64",
     cacheRoot: mkdtempSync(join(tmpdir(), "ps-")),
     fetchImpl: fetchFrom({}),
     spawn: fakeSpawn(calls, spawnResult),
@@ -55,6 +55,15 @@ test("an unsupported platform falls back to uvx", async () => {
   assert.deepEqual(calls, [{ cmd: "uvx", args: UVX_ARGS }]);
 });
 
+test("macOS runs through uvx without asking GitHub for a binary", async () => {
+  const calls: Call[] = [];
+  const fetchImpl = (async () => {
+    throw new Error("fetched");
+  }) as typeof fetch;
+  await main(["scan", "."], deps({ platform: "darwin", arch: "arm64", fetchImpl }, calls));
+  assert.deepEqual(calls, [{ cmd: "uvx", args: UVX_ARGS }]);
+});
+
 test("without uv the fallback says how to install, and exits 2", async () => {
   const calls: Call[] = [];
   const lines: string[] = [];
@@ -66,7 +75,7 @@ test("without uv the fallback says how to install, and exits 2", async () => {
 
 test("a checksum mismatch is an error, never a fallback", async () => {
   const calls: Call[] = [];
-  const asset = "pluginspector-0.1.0-macos-arm64";
+  const asset = "pluginspector-0.1.0-linux-x64";
   const fetchImpl = fetchFrom({ [asset]: Buffer.from("x"), [`${asset}.sha256`]: `${"0".repeat(64)}  ${asset}\n` });
   await assert.rejects(main(["--version"], deps({ fetchImpl }, calls)), /checksum mismatch/);
   assert.deepEqual(calls, []);
@@ -74,7 +83,7 @@ test("a checksum mismatch is an error, never a fallback", async () => {
 
 test("a verified binary runs with the user's arguments and its exit code", async () => {
   const calls: Call[] = [];
-  const asset = "pluginspector-0.1.0-macos-arm64";
+  const asset = "pluginspector-0.1.0-linux-x64";
   const body = Buffer.from("#!/bin/sh\n");
   const sha = createHash("sha256").update(body).digest("hex");
   const fetchImpl = fetchFrom({ [asset]: body, [`${asset}.sha256`]: `${sha}  ${asset}\n` });

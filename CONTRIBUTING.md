@@ -64,8 +64,8 @@ cd python && PLUGINSPECTOR_UPDATE_GOLDEN=1 uv run pytest tests/e2e tests/report 
 3. Write the test first: a fixture or unit test that fails without your change.
 4. Run `make test lint docs-check` (and `make ts-test` if you touched `ts/`).
 5. Open the pull request from your fork and fill in the template. A maintainer approves
-   the CI run for outside contributions, then CI runs the same checks on Linux, macOS
-   and Windows.
+   the CI run for outside contributions, then CI runs the same checks on Linux and
+   Windows.
 
 Commits: short imperative subject ("Add HK12 for …", "Fix MC1 on pinned uvx"), a body
 that says why. Sign off is not required.

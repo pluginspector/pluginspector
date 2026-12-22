@@ -12,8 +12,11 @@ const OS: Partial<Record<NodeJS.Platform, string>> = {
   win32: "windows",
 };
 
-/** The platform-arch pairs a release ships a binary for. */
-const SUPPORTED = new Set(["macos-arm64", "macos-x64", "linux-x64", "linux-arm64", "windows-x64"]);
+/**
+ * The platform-arch pairs a release ships a binary for. macOS has none (GitHub's macOS
+ * runners queue for hours), so a Mac runs the PyPI package through uvx.
+ */
+const SUPPORTED = new Set(["linux-x64", "linux-arm64", "windows-x64"]);
 
 /** No release target exists for this platform-arch pair. */
 export class UnsupportedPlatform extends Error {
@@ -23,7 +26,7 @@ export class UnsupportedPlatform extends Error {
   }
 }
 
-/** Release asset name for this platform, e.g. `pluginspector-0.1.0-macos-arm64`. */
+/** Release asset name for this platform, e.g. `pluginspector-0.1.0-linux-x64`. */
 export function assetName(platform: NodeJS.Platform, arch: string, version: string): string {
   const os = OS[platform];
   const target = `${os}-${arch}`;

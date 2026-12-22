@@ -1,10 +1,12 @@
 name: binaries
 
-# Standalone one-file binaries (PyInstaller) for the five release targets, each with a
+# Standalone one-file binaries (PyInstaller) for Linux x64/arm64 and Windows x64, each with a
 # .sha256 and a Sigstore bundle (.sigstore.json), kept as workflow artifacts.
 # release.yml calls this workflow with release-tag set: each build then uploads its own files
-# to that GitHub Release as soon as it finishes, so one slow or cancelled build (macOS arm64
-# runners are often short) never holds back the release. Run it by hand to test the builds.
+# to that GitHub Release as soon as it finishes, so one slow or cancelled build never holds
+# back the release. Run it by hand to test the builds.
+# No macOS builds: GitHub's macOS runners queue for hours. On a Mac the npm launcher runs the
+# PyPI package through uvx.
 
 on:
   workflow_dispatch:
@@ -25,8 +27,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: macos-arm64, runner: macos-15 } # macos-14 is retired
-          - { target: macos-x64, runner: macos-15-intel }
           - { target: linux-x64, runner: ubuntu-24.04 }
           - { target: linux-arm64, runner: ubuntu-24.04-arm }
           - { target: windows-x64, runner: windows-2022, ext: .exe }
