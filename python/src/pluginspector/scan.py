@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import tempfile
+from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -115,6 +116,24 @@ def inspect_candidates(deps: list[Dependency], lockfiles: Collection[str]) -> li
     for d in pinned:
         first.setdefault(d.key, d)
     return list(first.values())
+
+
+def _summarize(key: str, inner: list[CompletenessIssue]) -> list[CompletenessIssue]:
+    """One issue per dependency for the files inside it that were not fully analyzed."""
+    if not inner:
+        return []
+    reasons = Counter(i.reason for i in inner)
+    files = len({i.path for i in inner})
+    detail = (
+        f"{files} file{'s' if files != 1 else ''} not fully analyzed ("
+        + ", ".join(f"{r}: {n}" for r, n in reasons.most_common())
+        + ")"
+    )
+    return [
+        CompletenessIssue(
+            reason="dependency_partly_analyzed", path=key, analyzer="inspect", detail=detail
+        )
+    ]
 
 
 def osv_source(options: ScanOptions) -> tuple[OsvSource | None, Check]:
@@ -250,7 +269,9 @@ class _Scanner:
         for key, result in (out.get("results") or {}).items():
             report.inspected.append(key)
             ctx.inspected[key] = [Finding.model_validate(f) for f in result.get("findings", [])]
-            issues += [CompletenessIssue.model_validate(i) for i in result.get("issues", [])]
+            inner = [CompletenessIssue.model_validate(i) for i in result.get("issues", [])]
+            issues += [i for i in inner if i.reason == "inspect_failed"]
+            issues += _summarize(key, [i for i in inner if i.reason != "inspect_failed"])
         return issues
 
     def plugin_report(

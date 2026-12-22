@@ -12,6 +12,7 @@ Supply chain: what a plugin depends on, where it comes from, and what is inside 
 ### New rules
 
 - SU1: a dependency's exact version has a published advisory (OSV), with the fixed versions.
+  Advisories in development dependencies are reported as LOW: they do not run for users.
 - SU2: a dependency or launched package looks like a popular npm or PyPI package
   (one edit or look-alike characters away from the top 5,000).
 - SU3: a dependency installed from git or a URL instead of the registry.
@@ -20,7 +21,8 @@ Supply chain: what a plugin depends on, where it comes from, and what is inside 
 - SU5: `package.json` install scripts, high when they (or the file they run) download or
   evaluate code.
 - SU6: locked dependencies that run install scripts. SU7: version ranges with no lockfile.
-- SU8: findings inside dependency packages (`--inspect-dependencies`).
+- SU8: findings inside dependency packages (`--inspect-dependencies`). A signature match
+  keeps its severity; code and secrets findings in library code are LOW leads to review.
 - SG1: a file matches the YARA signature pack (reverse shells, droppers, miners,
   stealers, web shells). Add your own rules with `PLUGINSPECTOR_SIGNATURES_DIR`.
 - MK1–MK6: marketplace entries without a pinned commit or exact version, installed by

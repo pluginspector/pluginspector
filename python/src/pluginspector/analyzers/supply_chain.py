@@ -21,6 +21,7 @@ MAX_SU8_PER_PACKAGE = 20
 # Install scripts run when someone runs `npm install` in the plugin, which clients do not do
 # when they install it: a hygiene note, weighted so it cannot decide a verdict on its own.
 INSTALL_TIME_CONFIDENCE = 0.4
+LEAD_CONFIDENCE = 0.5
 _FETCH_OR_EVAL = re.compile(
     r"\b(curl|wget|iwr|invoke-webrequest|invoke-expression|iex|certutil|bitsadmin)\b"
     r"|https?://|\beval\b|base64",
@@ -138,13 +139,17 @@ class SupplyChainAnalyzer:
             ranked = sorted(inner, key=lambda f: (-f.severity.rank, f.rule_id))
             for f in ranked[:MAX_SU8_PER_PACKAGE]:
                 where = f.location.path if f.location else ""
+                # A signature match is malware tooling wherever it sits. The code rules were
+                # tuned on plugins, not libraries: in dependency code they are leads to review.
+                signature = f.rule_id == "SG1"
                 yield make_finding(
                     ctx.rules["SU8"],
                     message=f"{d.name}@{d.version}: {f.rule_id} {f.message}",
                     component=None,
                     location=Location(path=d.declared_in),
                     evidence=f"{where}: {f.evidence or ''}",
-                    severity=f.severity,
+                    severity=f.severity if signature else Severity.LOW,
+                    confidence=1.0 if signature else LEAD_CONFIDENCE,
                 )
 
     def _su1(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
@@ -158,13 +163,17 @@ class SupplyChainAnalyzer:
                 seen.add((d.key, v.id))
                 fixed = f"fixed in {', '.join(v.fixed)}" if v.fixed else "no fixed version yet"
                 summary = f" ({v.summary})" if v.summary else ""
+                # A development dependency builds or tests the plugin; it does not run for
+                # someone who installs it.
+                dev = "; a development dependency (build and test only)" if d.dev else ""
                 yield make_finding(
                     ctx.rules["SU1"],
-                    message=f"{d.name}@{d.version} has {v.id}{summary}; {fixed}",
+                    message=f"{d.name}@{d.version} has {v.id}{summary}; {fixed}{dev}",
                     component=None,
                     location=Location(path=d.declared_in),
                     evidence=f"{d.name}@{d.version} {v.id}",
-                    severity=v.severity,
+                    severity=Severity.LOW if d.dev else v.severity,
+                    confidence=LEAD_CONFIDENCE if d.dev else 1.0,
                 )
 
     def _su2_su3(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:

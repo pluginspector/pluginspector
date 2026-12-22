@@ -191,3 +191,59 @@ def test_install_time_hygiene_findings_have_reduced_confidence(scan_tree: Any) -
     )
     [su6] = [f for f in findings if f.rule_id == "SU6"]
     assert su6.confidence == 0.4
+
+
+def test_su8_code_findings_are_leads_but_signatures_keep_severity(scan_tree: Any) -> None:
+    from pluginspector.analyzers.base import make_finding
+    from pluginspector.models import Finding, Location
+    from pluginspector.rules.registry import load_rules
+
+    rules = load_rules()
+
+    def inner(rule: str, severity: Severity) -> Finding:
+        loc = Location(path="index.js")
+        return make_finding(
+            rules[rule], message=f"{rule} hit", component=None, location=loc, severity=severity
+        )
+
+    class WithInspected(SupplyChainAnalyzer):
+        def run(self, plugin: Any, ctx: AnalysisContext) -> Any:
+            ctx.inspected = {
+                "npm:lib@1.0.0": [inner("TF1", Severity.CRITICAL), inner("CA1", Severity.HIGH)],
+                "npm:bad@1.0.0": [inner("SG1", Severity.CRITICAL)],
+            }
+            return SupplyChainAnalyzer().run(plugin, ctx)
+
+    deps = {"lib": "1.0.0", "bad": "1.0.0"}
+    _, findings = scan_tree(
+        {**PLUGIN, "package.json": json.dumps({"dependencies": deps})}, [WithInspected()]
+    )
+    su8 = {" ".join(f.message.split(" ")[:2]): f for f in findings if f.rule_id == "SU8"}
+    assert su8["lib@1.0.0: TF1"].severity == Severity.LOW
+    assert su8["lib@1.0.0: TF1"].confidence == 0.5
+    assert su8["lib@1.0.0: CA1"].severity == Severity.LOW
+    assert su8["bad@1.0.0: SG1"].severity == Severity.CRITICAL
+
+
+def test_su1_on_dev_dependency_is_low(scan_tree: Any) -> None:
+    db = Path(__file__).resolve().parents[1] / "data" / "osv"
+
+    class WithOsv(SupplyChainAnalyzer):
+        def run(self, plugin: Any, ctx: AnalysisContext) -> Any:
+            deps = dependencies_of(plugin, ctx)
+            ctx.vulnerabilities, _ = OfflineOsv(db).lookup(deps.dependencies)
+            return SupplyChainAnalyzer().run(plugin, ctx)
+
+    lock = {
+        "lockfileVersion": 3,
+        "packages": {"": {}, "node_modules/lodash": {"version": "4.17.20", "dev": True}},
+    }
+    files = {
+        **PLUGIN,
+        "package.json": '{"devDependencies": {"lodash": "4.17.20"}}',
+        "package-lock.json": json.dumps(lock),
+    }
+    _, findings = scan_tree(files, [WithOsv()])
+    [su1] = [f for f in findings if f.rule_id == "SU1"]
+    assert su1.severity == Severity.LOW and su1.confidence == 0.5
+    assert "development dependency" in su1.message

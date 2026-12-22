@@ -170,3 +170,15 @@ def test_inspect_requires_fetch_not_install(
 def test_worker_argv_uses_this_interpreter() -> None:
     argv = isolate.worker_argv()
     assert argv[0] == sys.executable and argv[-1] == "_inspect-worker"
+
+
+def test_dependency_file_issues_are_summarized_per_package(registry: FakeNpm) -> None:
+    registry.packages["fetch-runner"] = npm_tgz(
+        {"package.json": "{}", "index.js": RUNNER_JS, "min.js": "var a=1;" * 4000 + "\n"}
+    )
+    report = scan_target(str(FIX / "positive"), ScanOptions(inspect_dependencies=True, online=True))
+    issues = report.plugins[0].analysis_completeness.issues
+    dep = [i for i in issues if i.path == "npm:fetch-runner@1.0.0"]
+    assert [i.reason for i in dep] == ["dependency_partly_analyzed"]
+    assert dep[0].detail and "min.js" not in dep[0].detail and "1 file" in dep[0].detail
+    assert not [i for i in issues if i.path and i.path.endswith("min.js")]
