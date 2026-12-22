@@ -42,6 +42,10 @@ Look at the existing profiles for every key in use; `reach/profiles.py` is the s
 client with several layouts gets one profile per variant (see `copilot.yaml` and
 `copilot-legacy.yaml`).
 
+If the client writes its own fields into a manifest when it installs a plugin, list them
+under that manifest's `install_fields` (see `bob.yaml`), so MF1 does not blame the author
+for them.
+
 Add the client to the `Platform` enum in `models.py`, and its display name to
 `CLIENT_NAMES` in `scripts/gen_docs.py`.
 

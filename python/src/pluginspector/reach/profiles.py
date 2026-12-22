@@ -22,6 +22,9 @@ class ManifestSpec(BaseModel):
     glob: str
     kind: FileKind
     schema_rule: Literal["required", "forbidden", "any"] = Field("any", alias="schema")
+    # Top-level fields the client itself writes into the manifest when it installs a plugin:
+    # not part of the schema, and not the author's doing.
+    install_fields: list[str] = []
 
     def matches(self, manifest: Manifest) -> bool:
         if not glob_match(self.glob, manifest.path):
