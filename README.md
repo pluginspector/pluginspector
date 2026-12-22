@@ -6,7 +6,7 @@ A security scanner for AI agent **plugins** (Claude Code, Bob, Codex, GitHub Cop
 
 PluginSpector is an independent community project. It is not affiliated with or endorsed by Anthropic, OpenAI, GitHub, Google or IBM.
 
-Status: 0.1.0, first release. See the [changelog](CHANGELOG.md).
+Status: 0.1.1. See the [changelog](CHANGELOG.md).
 
 ## Install
 

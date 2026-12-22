@@ -176,6 +176,8 @@ jobs:
           registry-url: "https://registry.npmjs.org"
       - run: npm ci
       - run: npm test
+      # Trusted publishing (OIDC, no token) needs npm 11.5.1 or later; Node 22 bundles npm 10.
+      - run: npm install -g npm@^11.5.1
       - name: Publish (skipped if this version is already on npm)
         working-directory: ts/packages/npm-cli
         env:
