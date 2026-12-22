@@ -5,6 +5,19 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 0.1.1
+
+### Distribution
+
+- npm: when there is no prebuilt binary for the platform, or the release does not have
+  one yet, the launcher runs the same version of the Python package through
+  `uvx --from pluginspector==<version>`. Without uv it says how to install it. A checksum
+  or signature mismatch still stops the run; it never falls back. The npm 0.1.0 package
+  was published before this change.
+- Releases publish to PyPI and GitHub without waiting for the standalone binaries; each
+  binary attaches itself to the release when its build finishes, and `SHA256SUMS` is
+  rebuilt from what is attached.
+
 ## 0.1.0
 
 First release: a static scanner that reads a plugin without running it.
@@ -49,8 +62,7 @@ First release: a static scanner that reads a plugin without running it.
 ### Distribution
 
 - PyPI: `uvx pluginspector`, `pipx install pluginspector`.
-- npm: `npx pluginspector` downloads a checksum-verified standalone binary, and runs the
-  Python package through `uvx` on platforms without one.
+- npm: `npx pluginspector` downloads a checksum-verified standalone binary.
 - Standalone binaries for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64), each
   with a `.sha256` and a Sigstore bundle.
 

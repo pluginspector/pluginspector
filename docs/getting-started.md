@@ -21,8 +21,8 @@ Binaries exist for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64). Eac
 with a `.sha256` file and a Sigstore bundle. To check a download by hand:
 
 ```sh
-sha256sum -c pluginspector-0.1.0-linux-x64.sha256
-gh attestation verify pluginspector-0.1.0-linux-x64 --repo pluginspector/pluginspector
+sha256sum -c pluginspector-0.1.1-linux-x64.sha256
+gh attestation verify pluginspector-0.1.1-linux-x64 --repo pluginspector/pluginspector
 ```
 
 ## Scan a plugin
