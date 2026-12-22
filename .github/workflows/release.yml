@@ -1,8 +1,13 @@
 name: release
 
-# Tag-triggered release: build and test the Python package, build and sign the binaries,
-# publish the GitHub Release (binaries, checksums, Sigstore bundles, SBOM), then PyPI
-# (trusted publishing) and npm. Tag, Python and npm versions must all match.
+# Tag-triggered release. Tag, Python, npm and changelog versions must all match.
+#   versions -> python (build, test the wheel, SBOM) -> github-release (sdist, wheel, SBOM)
+#     -> pypi (trusted publishing; does not wait for binaries)
+#     -> binaries (each build signs and attaches itself to the release)
+#          -> checksums (SHA256SUMS over whatever is attached)
+#          -> npm (once every build has finished; the launcher falls back to uvx for a
+#             platform whose binary is missing)
+# A cancelled build (macOS arm64 runners are often short) is re-run on its own later.
 # Maintainer setup (trusted publisher, environments, NPM_TOKEN): see RELEASING.md.
 
 on:
@@ -69,16 +74,9 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  binaries:
-    needs: versions
-    uses: ./.github/workflows/binaries.yml
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
-
   github-release:
-    needs: [versions, python, binaries]
+    # Created as soon as the Python package passes; binaries are attached as they finish.
+    needs: [versions, python]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -88,11 +86,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
+          name: python-dist
           path: assets
-          merge-multiple: true
-      - name: SHA256SUMS
-        working-directory: assets
-        run: sha256sum $(ls | grep -v -e '\.sha256$' -e '\.sigstore\.json$' | sort) > SHA256SUMS
       - name: Release notes from the changelog
         env:
           VERSION: ${{ needs.versions.outputs.version }}
@@ -104,7 +99,42 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
-        run: gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" --notes-file notes.md assets/*
+        run: |
+          gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" --notes-file notes.md
+          gh release upload "$TAG" --repo "$REPO" --clobber assets/*
+
+  binaries:
+    needs: [versions, github-release]
+    uses: ./.github/workflows/binaries.yml
+    with:
+      release-tag: ${{ github.ref_name }}
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+  checksums:
+    # Rebuilt from whatever the release holds, after every binary build has finished (also
+    # when one failed: re-running that build re-runs this job too).
+    needs: [github-release, binaries]
+    if: always() && needs.github-release.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir assets && cd assets
+          gh release download "$TAG" --repo "$REPO"
+          rm -f SHA256SUMS
+          sha256sum $(ls | grep -v -e '\.sha256$' -e '\.sigstore\.json$' | sort) > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$TAG" --repo "$REPO" --clobber SHA256SUMS
 
   pypi:
     needs: [versions, github-release]
@@ -124,8 +154,10 @@ jobs:
           skip-existing: true
 
   npm:
-    # After the GitHub Release: the launcher downloads its binary from there.
-    needs: [versions, github-release]
+    # After the binary builds have finished (successfully or not): the launcher downloads its
+    # binary from the release, and falls back to uvx for any platform whose binary is missing.
+    needs: [versions, github-release, binaries]
+    if: always() && needs.github-release.result == 'success'
     runs-on: ubuntu-24.04
     environment: npm
     permissions:

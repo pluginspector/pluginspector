@@ -5,7 +5,7 @@
  * with the user's arguments and pass its exit code through.
  */
 
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -15,10 +15,11 @@ import {
   renameSync,
   writeFileSync,
 } from "node:fs";
+import { constants } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { assetName, assetUrl, defaultCacheRoot } from "./platform.js";
+import { assetName, assetUrl, defaultCacheRoot, UnsupportedPlatform } from "./platform.js";
 import { checkDigest, parseChecksum, verifySigstore } from "./verify.js";
 
 export interface EnsureOptions {
@@ -30,8 +31,17 @@ export interface EnsureOptions {
   log: (line: string) => void;
 }
 
+/** The release has no asset for this platform (not built yet, or not attached). */
+export class AssetMissing extends Error {
+  constructor(url: string) {
+    super(`download failed: HTTP 404 for ${url}`);
+    this.name = "AssetMissing";
+  }
+}
+
 async function download(fetchImpl: typeof fetch, url: string): Promise<Uint8Array> {
   const res = await fetchImpl(url);
+  if (res.status === 404) throw new AssetMissing(url);
   if (!res.ok) throw new Error(`download failed: HTTP ${res.status} for ${url}`);
   return new Uint8Array(await res.arrayBuffer());
 }
@@ -76,22 +86,69 @@ function packageVersion(): string {
   return (JSON.parse(readFileSync(pkg, "utf8")) as { version: string }).version;
 }
 
-export async function main(argv: string[]): Promise<number> {
-  let binary = process.env.PLUGINSPECTOR_BINARY;
-  if (!binary) {
-    binary = await ensureBinary({
-      version: packageVersion(),
-      platform: process.platform,
-      arch: process.arch,
-      cacheRoot: defaultCacheRoot(),
-      fetchImpl: fetch,
-      log: (line) => process.stderr.write(`${line}\n`),
-    });
-  }
-  const r = spawnSync(binary, argv, { stdio: "inherit" });
-  if (r.error) throw r.error;
-  if (r.signal) return 128 + 1;
+export interface MainDeps {
+  env: NodeJS.ProcessEnv;
+  version: string;
+  platform: NodeJS.Platform;
+  arch: string;
+  cacheRoot: string;
+  fetchImpl: typeof fetch;
+  spawn: (cmd: string, args: readonly string[], options: { stdio: "inherit" }) => SpawnSyncReturns<Buffer>;
+  log: (line: string) => void;
+}
+
+function defaultDeps(): MainDeps {
+  return {
+    env: process.env,
+    version: packageVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    cacheRoot: defaultCacheRoot(),
+    fetchImpl: fetch,
+    spawn: (cmd, args, options) => spawnSync(cmd, [...args], options),
+    log: (line) => process.stderr.write(`${line}\n`),
+  };
+}
+
+function exitCode(r: SpawnSyncReturns<Buffer>): number {
+  if (r.signal) return 128 + (constants.signals[r.signal] ?? 0);
   return r.status ?? 1;
+}
+
+/** Run the Python package through uv when no prebuilt binary can be used. */
+function runWithUvx(argv: string[], d: MainDeps, reason: string): number {
+  d.log(`pluginspector: ${reason}; running the Python package with uvx instead`);
+  const r = d.spawn("uvx", ["--from", `pluginspector==${d.version}`, "pluginspector", ...argv], {
+    stdio: "inherit",
+  });
+  if ((r.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+    d.log(
+      "pluginspector: uv is not installed. Install it (https://docs.astral.sh/uv/) " +
+        `or install the Python package: pipx install pluginspector==${d.version}`,
+    );
+    return 2;
+  }
+  if (r.error) throw r.error;
+  return exitCode(r);
+}
+
+export async function main(argv: string[], deps: MainDeps = defaultDeps()): Promise<number> {
+  let binary = deps.env.PLUGINSPECTOR_BINARY;
+  if (!binary) {
+    try {
+      binary = await ensureBinary(deps);
+    } catch (err) {
+      // Only a binary that does not exist falls back. A checksum or signature failure is an
+      // error: it can mean the download was tampered with.
+      if (err instanceof UnsupportedPlatform || err instanceof AssetMissing) {
+        return runWithUvx(argv, deps, err.message);
+      }
+      throw err;
+    }
+  }
+  const r = deps.spawn(binary, argv, { stdio: "inherit" });
+  if (r.error) throw r.error;
+  return exitCode(r);
 }
 
 /** True when run as the `pluginspector` bin (npm links it, so compare real paths). */

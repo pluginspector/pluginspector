@@ -13,7 +13,8 @@ Any one of these gives you the `pluginspector` command:
 
 The npm package is a small launcher. On first run it downloads the standalone binary for
 your platform from the matching GitHub release, checks its SHA-256, caches it under
-`~/.cache/pluginspector/<version>/` and runs it. Set `PLUGINSPECTOR_BINARY` to use a
+`~/.cache/pluginspector/<version>/` and runs it. Where no binary exists for your platform,
+it runs the Python package through `uvx` instead. Set `PLUGINSPECTOR_BINARY` to use a
 binary you already have (air-gapped machines).
 
 Binaries exist for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64). Each comes

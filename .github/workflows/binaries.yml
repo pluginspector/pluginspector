@@ -2,12 +2,18 @@ name: binaries
 
 # Standalone one-file binaries (PyInstaller) for the five release targets, each with a
 # .sha256 and a Sigstore bundle (.sigstore.json), kept as workflow artifacts.
-# release.yml calls this workflow on tags and attaches the artifacts to the GitHub Release;
-# run it by hand to test the builds.
+# release.yml calls this workflow with release-tag set: each build then uploads its own files
+# to that GitHub Release as soon as it finishes, so one slow or cancelled build (macOS arm64
+# runners are often short) never holds back the release. Run it by hand to test the builds.
 
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      release-tag:
+        description: Upload each binary to this existing GitHub Release.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -26,7 +32,7 @@ jobs:
           - { target: windows-x64, runner: windows-2022, ext: .exe }
     runs-on: ${{ matrix.runner }}
     permissions:
-      contents: read
+      contents: write # upload to the release (only when release-tag is set)
       id-token: write # Sigstore signing with the workflow's OIDC identity
       attestations: write
     defaults:
@@ -96,3 +102,10 @@ jobs:
           name: ${{ steps.asset.outputs.name }}
           path: out/
           if-no-files-found: error
+      - name: Attach to the release
+        if: inputs.release-tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release-tag }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" --repo "$REPO" --clobber out/*

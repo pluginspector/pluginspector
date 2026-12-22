@@ -15,15 +15,20 @@ const OS: Partial<Record<NodeJS.Platform, string>> = {
 /** The platform-arch pairs a release ships a binary for. */
 const SUPPORTED = new Set(["macos-arm64", "macos-x64", "linux-x64", "linux-arm64", "windows-x64"]);
 
+/** No release target exists for this platform-arch pair. */
+export class UnsupportedPlatform extends Error {
+  constructor(platform: string, arch: string) {
+    super(`no prebuilt binary for ${platform}-${arch}`);
+    this.name = "UnsupportedPlatform";
+  }
+}
+
 /** Release asset name for this platform, e.g. `pluginspector-0.1.0-macos-arm64`. */
 export function assetName(platform: NodeJS.Platform, arch: string, version: string): string {
   const os = OS[platform];
   const target = `${os}-${arch}`;
   if (os === undefined || !SUPPORTED.has(target)) {
-    throw new Error(
-      `no prebuilt binary for ${platform}-${arch}; install the Python package instead: ` +
-        "pipx install pluginspector",
-    );
+    throw new UnsupportedPlatform(platform, arch);
   }
   return `pluginspector-${version}-${target}${os === "windows" ? ".exe" : ""}`;
 }
