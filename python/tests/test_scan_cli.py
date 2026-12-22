@@ -228,3 +228,9 @@ def test_scan_online_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     [plugin] = json.loads(r.stdout)["plugins"]
     assert plugin["dependencies"]["check"] == "online"
     assert any(f["rule_id"] == "SU1" for f in plugin["findings"]), plugin["analysis_completeness"]
+
+
+def test_inspect_flag_is_documented() -> None:
+    r = CliRunner().invoke(main, ["scan", "--help"])
+    assert "--inspect-dependencies" in r.stdout
+    assert "_inspect-worker" not in CliRunner().invoke(main, ["--help"]).stdout

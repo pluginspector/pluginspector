@@ -116,10 +116,10 @@ def _single_root(folder: Path) -> Path:
     return folder
 
 
-def fetch_package(
-    ref: PackageRef, dest: Path, limits: IngestLimits, opener: web.Opener | None = None
-) -> tuple[Provenance, list[CompletenessIssue]]:
-    """Download ``ref``, check it against the registry's digest and unpack it at ``dest``."""
+def download_package(
+    ref: PackageRef, folder: Path, limits: IngestLimits, opener: web.Opener | None = None
+) -> tuple[Provenance, Path]:
+    """Download ``ref`` into ``folder`` and check it against the registry's digest."""
     try:
         version, url, suffix, digest = (_npm if ref.ecosystem == "npm" else _pypi)(ref, opener)
         data = web.get_bytes(url, opener=opener, max_bytes=limits.max_total_bytes)
@@ -129,14 +129,30 @@ def fetch_package(
         raise IngestError(f"could not fetch {ref.ecosystem} package {ref.name}: {exc}") from exc
     label = f"{ref.name}@{version}" if ref.ecosystem == "npm" else f"{ref.name}=={version}"
     _verify(data, digest, label)
-    work = dest.parent / f".{dest.name}-download"
-    work.mkdir(parents=True, exist_ok=True)
-    archive = work / f"package{suffix}"
+    folder.mkdir(parents=True, exist_ok=True)
+    archive = folder / f"package{suffix}"
     archive.write_bytes(data)
-    issues = extract_archive(archive, work / "x", limits)
-    shutil.move(str(_single_root(work / "x")), dest)
-    shutil.rmtree(work, ignore_errors=True)
     source = f"npm:{label}" if ref.ecosystem == "npm" else f"pypi:{label}"
-    return Provenance(
-        source=source, kind="package", sha=digest, fetched_at=datetime.now(UTC)
-    ), issues
+    prov = Provenance(source=source, kind="package", sha=digest, fetched_at=datetime.now(UTC))
+    return prov, archive
+
+
+def unpack(archive: Path, dest: Path, limits: IngestLimits) -> list[CompletenessIssue]:
+    """Extract ``archive`` with the archive limits; its single wrapping folder becomes ``dest``."""
+    raw = dest.parent / f".{dest.name}-raw"
+    issues = extract_archive(archive, raw, limits)
+    shutil.move(str(_single_root(raw)), dest)
+    shutil.rmtree(raw, ignore_errors=True)
+    return issues
+
+
+def fetch_package(
+    ref: PackageRef, dest: Path, limits: IngestLimits, opener: web.Opener | None = None
+) -> tuple[Provenance, list[CompletenessIssue]]:
+    """Download ``ref``, check its digest and unpack it at ``dest``."""
+    work = dest.parent / f".{dest.name}-download"
+    try:
+        prov, archive = download_package(ref, work, limits, opener)
+        return prov, unpack(archive, dest, limits)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)

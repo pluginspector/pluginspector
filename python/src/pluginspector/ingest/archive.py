@@ -102,7 +102,10 @@ def _extract_tar(archive: Path, dest: Path, limits: IngestLimits) -> list[Comple
     except (tarfile.TarError, OSError) as exc:
         raise IngestError(f"not a valid tar archive: {exc}") from exc
     with tf:
-        members = [m for m in tf.getmembers() if not m.isdir()]
+        try:
+            members = [m for m in tf.getmembers() if not m.isdir()]
+        except (tarfile.TarError, EOFError, OSError) as exc:  # truncated or corrupt headers
+            raise IngestError(f"not a valid tar archive: {exc}") from exc
         _check_totals(archive, len(members), sum(m.size for m in members if m.isreg()), limits)
         budget = _Budget(limits.max_total_bytes)
         for m in members:

@@ -382,6 +382,26 @@
           "title": "Dependencies",
           "type": "array"
         },
+        "inspected": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Inspected",
+          "type": "array"
+        },
+        "isolation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Isolation"
+        },
         "vulnerabilities": {
           "additionalProperties": {
             "items": {

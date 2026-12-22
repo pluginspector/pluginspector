@@ -99,7 +99,7 @@
 | [SU5](SU5.md) | Package runs a lifecycle script on install | high | active |
 | [SU6](SU6.md) | A locked dependency runs an install script | low | active |
 | [SU7](SU7.md) | Dependency ranges with no lockfile | low | active |
-| [SU8](SU8.md) | Code inside a dependency package matches a rule | high | planned |
+| [SU8](SU8.md) | Code inside a dependency package matches a rule | high | active |
 | [TF1](TF1.md) | Environment variables or credential files sent over the network | critical | active |
 | [TF2](TF2.md) | Tool input or stdin flows into a shell or eval | high | active |
 | [TF3](TF3.md) | Files outside the plugin folder sent over the network | high | active |

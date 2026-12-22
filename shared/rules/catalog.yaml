@@ -509,7 +509,7 @@
   title: "Code inside a dependency package matches a rule"
   category: supply_chain
   severity: high
-  status: planned
+  status: active
   platforms: all
   component_kinds: all
   rationale: "A dependency's own code can do what the plugin's code must not: run shell commands, exfiltrate data, carry malware."

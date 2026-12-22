@@ -266,6 +266,10 @@ class DependencyReport(BaseModel):
     check: Literal["online", "offline", "skipped"]
     dependencies: list[Dependency]
     vulnerabilities: dict[str, list[Vulnerability]] = {}
+    # With --inspect-dependencies: the packages whose code was analyzed, and how the
+    # worker that did it was isolated (netns+audit, sandbox-exec+audit or audit).
+    inspected: list[str] = []
+    isolation: str | None = None
 
 
 class CompletenessIssue(BaseModel):

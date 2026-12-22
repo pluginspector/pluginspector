@@ -17,6 +17,7 @@ from pluginspector.models import Finding, Location, Plugin, Severity
 from pluginspector.utils.similarity import damerau_levenshtein, skeleton
 
 MIN_NAME = 5
+MAX_SU8_PER_PACKAGE = 20
 _FETCH_OR_EVAL = re.compile(
     r"\b(curl|wget|iwr|invoke-webrequest|invoke-expression|iex|certutil|bitsadmin)\b"
     r"|https?://|node\s+-e\b|\beval\b|base64",
@@ -91,7 +92,7 @@ def typosquat_target(ecosystem: str, name: str) -> str | None:
 
 class SupplyChainAnalyzer:
     name = "supply_chain"
-    rule_ids: tuple[str, ...] = ("SU1", "SU2", "SU3", "SU4", "SU5", "SU6", "SU7")
+    rule_ids: tuple[str, ...] = ("SU1", "SU2", "SU3", "SU4", "SU5", "SU6", "SU7", "SU8")
 
     def run(self, plugin: Plugin, ctx: AnalysisContext) -> Iterable[Finding]:
         deps = dependencies_of(plugin, ctx)
@@ -102,6 +103,28 @@ class SupplyChainAnalyzer:
         yield from self._su5(deps, ctx)
         yield from self._su6(deps, ctx)
         yield from self._su7(deps, ctx)
+        yield from self._su8(deps, ctx)
+
+    def _su8(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
+        """What the code, secrets and signature rules found inside each dependency package."""
+        done: set[str] = set()
+        ordered = sorted(deps.dependencies, key=lambda d: d.declared_in not in deps.lockfiles)
+        for d in ordered:
+            inner = ctx.inspected.get(d.key)
+            if not inner or d.key in done:
+                continue
+            done.add(d.key)
+            ranked = sorted(inner, key=lambda f: (-f.severity.rank, f.rule_id))
+            for f in ranked[:MAX_SU8_PER_PACKAGE]:
+                where = f.location.path if f.location else ""
+                yield make_finding(
+                    ctx.rules["SU8"],
+                    message=f"{d.name}@{d.version}: {f.rule_id} {f.message}",
+                    component=None,
+                    location=Location(path=d.declared_in),
+                    evidence=f"{where}: {f.evidence or ''}",
+                    severity=f.severity,
+                )
 
     def _su1(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
         """One finding per vulnerable package and advisory, at the lockfile when there is one."""

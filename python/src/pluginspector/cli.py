@@ -158,7 +158,12 @@ def main() -> None:
     envvar="PLUGINSPECTOR_OSV_DB_PATH",
     help="Offline OSV snapshot folder (npm/all.zip, PyPI/all.zip); used instead of OSV.dev.",
 )
-@click.option("--inspect-dependencies", is_flag=True, hidden=True)
+@click.option(
+    "--inspect-dependencies",
+    is_flag=True,
+    help="Download pinned dependencies and analyze their code in an isolated process "
+    "(implies --online).",
+)
 @click.option("--no-llm", is_flag=True, help="Accepted; the LLM stage is not built yet.")
 @click.option("--max-file-bytes", type=click.IntRange(min=1), hidden=True)
 def scan(
@@ -242,6 +247,14 @@ def inventory(
         fail_on_incomplete,
         min_coverage,
     )
+
+
+@main.command("_inspect-worker", hidden=True)
+def inspect_worker() -> None:
+    """Internal: the isolated process that unpacks and analyzes dependency packages."""
+    from pluginspector.ingest.isolate import worker_main
+
+    worker_main(sys.stdin, sys.stdout)
 
 
 @main.command()

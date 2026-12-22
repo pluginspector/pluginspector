@@ -7,7 +7,7 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,16 +35,19 @@ from pluginspector.deps.collect import collect
 from pluginspector.deps.osv import OfflineOsv, OnlineOsv, OsvSource
 from pluginspector.ingest.errors import IngestError, NoPluginFound
 from pluginspector.ingest.git import Runner, clone
+from pluginspector.ingest.isolate import limits_payload, run_worker
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.ingest.local import walk_tree
-from pluginspector.ingest.packages import PackageRef, fetch_package
+from pluginspector.ingest.packages import PackageRef, download_package, fetch_package
 from pluginspector.ingest.target import IngestedTarget, ingest_target, list_children
 from pluginspector.ir.build import build_plugin
 from pluginspector.ir.marketplace import Marketplace, expand_marketplace, parse_marketplace
 from pluginspector.models import (
     AnalysisCompleteness,
     CompletenessIssue,
+    Dependency,
     DependencyReport,
+    Finding,
     MarketplaceEntry,
     Platform,
     Plugin,
@@ -100,6 +103,17 @@ def cache_dir() -> Path:
 
 
 Check = Literal["online", "offline", "skipped"]
+MAX_INSPECT = 200
+
+
+def inspect_candidates(deps: list[Dependency], lockfiles: Collection[str]) -> list[Dependency]:
+    """Pinned registry dependencies, one per package version, lockfile entries first."""
+    pinned = [d for d in deps if d.version and d.source == "registry"]
+    pinned.sort(key=lambda d: d.declared_in not in lockfiles)
+    first: dict[str, Dependency] = {}
+    for d in pinned:
+        first.setdefault(d.key, d)
+    return list(first.values())
 
 
 def osv_source(options: ScanOptions) -> tuple[OsvSource | None, Check]:
@@ -169,7 +183,74 @@ class _Scanner:
         report = DependencyReport(
             check=self.check, dependencies=deps, vulnerabilities=ctx.vulnerabilities
         )
+        if self.options.inspect_dependencies:
+            issues += self.inspect(ctx, report)
         return report, issues
+
+    def inspect(self, ctx: AnalysisContext, report: DependencyReport) -> list[CompletenessIssue]:
+        """Download the pinned dependencies, then analyze their code in the isolated worker."""
+        assert ctx.dependencies is not None
+        picked = inspect_candidates(ctx.dependencies.dependencies, ctx.dependencies.lockfiles)
+        issues: list[CompletenessIssue] = []
+        if len(picked) > MAX_INSPECT:
+            issues.append(
+                CompletenessIssue(
+                    reason="inspect_limit",
+                    analyzer="inspect",
+                    detail=f"only the first {MAX_INSPECT} of {len(picked)} dependencies inspected",
+                )
+            )
+            picked = picked[:MAX_INSPECT]
+        with tempfile.TemporaryDirectory(prefix="pluginspector-deps-") as tmp:
+            work = Path(tmp)
+            packages = []
+            for n, d in enumerate(picked):
+                assert d.version is not None
+                try:
+                    _, archive = download_package(
+                        PackageRef(d.ecosystem, d.name, d.version),
+                        work / "deps" / str(n),
+                        self.options.limits,
+                    )
+                except IngestError as exc:
+                    issues.append(
+                        CompletenessIssue(
+                            reason="inspect_failed", path=d.key, analyzer="inspect", detail=str(exc)
+                        )
+                    )
+                    continue
+                packages.append(
+                    {
+                        "key": d.key,
+                        "archive": str(archive),
+                        "dest": str(work / "deps" / str(n) / "x"),
+                    }
+                )
+            if not packages:
+                return issues
+            try:
+                out = run_worker(
+                    {"packages": packages, "limits": limits_payload(self.options.limits)}, work
+                )
+            except IngestError as exc:
+                issues.append(
+                    CompletenessIssue(reason="inspect_failed", analyzer="inspect", detail=str(exc))
+                )
+                return issues
+        report.isolation = str(out.get("isolation") or "audit")
+        if report.isolation == "audit":
+            issues.append(
+                CompletenessIssue(
+                    reason="isolation_reduced",
+                    analyzer="inspect",
+                    detail="the inspect worker ran with the audit hook only (no network sandbox)",
+                )
+            )
+        for key, result in (out.get("results") or {}).items():
+            report.inspected.append(key)
+            ctx.inspected[key] = [Finding.model_validate(f) for f in result.get("findings", [])]
+            issues += [CompletenessIssue.model_validate(i) for i in result.get("issues", [])]
+        return issues
 
     def plugin_report(
         self,

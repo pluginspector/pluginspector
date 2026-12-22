@@ -4,9 +4,7 @@
 
 | Severity | Status | Category | Clients | Applies to |
 |---|---|---|---|---|
-| high | planned | supply_chain | all | all |
-
-This rule is specified but not implemented yet.
+| high | active | supply_chain | all | all |
 
 ## Why it matters
 
