@@ -425,7 +425,7 @@
   title: "Dependency has a known vulnerability"
   category: supply_chain
   severity: high
-  status: planned
+  status: active
   platforms: all
   component_kinds: all
   rationale: "A published advisory says this exact version can be exploited; the plugin ships or launches it."

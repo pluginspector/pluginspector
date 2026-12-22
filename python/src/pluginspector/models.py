@@ -260,6 +260,14 @@ class Vulnerability(BaseModel):
     url: str
 
 
+class DependencyReport(BaseModel):
+    """A plugin's dependencies and the advisories found for them (keyed by ``Dependency.key``)."""
+
+    check: Literal["online", "offline", "skipped"]
+    dependencies: list[Dependency]
+    vulnerabilities: dict[str, list[Vulnerability]] = {}
+
+
 class CompletenessIssue(BaseModel):
     reason: str
     path: str | None = None
@@ -305,6 +313,7 @@ class PluginReport(BaseModel):
     capability_card: CapabilityCard
     analysis_completeness: AnalysisCompleteness
     llm_usage: LlmUsage | None = None
+    dependencies: DependencyReport | None = None
 
 
 class ToolInfo(BaseModel):

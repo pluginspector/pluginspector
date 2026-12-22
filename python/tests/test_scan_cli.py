@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -155,3 +156,72 @@ def test_error_message_is_sanitized(tmp_path: Path) -> None:
     assert r.exit_code == 2
     assert "\x1b" not in r.stderr and "\x07" not in r.stderr
     assert "<U+001B>" in r.stderr
+
+
+SU1 = FIX / "rules" / "SU1" / "positive"
+OSV_DB = Path(__file__).resolve().parent / "data" / "osv"
+
+_AUDIT = """
+import json, sys
+events = []
+def hook(name, args):
+    if name in ("socket.connect", "socket.getaddrinfo", "socket.gethostbyname"):
+        events.append(name)
+sys.addaudithook(hook)
+from pluginspector.scan import ScanOptions, scan_target
+report = scan_target(sys.argv[1], ScanOptions())
+print(json.dumps({"events": events, "check": report.plugins[0].dependencies.check}))
+"""
+
+
+def test_no_network_without_online(tmp_path: Path) -> None:
+    env = {k: v for k, v in os.environ.items() if k != "PLUGINSPECTOR_OSV_DB_PATH"}
+    env["XDG_CACHE_HOME"] = str(tmp_path)
+    out = subprocess.run(
+        [sys.executable, "-I", "-c", _AUDIT, str(SU1)],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    )
+    result = json.loads(out.stdout)
+    assert result == {"events": [], "check": "skipped"}
+
+
+def test_scan_osv_db_flags_su1() -> None:
+    r = run(str(SU1), "--osv-db", str(OSV_DB), "--format", "json")
+    assert r.exit_code == 0, r.output  # one high finding: CAUTION
+    [plugin] = json.loads(r.stdout)["plugins"]
+    su1 = [f for f in plugin["findings"] if f["rule_id"] == "SU1"]
+    assert su1 and "lodash@4.17.20 has GHSA-35jh-r3h4-6jhm" in su1[0]["message"]
+    assert "fixed in 4.17.21" in su1[0]["message"]
+    assert plugin["dependencies"]["check"] == "offline"
+
+
+def test_osv_db_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PLUGINSPECTOR_OSV_DB_PATH", str(OSV_DB))
+    r = run(str(SU1), "--format", "json")
+    [plugin] = json.loads(r.stdout)["plugins"]
+    assert any(f["rule_id"] == "SU1" for f in plugin["findings"])
+
+
+def test_dependencies_line_when_not_checked() -> None:
+    r = run(str(SU1))
+    assert "dependencies: 1 package (1 at an exact version)." in r.stdout
+    assert "Not checked for known vulnerabilities (use --online or --osv-db)." in r.stdout
+    md = run(str(SU1), "--format", "markdown")
+    assert "Not checked for known vulnerabilities (use --online or --osv-db)." in md.stdout
+
+
+def test_dependencies_line_when_checked_offline() -> None:
+    r = run(str(SU1), "--osv-db", str(OSV_DB))
+    assert "checked against an offline OSV snapshot: 1 with known vulnerabilities." in r.stdout
+
+
+@pytest.mark.network
+def test_scan_online_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+    r = run(str(SU1), "--online", "--format", "json")
+    [plugin] = json.loads(r.stdout)["plugins"]
+    assert plugin["dependencies"]["check"] == "online"
+    assert any(f["rule_id"] == "SU1" for f in plugin["findings"]), plugin["analysis_completeness"]

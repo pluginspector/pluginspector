@@ -1,9 +1,16 @@
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from pluginspector.analyzers.supply_chain import SupplyChainAnalyzer, typosquat_target
+from pluginspector.analyzers.context import AnalysisContext
+from pluginspector.analyzers.supply_chain import (
+    SupplyChainAnalyzer,
+    dependencies_of,
+    typosquat_target,
+)
+from pluginspector.deps.osv import OfflineOsv
 from pluginspector.models import Severity
 
 RULES = [f"SU{i}" for i in range(2, 8)]
@@ -70,3 +77,30 @@ def test_su7_only_without_lockfile(scan_tree: Any) -> None:
     pkg = json.dumps({"dependencies": {"a": "^1.0.0", "b": "~2.0.0"}})
     _, findings = scan_tree({**PLUGIN, "server/package.json": pkg}, [SupplyChainAnalyzer()])
     assert len([f for f in findings if f.rule_id == "SU7"]) == 1
+
+
+def test_su1_one_finding_per_package_and_advisory(scan_tree: Any) -> None:
+    db = Path(__file__).resolve().parents[1] / "data" / "osv"
+    analyzer = SupplyChainAnalyzer()
+
+    class WithOsv(SupplyChainAnalyzer):
+        def run(self, plugin: Any, ctx: AnalysisContext) -> Any:
+            deps = dependencies_of(plugin, ctx)
+            ctx.vulnerabilities, _ = OfflineOsv(db).lookup(deps.dependencies)
+            return analyzer.run(plugin, ctx)
+
+    lock = {
+        "lockfileVersion": 3,
+        "packages": {"": {}, "node_modules/lodash": {"version": "4.17.20"}},
+    }
+    _, findings = scan_tree(
+        {
+            **PLUGIN,
+            "package.json": '{"dependencies": {"lodash": "4.17.20"}}',
+            "package-lock.json": json.dumps(lock),
+        },
+        [WithOsv()],
+    )
+    [su1] = [f for f in findings if f.rule_id == "SU1"]
+    assert su1.location is not None and su1.location.path == "package-lock.json"
+    assert su1.severity == Severity.HIGH

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from pluginspector.models import CompletenessIssue, Platform
+from pluginspector.models import CompletenessIssue, Platform, Vulnerability
 from pluginspector.reach.profiles import Profile
 from pluginspector.rules.registry import Rule
 
@@ -27,3 +27,5 @@ class AnalysisContext:
     cache: dict[str, Any] = field(default_factory=dict)
     # The plugin's dependencies, collected once per plugin by the scan (or on first use).
     dependencies: Collected | None = None
+    # Advisories per ``Dependency.key``, when the scan looked them up (``--online``/``--osv-db``).
+    vulnerabilities: dict[str, list[Vulnerability]] = field(default_factory=dict)

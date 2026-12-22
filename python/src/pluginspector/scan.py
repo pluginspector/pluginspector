@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 from pluginspector.analyzers.agents import AgentsAnalyzer
 from pluginspector.analyzers.base import Analyzer
@@ -25,6 +27,8 @@ from pluginspector.analyzers.secrets import SecretsAnalyzer
 from pluginspector.analyzers.supply_chain import SupplyChainAnalyzer
 from pluginspector.analyzers.unicode import UnicodeAnalyzer
 from pluginspector.code.summaries import summaries_for
+from pluginspector.deps.collect import collect
+from pluginspector.deps.osv import OfflineOsv, OnlineOsv, OsvSource
 from pluginspector.ingest.errors import IngestError, NoPluginFound
 from pluginspector.ingest.git import Runner, clone
 from pluginspector.ingest.limits import IngestLimits
@@ -34,8 +38,11 @@ from pluginspector.ir.build import build_plugin
 from pluginspector.ir.marketplace import Marketplace, expand_marketplace, parse_marketplace
 from pluginspector.models import (
     AnalysisCompleteness,
+    CompletenessIssue,
+    DependencyReport,
     MarketplaceEntry,
     Platform,
+    Plugin,
     PluginReport,
     Provenance,
     Report,
@@ -70,6 +77,27 @@ class ScanOptions:
     exclude: tuple[str, ...] = ()
     limits: IngestLimits = field(default_factory=IngestLimits)
     follow_sources: bool = False
+    online: bool = False
+    osv_db: Path | None = None
+    inspect_dependencies: bool = False
+
+
+def cache_dir() -> Path:
+    """``$XDG_CACHE_HOME/pluginspector``, or ``~/.cache/pluginspector``."""
+    base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+    return Path(base) / "pluginspector"
+
+
+Check = Literal["online", "offline", "skipped"]
+
+
+def osv_source(options: ScanOptions) -> tuple[OsvSource | None, Check]:
+    """Where advisories come from: an offline snapshot wins over OSV.dev; neither by default."""
+    if options.osv_db is not None:
+        return OfflineOsv(options.osv_db), "offline"
+    if options.online or options.inspect_dependencies:
+        return OnlineOsv(cache_dir()), "online"
+    return None, "skipped"
 
 
 def analyzers() -> list[Analyzer]:
@@ -112,6 +140,23 @@ class _Scanner:
         self.runner = runner
         self.profiles: dict[Platform, list[Profile]] = load_profiles()
         self.rules: dict[str, Rule] = load_rules()
+        self.osv, self.check = osv_source(options)
+
+    def check_dependencies(
+        self, plugin: Plugin, ctx: AnalysisContext
+    ) -> tuple[DependencyReport | None, list[CompletenessIssue]]:
+        """Collect the plugin's dependencies and look their advisories up, when asked to."""
+        ctx.dependencies = collect(plugin, ctx.read_text)
+        deps = ctx.dependencies.dependencies
+        if not deps:
+            return None, []
+        issues: list[CompletenessIssue] = []
+        if self.osv is not None:
+            ctx.vulnerabilities, issues = self.osv.lookup(deps)
+        report = DependencyReport(
+            check=self.check, dependencies=deps, vulnerabilities=ctx.vulnerabilities
+        )
+        return report, issues
 
     def plugin_report(
         self,
@@ -127,9 +172,10 @@ class _Scanner:
             profiles=self.profiles,
             read_text=_reader(target.root, self.options.limits.max_file_bytes),
         )
+        dependency_report, osv_issues = self.check_dependencies(plugin, ctx)
         findings, analyzer_issues = run_analyzers(plugin, analyzers(), ctx)
         findings = apply_reach(findings, plugin, self.rules)
-        issues = [*target.issues, *build_issues, *analyzer_issues, *ctx.issues]
+        issues = [*target.issues, *build_issues, *analyzer_issues, *ctx.issues, *osv_issues]
         regular = [
             f for f in plugin.files if not f.is_symlink and f.skipped_reason != "special_file"
         ]
@@ -143,6 +189,7 @@ class _Scanner:
             risk_assessment=risk,
             capability_card=build_card(plugin, summaries_for(plugin, ctx)),
             analysis_completeness=done,
+            dependencies=dependency_report,
         )
 
     def subtree(self, root: Path, provenance: Provenance) -> IngestedTarget:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from pluginspector import __version__
 from pluginspector.models import CapabilityCard, Finding, PluginReport, Report
+from pluginspector.report.dependencies import dependencies_line
 from pluginspector.report.sanitize import clean_md
 
 INERT_SUMMARY = "Inert (not loaded by the target clients)"
@@ -63,7 +64,10 @@ def _plugin(pr: PluginReport) -> list[str]:
     ]
     if risk.reasons:
         out += [""] + [f"- {clean_md(r)}" for r in risk.reasons]
-    out += ["", "### What it can do", "", *_card(pr.capability_card), "", "### Findings", ""]
+    out += ["", "### What it can do", "", *_card(pr.capability_card)]
+    if pr.dependencies is not None:
+        out.append(f"- Dependencies: {dependencies_line(pr.dependencies)}")
+    out += ["", "### Findings", ""]
     live = [f for f in pr.findings if not f.inert]
     inert = [f for f in pr.findings if f.inert]
     out += _table(live) if live else ["No active findings."]

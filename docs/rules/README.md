@@ -91,7 +91,7 @@
 | [SE2](SE2.md) | Private key in the plugin | critical | active |
 | [SE3](SE3.md) | High-entropy value assigned to a secret-like name | medium | active |
 | [SL1](SL1.md) | Instruction to reveal the system prompt | medium | active |
-| [SU1](SU1.md) | Dependency has a known vulnerability | high | planned |
+| [SU1](SU1.md) | Dependency has a known vulnerability | high | active |
 | [SU2](SU2.md) | Dependency name looks like a popular package (typosquat) | high | active |
 | [SU3](SU3.md) | Dependency comes from git or a URL instead of a registry | medium | active |
 | [SU4](SU4.md) | Package registry or index redirected to another host | high | active |

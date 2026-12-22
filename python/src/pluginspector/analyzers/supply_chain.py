@@ -91,16 +91,37 @@ def typosquat_target(ecosystem: str, name: str) -> str | None:
 
 class SupplyChainAnalyzer:
     name = "supply_chain"
-    rule_ids: tuple[str, ...] = ("SU2", "SU3", "SU4", "SU5", "SU6", "SU7")
+    rule_ids: tuple[str, ...] = ("SU1", "SU2", "SU3", "SU4", "SU5", "SU6", "SU7")
 
     def run(self, plugin: Plugin, ctx: AnalysisContext) -> Iterable[Finding]:
         deps = dependencies_of(plugin, ctx)
         ctx.issues.extend(i for i in deps.issues if i not in ctx.issues)
+        yield from self._su1(deps, ctx)
         yield from self._su2_su3(deps, ctx)
         yield from self._su4(deps, ctx)
         yield from self._su5(deps, ctx)
         yield from self._su6(deps, ctx)
         yield from self._su7(deps, ctx)
+
+    def _su1(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
+        """One finding per vulnerable package and advisory, at the lockfile when there is one."""
+        seen: set[tuple[str, str]] = set()
+        ordered = sorted(deps.dependencies, key=lambda d: d.declared_in not in deps.lockfiles)
+        for d in ordered:
+            for v in ctx.vulnerabilities.get(d.key, []):
+                if (d.key, v.id) in seen:
+                    continue
+                seen.add((d.key, v.id))
+                fixed = f"fixed in {', '.join(v.fixed)}" if v.fixed else "no fixed version yet"
+                summary = f" ({v.summary})" if v.summary else ""
+                yield make_finding(
+                    ctx.rules["SU1"],
+                    message=f"{d.name}@{d.version} has {v.id}{summary}; {fixed}",
+                    component=None,
+                    location=Location(path=d.declared_in),
+                    evidence=f"{d.name}@{d.version} {v.id}",
+                    severity=v.severity,
+                )
 
     def _su2_su3(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
         flagged: set[tuple[str, str, str]] = set()

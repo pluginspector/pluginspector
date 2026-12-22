@@ -25,6 +25,7 @@
         "unpinned_sources": [],
         "writes_outside_project": []
       },
+      "dependencies": null,
       "findings": [],
       "llm_usage": null,
       "plugin": {

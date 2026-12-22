@@ -6,6 +6,7 @@ from rich.console import Console
 from rich.text import Text
 
 from pluginspector.models import Finding, PluginReport, Report, Verdict
+from pluginspector.report.dependencies import dependencies_line
 from pluginspector.report.sanitize import clean
 
 _VERDICT_STYLE = {
@@ -74,6 +75,8 @@ def _plugin(console: Console, pr: PluginReport) -> None:
     for reason in risk.reasons:
         _line(console, f"  reason: {clean(reason)}")
     _card(console, pr)
+    if pr.dependencies is not None:
+        _line(console, f"  dependencies: {dependencies_line(pr.dependencies)}")
     groups: dict[str, list[Finding]] = {}
     for f in pr.findings:
         groups.setdefault(f.component_id or "(plugin)", []).append(f)
