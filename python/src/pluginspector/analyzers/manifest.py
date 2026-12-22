@@ -80,6 +80,18 @@ def read_by_a_client(m: Manifest, profiles: dict[Platform, list[Profile]]) -> bo
     return False
 
 
+def _install_fields(m: Manifest, profiles: dict[Platform, list[Profile]]) -> set[str]:
+    """Fields a client that reads ``m`` writes into it at install time."""
+    return {
+        f
+        for ps in profiles.values()
+        for p in ps
+        for s in p.manifests
+        if s.matches(m)
+        for f in s.install_fields
+    }
+
+
 def _all_fields(profiles: dict[Platform, list[Profile]]) -> set[str]:
     return {f for ps in profiles.values() for p in ps for f in p.manifest_component_fields}
 
@@ -120,8 +132,10 @@ class ManifestAnalyzer:
                     location=Location(path=m.path),
                 )
                 continue
+            added = _install_fields(m, ctx.profiles)
+            raw = {k: v for k, v in m.raw.items() if k not in added}
             errors = sorted(
-                _validator(m.platform_hint).iter_errors(m.raw), key=lambda e: list(e.path)
+                _validator(m.platform_hint).iter_errors(raw), key=lambda e: list(e.path)
             )
             if errors:
                 e = errors[0]

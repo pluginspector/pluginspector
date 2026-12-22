@@ -1,7 +1,12 @@
 # Bob: everything Claude Code loads, plus Bob's own extras.
 platform: bob
 extends: claude
-manifests: [{glob: "plugin.json", kind: manifest_portable, schema: required}]
+manifests:
+  - glob: "plugin.json"
+    kind: manifest_portable
+    schema: required
+    # Bob writes these into plugin.json when it installs a plugin.
+    install_fields: [id, displayName, category, disabled]
 components:
   mcp_server: ["mcp.json", "mcp.template.json"]
   mcp_catalog: ["mcp/*.yaml"]

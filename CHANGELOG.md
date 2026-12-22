@@ -7,6 +7,12 @@ retired keeps its ID and is marked as such in the catalog.
 
 ## 0.1.2
 
+### Fixes
+
+- MF1 no longer flags the `id`, `displayName`, `category` and `disabled` fields that Bob
+  writes into `plugin.json` when it installs a plugin. Client profiles can list such fields
+  as `install_fields`.
+
 ### Distribution
 
 - No macOS binaries: GitHub's macOS runners queue for hours and held up releases. On a Mac,
