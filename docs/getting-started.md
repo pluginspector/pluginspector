@@ -17,12 +17,12 @@ your platform from the matching GitHub release, checks its SHA-256, caches it un
 it runs the Python package through `uvx` instead. Set `PLUGINSPECTOR_BINARY` to use a
 binary you already have (air-gapped machines).
 
-Binaries exist for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64). Each comes
-with a `.sha256` file and a Sigstore bundle. To check a download by hand:
+Binaries exist for Linux (x64, arm64) and Windows (x64); on macOS, use `uvx` or `pipx`.
+Each comes with a `.sha256` file and a Sigstore bundle. To check a download by hand:
 
 ```sh
-sha256sum -c pluginspector-0.1.1-linux-x64.sha256
-gh attestation verify pluginspector-0.1.1-linux-x64 --repo pluginspector/pluginspector
+sha256sum -c pluginspector-0.1.2-linux-x64.sha256
+gh attestation verify pluginspector-0.1.2-linux-x64 --repo pluginspector/pluginspector
 ```
 
 ## Scan a plugin

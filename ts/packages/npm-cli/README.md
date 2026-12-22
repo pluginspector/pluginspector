@@ -15,7 +15,7 @@ checks its SHA-256 against the published `.sha256` file, caches it in
 `~/.cache/pluginspector/<version>/` (or `$XDG_CACHE_HOME/pluginspector/<version>/`) and runs
 it with your arguments. The binary's exit code is passed through.
 
-Prebuilt binaries: macOS (arm64, x64), Linux (x64, arm64), Windows (x64). If there is no
+Prebuilt binaries: Linux (x64, arm64), Windows (x64). On macOS, or if there is no
 binary for your platform, or the release does not have it yet, the launcher runs the same
 version of the Python package with [uv](https://docs.astral.sh/uv/) instead
 (`uvx --from pluginspector==<version> pluginspector …`). Without uv it tells you how to

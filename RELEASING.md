@@ -15,9 +15,9 @@ A release is one tag, `v<version>`. Pushing it runs `.github/workflows/release.y
 
 The GitHub Release is created as soon as the Python package passes, and neither PyPI nor
 npm waits for the binaries: npm publishes right after PyPI. Each binary build attaches its
-own files when it finishes. If a build is cancelled (GitHub's macOS arm64 runners are often
-short), re-run just that job: it attaches its binary, and `SHA256SUMS` is rebuilt after it.
-Until then, `npx` users on that platform get the `uvx` fallback.
+own files when it finishes. If a build is cancelled, re-run just that job: it attaches its
+binary, and `SHA256SUMS` is rebuilt after it. Until then, `npx` users on that platform get
+the `uvx` fallback. There are no macOS binaries: on a Mac the launcher always uses `uvx`.
 
 ## One-time setup
 

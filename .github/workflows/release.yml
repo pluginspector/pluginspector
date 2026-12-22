@@ -7,7 +7,7 @@ name: release
 #             package through uvx while a platform's binary is missing)
 #     -> binaries (each build signs and attaches itself to the release)
 #          -> checksums (SHA256SUMS over whatever is attached)
-# A cancelled build (macOS arm64 runners are often short) is re-run on its own later.
+# A cancelled build is re-run on its own later.
 # Maintainer setup (trusted publisher, environments, NPM_TOKEN): see RELEASING.md.
 
 on:
