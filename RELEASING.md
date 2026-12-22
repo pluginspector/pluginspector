@@ -13,11 +13,11 @@ A release is one tag, `v<version>`. Pushing it runs `.github/workflows/release.y
 5. publishes to PyPI with trusted publishing (no token in the repository);
 6. publishes the npm launcher with provenance, unless that version is already on npm.
 
-The GitHub Release is created as soon as the Python package passes, and PyPI does not wait
-for the binaries. Each binary build attaches its own files when it finishes, and npm waits
-until every build has finished. If a build is cancelled (GitHub's macOS arm64 runners are
-often short), re-run just that job: it attaches its binary, and `SHA256SUMS` is rebuilt
-after it. Until then, `npx` users on that platform get the `uvx` fallback.
+The GitHub Release is created as soon as the Python package passes, and neither PyPI nor
+npm waits for the binaries: npm publishes right after PyPI. Each binary build attaches its
+own files when it finishes. If a build is cancelled (GitHub's macOS arm64 runners are often
+short), re-run just that job: it attaches its binary, and `SHA256SUMS` is rebuilt after it.
+Until then, `npx` users on that platform get the `uvx` fallback.
 
 ## One-time setup
 
