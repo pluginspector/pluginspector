@@ -1,0 +1,10 @@
+{
+  "name": "demo-claude",
+  "owner": {"name": "Demo"},
+  "plugins": [
+    {"name": "a", "source": "./plugins/a"},
+    {"name": "gh", "source": {"source": "github", "repo": "o/r", "ref": "v1", "sha": "0123456789abcdef0123456789abcdef01234567"}},
+    {"name": "u", "source": {"source": "url", "url": "https://example.com/p.git"}},
+    {"name": "sub", "source": {"source": "git-subdir", "url": "https://example.com/mono.git", "path": "plugins/s", "ref": "main"}}
+  ]
+}

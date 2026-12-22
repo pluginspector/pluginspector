@@ -1,0 +1,16 @@
+# Bob: everything Claude Code loads, plus Bob's own extras.
+platform: bob
+extends: claude
+manifests: [{glob: "plugin.json", kind: manifest_portable, schema: required}]
+components:
+  mcp_server: ["mcp.json", "mcp.template.json"]
+  mcp_catalog: ["mcp/*.yaml"]
+  mode: ["modes/**/*.yaml"]
+  rule: ["rules/**/*.md"]
+  workflow: ["workflows/**/*.md"]
+auto_run_kinds: [rule]
+variables: {PLUGIN_ROOT: root, PLUGIN_DATA: data}
+hoist_dirs: ["com.ibm.bob"]
+install_roots:
+  - {path: "~/.bob/plugins", depth: 1}
+  - {path: "{project}/.bob/plugins", depth: 1}

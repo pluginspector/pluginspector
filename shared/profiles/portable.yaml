@@ -1,0 +1,9 @@
+# Vendor-neutral agent-plugins.org format, for plugins that name no client.
+platform: portable
+manifests: [{glob: "plugin.json", kind: manifest_portable, schema: required}]
+components:
+  skill: ["skills/*/SKILL.md"]
+  mcp_server: ["mcp.json"]
+  hook: ["hooks.json", "hooks/hooks.json"]
+auto_run_kinds: [hook, mcp_server]
+variables: {PLUGIN_ROOT: root, PLUGIN_DATA: data}

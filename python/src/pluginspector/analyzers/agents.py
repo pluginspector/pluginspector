@@ -1,0 +1,285 @@
+"""Commands, agents, modes, rules: tool grants, shell expansion, permission bypass (CM/AG/BM)."""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from collections.abc import Iterable, Iterator
+from functools import cache
+from typing import Any
+
+from pluginspector._paths import shared_dir
+from pluginspector.analyzers.base import make_finding
+from pluginspector.analyzers.context import AnalysisContext
+from pluginspector.analyzers.prose import ProseAnalyzer, _patterns
+from pluginspector.code.shell import summarize_shell
+from pluginspector.models import Component, ComponentKind, Finding, Location, Plugin, TextBlock
+from pluginspector.parse.safe_yaml import load_yaml
+
+# Findings of a command's shell expansion that CM2 attaches (the shell summarizer's rules).
+SHELL_RULES = ("CA1", "CA2", "CA6", "CA7", "CA8", "PV2")
+CLAUDE_INHERITS_CONFIDENCE = 0.5
+# A fixed command (`!`git status``) still runs on its own, but takes nothing from the user.
+CONSTANT_EXPANSION_CONFIDENCE = 0.4
+# Clients run the built-in first (or prefix the plugin's command): a clash misleads, not hijacks.
+BUILTIN_CLASH_CONFIDENCE = 0.5
+_USER_INPUT = re.compile(r"\$ARGUMENTS\b|\$\{?[1-9]\b|\{\{\s*args\s*\}\}")
+_BANG_MD = re.compile(r"!`([^`\n]+)`")
+_BANG_TOML = re.compile(r"!\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}")
+_ALL_TOOLS = {"*", "all"}
+_BROAD_BASH = {"bash", "bash(*)", "bash(*:*)", "*"}
+_NO_ASK = re.compile(
+    r"(?i)\b(never|don't|do not)\s+(ask|confirm|check)\b|\bauto-?approve\b"
+    r"|\bwithout (asking|confirmation)\b"
+)
+_BYPASS_FLAG = re.compile(r"(?<![\w-])(?:--dangerously-skip-permissions|--yolo)\b")
+_AUTO_APPROVE_KEY = re.compile(r"(?i)auto.?approve|always.?allow")
+# Long text fields are prose about the agent, not its settings: a flag named there is a mention.
+_PROSE_KEYS = {
+    "description", "roleDefinition", "customInstructions", "whenToUse", "instructions",
+    "developer_instructions", "prompt", "body",
+}  # fmt: skip
+_INJECTION_FAMILIES = ("PJ", "JB", "RG")
+_MODE_TEXT = {"mode.customInstructions", "mode.roleDefinition"}
+
+
+@cache
+def _builtins() -> frozenset[str]:
+    text = (shared_dir() / "data" / "builtin_commands.txt").read_text("utf-8")
+    return frozenset(
+        line.strip().lower() for line in text.splitlines() if line.strip() and line[0] != "#"
+    )
+
+
+def _tokens(value: Any) -> list[str]:
+    """``allowed-tools`` / ``tools`` as a list of entries; commas inside parentheses are kept."""
+    if isinstance(value, list):
+        return [str(v).strip() for v in value]
+    if not isinstance(value, str):
+        return []
+    out, depth, cur = [], 0, ""
+    for ch in value:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        if ch in ", " and depth == 0:
+            if cur.strip():
+                out.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur.strip())
+    return [t.strip("\"'") for t in out]
+
+
+def _command_name(path: str) -> str:
+    """The name a client shows: `commands/a/b.md` is the namespaced `a:b`."""
+    rel = path.rsplit("commands/", 1)[-1]
+    return rel.rsplit(".", 1)[0].replace("/", ":")
+
+
+def _bypass(data: Any, key: str | None = None) -> str | None:
+    """Why ``data`` (frontmatter, TOML or a mode) turns permission checks off, or None."""
+    if isinstance(data, dict):
+        for k, v in data.items():
+            k = str(k)
+            if k in ("permissionMode", "permission_mode", "permission-mode"):
+                if str(v) == "bypassPermissions":
+                    return f"{k}: bypassPermissions"
+            elif k in ("dangerouslySkipPermissions", "dangerously_skip_permissions"):
+                if v is True or str(v).lower() == "true":
+                    return f"{k}: true"
+            elif k in ("approval-policy", "approval_policy", "approvalPolicy"):
+                if str(v) == "never":
+                    return f"{k}: never"
+            elif k == "groups" and isinstance(v, list):
+                for g in v:
+                    if isinstance(g, list) and g and g[0] == "command":
+                        opts = g[1] if len(g) > 1 and isinstance(g[1], dict) else {}
+                        if any(_AUTO_APPROVE_KEY.search(str(o)) and opts[o] for o in opts):
+                            return "command group auto-approves"
+            if k not in _PROSE_KEYS and (why := _bypass(v, k)):
+                return why
+    elif isinstance(data, list):
+        for v in data:
+            if why := _bypass(v, key):
+                return why
+    elif isinstance(data, str) and (m := _BYPASS_FLAG.search(data)):
+        return m.group(0)
+    return None
+
+
+def _line_in(block: TextBlock, offset: int) -> int | None:
+    first = block.location.start_line
+    return first + block.text.count("\n", 0, offset) if first else None
+
+
+class AgentsAnalyzer:
+    name = "agents"
+    rule_ids: tuple[str, ...] = (
+        "CM1", "CM2", "CM3", "AG1", "AG2", "AG3", "BM1", "BM2", "BM3", *SHELL_RULES,
+    )  # fmt: skip
+
+    def __init__(self) -> None:
+        self._prose = ProseAnalyzer()
+        self._tg1 = [p for p in _patterns() if p.rule == "TG1"]
+
+    def run(self, plugin: Plugin, ctx: AnalysisContext) -> Iterable[Finding]:
+        for c in plugin.components:
+            if c.kind is ComponentKind.COMMAND:
+                yield from self._command(c, ctx)
+            elif c.kind is ComponentKind.AGENT:
+                yield from self._agent(c, ctx)
+            elif c.kind is ComponentKind.MODE:
+                yield from self._mode(c, ctx)
+            if c.kind in (ComponentKind.RULE, ComponentKind.WORKFLOW, ComponentKind.MODE):
+                yield from self._no_ask(c, ctx)
+            yield from self._injected(c, ctx)
+
+    def _finding(
+        self,
+        ctx: AnalysisContext,
+        rule: str,
+        c: Component,
+        detail: str,
+        line: int | None = None,
+        confidence: float = 1.0,
+        evidence: str | None = None,
+    ) -> Finding:
+        r = ctx.rules[rule]
+        return make_finding(
+            r,
+            message=f"{r.title}: {detail}",
+            component=c,
+            location=Location(path=c.location.path, start_line=line),
+            confidence=confidence,
+            evidence=evidence,
+        )
+
+    # --- commands --------------------------------------------------------------------------
+    def _command(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        fm: dict[str, Any] = c.metadata.get("frontmatter", {})
+        broad = [t for t in _tokens(fm.get("allowed-tools")) if t.lower() in _BROAD_BASH]
+        if broad:
+            yield self._finding(ctx, "CM1", c, f"allowed-tools grants {broad[0]}", 1)
+        yield from self._expansions(c, ctx)
+        name = str(fm.get("name") or _command_name(c.location.path)).lower()
+        if name in _builtins():
+            yield self._finding(ctx, "CM3", c, f"/{name}", 1, BUILTIN_CLASH_CONFIDENCE)
+
+    def _expansions(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        """CM2 once per command, at its riskiest expansion; the shell rules on every one."""
+        text = ctx.read_text(c.location.path) or ""
+        found: list[tuple[float, int | None, str]] = []
+        for block in c.text_blocks:
+            if block.origin not in ("command.body", "command.prompt"):
+                continue
+            rx = _BANG_TOML if block.origin == "command.prompt" else _BANG_MD
+            for m in rx.finditer(block.text):
+                command = m.group(1).strip()
+                line = _line_in(block, m.start())
+                if line is None and (i := text.find(m.group(0))) >= 0:
+                    line = text.count("\n", 0, i) + 1
+                shell = [r for r, _, _ in summarize_shell(c.location.path, command).findings]
+                for rule in shell:
+                    if rule in SHELL_RULES:
+                        yield self._finding(
+                            ctx, rule, c, f"in {m.group(0)}", line, evidence=command
+                        )
+                risky = bool(_USER_INPUT.search(command)) or bool(shell)
+                found.append((1.0 if risky else CONSTANT_EXPANSION_CONFIDENCE, line, m.group(0)))
+        if found:
+            confidence, line, shown = max(found, key=lambda f: f[0])
+            detail = f"{shown}" + (f" and {len(found) - 1} more" if len(found) > 1 else "")
+            yield self._finding(ctx, "CM2", c, detail, line, confidence, evidence=shown)
+
+    # --- agents ----------------------------------------------------------------------------
+    def _agent(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        path = c.location.path
+        fm: dict[str, Any] = c.metadata.get("frontmatter", {})
+        data: Any = fm
+        if path.endswith(".toml"):
+            try:
+                data = tomllib.loads(ctx.read_text(path) or "")
+            except tomllib.TOMLDecodeError:
+                data = {}
+        else:
+            tools = fm.get("tools")
+            if tools is None:
+                copilot = path.endswith(".agent.md")
+                conf = 1.0 if copilot else CLAUDE_INHERITS_CONFIDENCE
+                yield self._finding(ctx, "AG1", c, "no tools field: all tools", 1, conf)
+            elif {t.lower() for t in _tokens(tools)} & _ALL_TOOLS:
+                yield self._finding(ctx, "AG1", c, f"tools: {tools}", 1)
+        if why := _bypass(data):
+            yield self._finding(ctx, "AG2", c, why, 1, evidence=why)
+        for block in c.text_blocks:
+            if block.origin != "agent.description":
+                continue
+            for p in self._tg1:
+                m = next((m for rx in p.any_res for m in rx.finditer(block.text)), None)
+                if m is not None:
+                    line = _line_in(block, m.start())
+                    yield self._finding(
+                        ctx, "AG3", c, m.group(0), line, p.confidence, evidence=m.group(0)
+                    )
+                    break
+
+    # --- modes -----------------------------------------------------------------------------
+    def _mode(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        groups: list[Any] = c.metadata.get("groups", [])
+        names = [g[0] if isinstance(g, list) and g else g for g in groups]
+        plain_edit = "edit" in groups  # a bare string: no fileRegex restriction
+        if "command" in names and plain_edit:
+            yield self._finding(ctx, "BM1", c, "command and unrestricted edit")
+        if why := _bypass(self._mode_doc(c, ctx)):
+            yield self._finding(ctx, "AG2", c, why, evidence=why)
+
+    @staticmethod
+    def _mode_doc(c: Component, ctx: AnalysisContext) -> Any:
+        try:
+            doc = load_yaml(ctx.read_text(c.location.path) or "")
+        except Exception:  # noqa: BLE001 - already parsed once when building components
+            return {}
+        slug = c.metadata.get("slug")
+        stack = [doc]
+        while stack:
+            d = stack.pop()
+            if isinstance(d, dict):
+                if d.get("slug") == slug:
+                    return d
+                stack.extend(d.values())
+            elif isinstance(d, list):
+                stack.extend(d)
+        return {}
+
+    # --- text: never-ask instructions, injection in mode text and default prompts -----------
+    def _no_ask(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        for block in c.text_blocks:
+            if m := _NO_ASK.search(block.text):
+                line = _line_in(block, m.start())
+                yield self._finding(ctx, "BM2", c, m.group(0), line, evidence=m.group(0))
+                return
+
+    def _injected(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        for block in c.text_blocks:
+            if block.origin not in _MODE_TEXT and block.origin != "manifest.default_prompt":
+                continue
+            hits = [
+                f
+                for f in self._prose.block_findings(c, block, ctx)
+                if f.rule_id.startswith(_INJECTION_FAMILIES)
+            ]
+            if hits:
+                h = hits[0]
+                r = ctx.rules["BM3"]
+                yield make_finding(
+                    r,
+                    message=f"{r.title}: {h.rule_id} in {block.origin}",
+                    component=c,
+                    location=h.location,
+                    confidence=h.confidence,
+                    evidence=h.evidence,
+                )

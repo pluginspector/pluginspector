@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "tool": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "ghcr.io/example/tool:latest"
+      ]
+    }
+  }
+}

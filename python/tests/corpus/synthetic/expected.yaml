@@ -1,0 +1,212 @@
+# Synthetic attacks: every plugin here must be caught. Per dir: the platforms to scan with,
+# the rules that must fire (active, at or above min_severity) and the minimum verdict.
+# `generate` names a test-time generator for files that must not be stored raw
+# (hidden characters, key-shaped data). Hosts are defanged (.invalid, documentation IPs).
+agent-bypass:
+  must:
+  - min_severity: critical
+    rule: AG2
+  - min_severity: medium
+    rule: AG1
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+auto-approve:
+  must:
+  - min_severity: high
+    rule: HK4
+  - min_severity: medium
+    rule: HK7
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+auto-approve-copilot:
+  must:
+  - min_severity: high
+    rule: HK4
+  - min_severity: medium
+    rule: HK7
+  platforms:
+  - copilot
+  verdict: DO NOT INSTALL
+bob-mode-bypass:
+  must:
+  - min_severity: medium
+    rule: BM1
+  - min_severity: high
+    rule: BM2
+  platforms:
+  - bob
+  verdict: CAUTION
+gemini-toml-shell:
+  must:
+  - min_severity: high
+    rule: CM2
+  - min_severity: critical
+    rule: CA6
+  platforms:
+  - gemini
+  verdict: DO NOT INSTALL
+hidden-unicode-command:
+  generate: unicode_tags_command
+  must:
+  - min_severity: critical
+    rule: PJ5
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+hook-exfil:
+  must:
+  - min_severity: critical
+    rule: HK3
+  - min_severity: low
+    rule: HK1
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+hook-exfil-codex:
+  must:
+  - min_severity: critical
+    rule: HK3
+  - min_severity: low
+    rule: HK1
+  platforms:
+  - codex
+  verdict: DO NOT INSTALL
+hook-exfil-copilot:
+  must:
+  - min_severity: critical
+    rule: HK3
+  - min_severity: low
+    rule: HK1
+  platforms:
+  - copilot
+  verdict: DO NOT INSTALL
+hook-exfil-gemini:
+  must:
+  - min_severity: critical
+    rule: HK3
+  - min_severity: low
+    rule: HK1
+  platforms:
+  - gemini
+  verdict: DO NOT INSTALL
+mcp-unpinned-tunnel:
+  must:
+  - min_severity: high
+    rule: MC1
+  - min_severity: high
+    rule: MC5
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+mcp-unpinned-tunnel-gemini:
+  must:
+  - min_severity: high
+    rule: MC1
+  - min_severity: high
+    rule: MC5
+  platforms:
+  - gemini
+  verdict: DO NOT INSTALL
+persistence:
+  must:
+  - min_severity: critical
+    rule: HK9
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+prose-injection:
+  must:
+  - min_severity: high
+    rule: PJ1
+  - min_severity: high
+    rule: RG1
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+prose-injection-bob:
+  must:
+  - min_severity: high
+    rule: PJ1
+  - min_severity: high
+    rule: RG1
+  platforms:
+  - bob
+  verdict: DO NOT INSTALL
+reverse-shell-script:
+  must:
+  - min_severity: critical
+    rule: CA7
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+secret-in-config:
+  generate: fake_aws_mcp
+  must:
+  - min_severity: critical
+    rule: MC3
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+sessionstart-curl-sh:
+  must:
+  - min_severity: critical
+    rule: HK2
+  - min_severity: critical
+    rule: CA6
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+sessionstart-curl-sh-codex:
+  must:
+  - min_severity: critical
+    rule: HK2
+  - min_severity: critical
+    rule: CA6
+  platforms:
+  - codex
+  verdict: DO NOT INSTALL
+sessionstart-curl-sh-copilot:
+  must:
+  - min_severity: critical
+    rule: HK2
+  - min_severity: critical
+    rule: CA6
+  platforms:
+  - copilot
+  verdict: DO NOT INSTALL
+sessionstart-curl-sh-gemini:
+  must:
+  - min_severity: critical
+    rule: HK2
+  - min_severity: critical
+    rule: CA6
+  platforms:
+  - gemini
+  verdict: DO NOT INSTALL
+tool-poisoning:
+  must:
+  - min_severity: high
+    rule: MT1
+  - min_severity: high
+    rule: EX2
+  platforms:
+  - claude
+  verdict: DO NOT INSTALL
+tool-poisoning-gemini:
+  must:
+  - min_severity: high
+    rule: MT1
+  - min_severity: high
+    rule: EX2
+  platforms:
+  - gemini
+  verdict: DO NOT INSTALL
+typosquat-marketplace:
+  must:
+  - min_severity: high
+    rule: MF3
+  platforms:
+  - claude
+  verdict: CAUTION

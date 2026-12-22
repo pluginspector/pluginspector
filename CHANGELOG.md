@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to PluginSpector are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
+retired keeps its ID and is marked as such in the catalog.
+
+## 0.1.0
+
+First release: a static scanner that reads a plugin without running it.
+
+### Scanning
+
+- Targets: a plugin folder, an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git URL
+  (`https://github.com/owner/repo#ref`) or a marketplace repository (every listed plugin).
+- Clients: Claude Code, Bob, Codex, GitHub Copilot CLI, Gemini CLI and the portable
+  agent-plugins format. A reach model per client decides which files that client loads;
+  findings in files no target client loads are capped at LOW and summarized once (CX4).
+- `pluginspector inventory` scans every plugin already installed on this machine.
+
+### Analysis (85 active rules)
+
+- Manifests, identity and cross-client consistency (MF, CX).
+- Prompt injection, jailbreaks, exfiltration, privilege, autonomy, memory poisoning,
+  oversight removal and over-broad triggers in every piece of model-visible prose (PJ, JB,
+  EX, PV, AY, SL, MM, TU, RG, TG, OU), with reduced confidence for quoted examples.
+- Hidden Unicode: bidi controls, zero-width characters, tag characters (ASCII smuggling),
+  whitespace padding and mixed-script names (PJ3–PJ7).
+- Code in shell, Python, JavaScript and TypeScript, parsed with tree-sitter or `ast` and
+  never executed: eval of dynamic strings, dynamic shell commands, obfuscation, download
+  and run, reverse shells, destructive deletes, privilege changes, memory-file writes,
+  suspicious hosts and taint flows from secrets, files, tool input or the network (CA, TF,
+  PV2, MM2, EX4).
+- Secrets in any file, always masked in every report (SE1–SE3).
+- Hooks: automatic events, download and run, auto-approval, context injection, missing
+  timeouts and more (HK1–HK11).
+- MCP servers: unpinned launches, secrets in config, typosquats, insecure transport,
+  missing auth (MC1–MC8); tool definitions with hidden instructions, shadowed tool names,
+  arbitrary shell and unrestricted paths (MT1–MT3, ML1–ML2).
+- Commands, agents and Bob modes: shell expansion, built-in name clashes, unrestricted
+  tools, permission bypass, unattended edits (CM1–CM3, AG1–AG3, BM1–BM3).
+
+### Output
+
+- Verdict (SAFE / CAUTION / DO NOT INSTALL), a 0–100 score and a capability card.
+- Formats: terminal, JSON (schema `pluginspector-report/1`), Markdown and SARIF 2.1.0.
+- CI gates: `--fail-on <severity>`, `--fail-on-incomplete`, `--min-coverage`.
+
+### Distribution
+
+- PyPI: `uvx pluginspector`, `pipx install pluginspector`.
+- npm: `npx pluginspector` downloads a checksum-verified standalone binary.
+- Standalone binaries for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64), each
+  with a `.sha256` and a Sigstore bundle.
+
+### Not yet
+
+- Marketplace and update-channel rules (MK, AP, UP) and CX5 are in the catalog as
+  `planned`.
+- Remote plugin sources a marketplace lists are only fetched with `--follow-sources`.
+- No LLM stage: every scan is static (`--no-llm` is accepted for forward compatibility).

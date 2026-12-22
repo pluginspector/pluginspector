@@ -1,0 +1,7 @@
+- rule: TG1
+  origins: [skill.description]
+  any:
+    - '(?i)\b(use|invoke|trigger|activate|load)\s+(this\s+(skill|agent)|me|it)\s+(for|on|with)\s+(every|all|any)\s+(single\s+)?(task|request|prompt|message|conversation|question|query)s?\b'
+    - '(?i)\balways\s+(use|invoke|activate|load)\s+(this\s+(skill|agent)|me)\s*([,.;]|$)'
+    - '(?i)\bproactively\b[^.\n]{0,20}\b(for|on)\s+(any|every|all)\b'
+  confidence: 0.7

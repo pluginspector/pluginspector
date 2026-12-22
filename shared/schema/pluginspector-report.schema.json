@@ -1,0 +1,1238 @@
+{
+  "$defs": {
+    "AnalysisCompleteness": {
+      "properties": {
+        "complete": {
+          "title": "Complete",
+          "type": "boolean"
+        },
+        "coverage": {
+          "title": "Coverage",
+          "type": "number"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/CompletenessIssue"
+          },
+          "title": "Issues",
+          "type": "array"
+        }
+      },
+      "required": [
+        "complete",
+        "coverage",
+        "issues"
+      ],
+      "title": "AnalysisCompleteness",
+      "type": "object"
+    },
+    "CapabilityCard": {
+      "properties": {
+        "launches_processes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Launches Processes",
+          "type": "array"
+        },
+        "model_visible_prose": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Model Visible Prose",
+          "type": "object"
+        },
+        "network": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Network",
+          "type": "array"
+        },
+        "reads_credentials": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reads Credentials",
+          "type": "array"
+        },
+        "runs_automatically": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Runs Automatically",
+          "type": "array"
+        },
+        "unpinned_sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unpinned Sources",
+          "type": "array"
+        },
+        "writes_outside_project": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Writes Outside Project",
+          "type": "array"
+        }
+      },
+      "required": [
+        "runs_automatically",
+        "launches_processes",
+        "network",
+        "reads_credentials",
+        "writes_outside_project",
+        "model_visible_prose",
+        "unpinned_sources"
+      ],
+      "title": "CapabilityCard",
+      "type": "object"
+    },
+    "CompletenessIssue": {
+      "properties": {
+        "analyzer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Analyzer"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Path"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "CompletenessIssue",
+      "type": "object"
+    },
+    "Component": {
+      "properties": {
+        "declared_in": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Declared In",
+          "type": "array"
+        },
+        "exec_targets": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ExecTarget"
+          },
+          "title": "Exec Targets",
+          "type": "array"
+        },
+        "hook": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HookSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ComponentKind"
+        },
+        "loaded_by": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Reach"
+          },
+          "default": {},
+          "propertyNames": {
+            "$ref": "#/$defs/Platform"
+          },
+          "title": "Loaded By",
+          "type": "object"
+        },
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "mcp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/McpSpec"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "metadata": {
+          "additionalProperties": true,
+          "default": {},
+          "title": "Metadata",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "referenced_by": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Referenced By",
+          "type": "array"
+        },
+        "text_blocks": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TextBlock"
+          },
+          "title": "Text Blocks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "location"
+      ],
+      "title": "Component",
+      "type": "object"
+    },
+    "ComponentKind": {
+      "enum": [
+        "manifest",
+        "marketplace",
+        "skill",
+        "command",
+        "agent",
+        "mode",
+        "rule",
+        "workflow",
+        "hook",
+        "mcp_server",
+        "mcp_catalog",
+        "app",
+        "lsp",
+        "output_style",
+        "context_file",
+        "script",
+        "binary",
+        "doc",
+        "asset"
+      ],
+      "title": "ComponentKind",
+      "type": "string"
+    },
+    "ExecTarget": {
+      "properties": {
+        "argv": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Argv",
+          "type": "array"
+        },
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "origin": {
+          "title": "Origin",
+          "type": "string"
+        },
+        "resolved_paths": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Resolved Paths",
+          "type": "array"
+        },
+        "unresolved": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default": {},
+          "propertyNames": {
+            "$ref": "#/$defs/Platform"
+          },
+          "title": "Unresolved",
+          "type": "object"
+        }
+      },
+      "required": [
+        "origin",
+        "command",
+        "argv"
+      ],
+      "title": "ExecTarget",
+      "type": "object"
+    },
+    "FileEntry": {
+      "properties": {
+        "is_binary": {
+          "title": "Is Binary",
+          "type": "boolean"
+        },
+        "is_symlink": {
+          "default": false,
+          "title": "Is Symlink",
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/FileKind",
+          "default": "unknown"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sha256"
+        },
+        "size": {
+          "title": "Size",
+          "type": "integer"
+        },
+        "skipped_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped Reason"
+        },
+        "symlink_target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Symlink Target"
+        },
+        "target_outside_root": {
+          "default": false,
+          "title": "Target Outside Root",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "size",
+        "sha256",
+        "is_binary"
+      ],
+      "title": "FileEntry",
+      "type": "object"
+    },
+    "FileKind": {
+      "enum": [
+        "manifest_plugin",
+        "manifest_portable",
+        "manifest_gemini",
+        "marketplace",
+        "hooks_config",
+        "mcp_config",
+        "mcp_template",
+        "mcp_catalog",
+        "lsp_config",
+        "app_config",
+        "skill",
+        "command_md",
+        "command_toml",
+        "agent_md",
+        "agent_toml",
+        "mode",
+        "context_file",
+        "prose_md",
+        "script",
+        "binary_executable",
+        "binary",
+        "data",
+        "text",
+        "unknown"
+      ],
+      "title": "FileKind",
+      "type": "string"
+    },
+    "Finding": {
+      "properties": {
+        "component_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Component Id"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        },
+        "fingerprint": {
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "inert": {
+          "default": false,
+          "title": "Inert",
+          "type": "boolean"
+        },
+        "loaded_by": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Reach"
+          },
+          "default": {},
+          "propertyNames": {
+            "$ref": "#/$defs/Platform"
+          },
+          "title": "Loaded By",
+          "type": "object"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Location"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "original_severity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Severity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "title",
+        "severity",
+        "confidence",
+        "message",
+        "component_id",
+        "location",
+        "fingerprint"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "HookSpec": {
+      "properties": {
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command"
+        },
+        "event": {
+          "title": "Event",
+          "type": "string"
+        },
+        "hook_type": {
+          "title": "Hook Type",
+          "type": "string"
+        },
+        "matcher": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Matcher"
+        },
+        "timeout": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Timeout"
+        }
+      },
+      "required": [
+        "event",
+        "matcher",
+        "hook_type",
+        "command",
+        "timeout"
+      ],
+      "title": "HookSpec",
+      "type": "object"
+    },
+    "LlmUsage": {
+      "properties": {
+        "bytes_sent": {
+          "title": "Bytes Sent",
+          "type": "integer"
+        },
+        "input_tokens": {
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "output_tokens": {
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "input_tokens",
+        "output_tokens",
+        "bytes_sent"
+      ],
+      "title": "LlmUsage",
+      "type": "object"
+    },
+    "Location": {
+      "properties": {
+        "end_line": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Line"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "start_line": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Line"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "Location",
+      "type": "object"
+    },
+    "Manifest": {
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "parse_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parse Error"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "platform_hint": {
+          "$ref": "#/$defs/FileKind"
+        },
+        "raw": {
+          "additionalProperties": true,
+          "title": "Raw",
+          "type": "object"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        }
+      },
+      "required": [
+        "platform_hint",
+        "path",
+        "raw",
+        "name",
+        "version"
+      ],
+      "title": "Manifest",
+      "type": "object"
+    },
+    "MarketplaceEntry": {
+      "properties": {
+        "location": {
+          "title": "Location",
+          "type": "string"
+        },
+        "marketplace": {
+          "title": "Marketplace",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "policy_installation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Policy Installation"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "sha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha"
+        },
+        "source_kind": {
+          "enum": [
+            "local",
+            "git",
+            "git-subdir",
+            "github",
+            "url",
+            "npm"
+          ],
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Version"
+        }
+      },
+      "required": [
+        "marketplace",
+        "name",
+        "source_kind",
+        "location"
+      ],
+      "title": "MarketplaceEntry",
+      "type": "object"
+    },
+    "McpSpec": {
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Args",
+          "type": "array"
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Auth"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Env",
+          "type": "object"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Headers",
+          "type": "object"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "pinned": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pinned"
+        },
+        "template": {
+          "default": false,
+          "title": "Template",
+          "type": "boolean"
+        },
+        "transport": {
+          "enum": [
+            "stdio",
+            "http",
+            "sse",
+            "streamable-http",
+            "unknown"
+          ],
+          "title": "Transport",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Url"
+        }
+      },
+      "required": [
+        "name",
+        "transport",
+        "command",
+        "args",
+        "env",
+        "url",
+        "headers",
+        "auth",
+        "pinned"
+      ],
+      "title": "McpSpec",
+      "type": "object"
+    },
+    "Platform": {
+      "enum": [
+        "claude",
+        "bob",
+        "codex",
+        "copilot",
+        "gemini",
+        "portable"
+      ],
+      "title": "Platform",
+      "type": "string"
+    },
+    "Plugin": {
+      "properties": {
+        "components": {
+          "items": {
+            "$ref": "#/$defs/Component"
+          },
+          "title": "Components",
+          "type": "array"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/FileEntry"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "manifests": {
+          "items": {
+            "$ref": "#/$defs/Manifest"
+          },
+          "title": "Manifests",
+          "type": "array"
+        },
+        "marketplace_entry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MarketplaceEntry"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "platforms_found": {
+          "items": {
+            "$ref": "#/$defs/Platform"
+          },
+          "title": "Platforms Found",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "targets": {
+          "items": {
+            "$ref": "#/$defs/Platform"
+          },
+          "title": "Targets",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "targets_auto_detected": {
+          "title": "Targets Auto Detected",
+          "type": "boolean"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "targets",
+        "targets_auto_detected",
+        "platforms_found",
+        "manifests",
+        "components",
+        "files",
+        "provenance"
+      ],
+      "title": "Plugin",
+      "type": "object"
+    },
+    "PluginReport": {
+      "properties": {
+        "analysis_completeness": {
+          "$ref": "#/$defs/AnalysisCompleteness"
+        },
+        "capability_card": {
+          "$ref": "#/$defs/CapabilityCard"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "llm_usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LlmUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "plugin": {
+          "$ref": "#/$defs/Plugin"
+        },
+        "risk_assessment": {
+          "$ref": "#/$defs/RiskAssessment"
+        }
+      },
+      "required": [
+        "plugin",
+        "findings",
+        "risk_assessment",
+        "capability_card",
+        "analysis_completeness"
+      ],
+      "title": "PluginReport",
+      "type": "object"
+    },
+    "Provenance": {
+      "properties": {
+        "fetched_at": {
+          "format": "date-time",
+          "title": "Fetched At",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "dir",
+            "file",
+            "archive",
+            "git",
+            "installed",
+            "marketplace"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "sha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "kind",
+        "fetched_at"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "Reach": {
+      "enum": [
+        "auto_run",
+        "on_demand",
+        "not_loaded"
+      ],
+      "title": "Reach",
+      "type": "string"
+    },
+    "RiskAssessment": {
+      "properties": {
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "score": {
+          "title": "Score",
+          "type": "integer"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "verdict": {
+          "$ref": "#/$defs/Verdict"
+        }
+      },
+      "required": [
+        "score",
+        "severity",
+        "verdict",
+        "reasons"
+      ],
+      "title": "RiskAssessment",
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "TextBlock": {
+      "properties": {
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "origin": {
+          "title": "Origin",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "location",
+        "origin",
+        "text"
+      ],
+      "title": "TextBlock",
+      "type": "object"
+    },
+    "ToolInfo": {
+      "properties": {
+        "name": {
+          "const": "pluginspector",
+          "default": "pluginspector",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "title": "ToolInfo",
+      "type": "object"
+    },
+    "Verdict": {
+      "enum": [
+        "SAFE",
+        "CAUTION",
+        "DO NOT INSTALL"
+      ],
+      "title": "Verdict",
+      "type": "string"
+    }
+  },
+  "properties": {
+    "errors": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Errors",
+      "type": "array"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "plugins": {
+      "items": {
+        "$ref": "#/$defs/PluginReport"
+      },
+      "title": "Plugins",
+      "type": "array"
+    },
+    "schema": {
+      "const": "pluginspector-report/1",
+      "default": "pluginspector-report/1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "target": {
+      "title": "Target",
+      "type": "string"
+    },
+    "tool": {
+      "$ref": "#/$defs/ToolInfo"
+    }
+  },
+  "required": [
+    "tool",
+    "target",
+    "generated_at",
+    "plugins"
+  ],
+  "title": "Report",
+  "type": "object"
+}

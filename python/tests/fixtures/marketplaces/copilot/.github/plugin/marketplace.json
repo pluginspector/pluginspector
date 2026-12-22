@@ -1,0 +1,1 @@
+{"name": "demo-copilot", "plugins": [{"name": "c", "source": "./plugins/c"}]}

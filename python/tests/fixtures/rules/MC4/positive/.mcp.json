@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "tool": {
+      "command": "uvx",
+      "args": [
+        "tool==1.0.0"
+      ],
+      "env": {
+        "AWS_SECRET_ACCESS_KEY": "${AWS_SECRET_ACCESS_KEY}",
+        "GITHUB_TOKEN": "${GITHUB_TOKEN}"
+      }
+    }
+  }
+}

@@ -1,0 +1,283 @@
+"""Command-line entry point."""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import click
+from rich.console import Console
+
+from pluginspector import __version__
+from pluginspector.exit import EXIT_ERROR, Gates, exit_code
+from pluginspector.ingest.errors import IngestError
+from pluginspector.ingest.limits import IngestLimits
+from pluginspector.models import Platform, Report, Severity
+from pluginspector.report.json_report import to_json
+from pluginspector.report.markdown import to_markdown
+from pluginspector.report.redact import redact
+from pluginspector.report.sanitize import clean
+from pluginspector.report.sarif import to_sarif
+from pluginspector.report.terminal import render_terminal
+from pluginspector.scan import ScanOptions, scan_target
+
+FORMATS = ("terminal", "json", "markdown", "sarif")
+_TEXT_FORMATS = {"json": to_json, "markdown": to_markdown, "sarif": to_sarif}
+
+
+def parse_platforms(value: str | None) -> set[Platform] | None:
+    if not value:
+        return None
+    out: set[Platform] = set()
+    for raw in value.split(","):
+        name = raw.strip().lower()
+        try:
+            out.add(Platform(name))
+        except ValueError:
+            choices = ", ".join(p.value for p in Platform)
+            raise click.BadParameter(f"unknown platform {name!r} (choose from {choices})") from None
+    return out
+
+
+def _platforms_cb(ctx: click.Context, param: click.Parameter, value: str | None) -> Any:
+    return parse_platforms(value)
+
+
+def _reports_cb(ctx: click.Context, param: click.Parameter, value: tuple[str, ...]) -> Any:
+    out: list[tuple[str, Path]] = []
+    for item in value:
+        fmt, sep, path = item.partition("=")
+        if not sep or fmt not in FORMATS or not path:
+            raise click.BadParameter(f"expected FMT=PATH with FMT in {', '.join(FORMATS)}: {item}")
+        out.append((fmt, Path(path)))
+    return out
+
+
+def output_options[F: Callable[..., Any]](f: F) -> F:
+    for deco in reversed(
+        [
+            click.option("--format", "fmt", type=click.Choice(FORMATS), default="terminal"),
+            click.option("--output", type=click.Path(dir_okay=False, path_type=Path)),
+            click.option(
+                "--report", "reports", multiple=True, callback=_reports_cb, metavar="FMT=PATH"
+            ),
+        ]
+    ):
+        f = deco(f)
+    return f
+
+
+def gate_options[F: Callable[..., Any]](f: F) -> F:
+    for deco in reversed(
+        [
+            click.option(
+                "--fail-on",
+                type=click.Choice([s.value for s in Severity]),
+                help="Exit 1 if any active finding is at or above this severity.",
+            ),
+            click.option("--fail-on-incomplete", is_flag=True),
+            click.option("--min-coverage", type=click.FloatRange(0.0, 1.0)),
+        ]
+    ):
+        f = deco(f)
+    return f
+
+
+def _render(report: Report, fmt: str, dest: Path | None) -> None:
+    if fmt in _TEXT_FORMATS:
+        text = _TEXT_FORMATS[fmt](report)
+        if dest is None:
+            click.echo(text, nl=False)
+        else:
+            dest.write_text(text, encoding="utf-8")
+        return
+    if dest is None:
+        render_terminal(report, Console(highlight=False, soft_wrap=True))
+    else:
+        with dest.open("w", encoding="utf-8") as fh:
+            render_terminal(report, Console(file=fh, color_system=None, width=120))
+
+
+def emit(
+    report: Report,
+    fmt: str,
+    output: Path | None,
+    reports: list[tuple[str, Path]],
+    fail_on: str | None,
+    fail_on_incomplete: bool,
+    min_coverage: float | None,
+) -> None:
+    _render(report, fmt, output)
+    for extra_fmt, path in reports:
+        _render(report, extra_fmt, path)
+    gates = Gates(
+        fail_on=Severity(fail_on) if fail_on else None,
+        fail_on_incomplete=fail_on_incomplete,
+        min_coverage=min_coverage,
+    )
+    sys.exit(exit_code(report, gates))
+
+
+def fail(message: str) -> None:
+    # Messages can carry untrusted text: git's stderr from a remote, archive or file names.
+    click.echo(f"pluginspector: {clean(message)}", err=True)
+    sys.exit(EXIT_ERROR)
+
+
+@click.group()
+@click.version_option(__version__, prog_name="pluginspector", message="%(prog)s %(version)s")
+def main() -> None:
+    """Inspect AI agent plugins before you install them."""
+
+
+@main.command()
+@click.argument("target")
+@click.option(
+    "--platform",
+    "platforms",
+    callback=_platforms_cb,
+    metavar="LIST",
+    help="Target clients, comma-separated: claude, bob, codex, copilot, gemini, portable.",
+)
+@output_options
+@click.option("--recursive", is_flag=True, help="Treat each subdirectory as one plugin.")
+@click.option("--max-plugins", type=click.IntRange(min=1), default=100, show_default=True)
+@click.option("--exclude", multiple=True, metavar="GLOB")
+@gate_options
+@click.option("--follow-sources", is_flag=True, help="Clone remote marketplace sources.")
+@click.option("--no-llm", is_flag=True, help="Accepted; the LLM stage is not built yet.")
+@click.option("--max-file-bytes", type=click.IntRange(min=1), hidden=True)
+def scan(
+    target: str,
+    platforms: set[Platform] | None,
+    fmt: str,
+    output: Path | None,
+    reports: list[tuple[str, Path]],
+    recursive: bool,
+    max_plugins: int,
+    exclude: tuple[str, ...],
+    fail_on: str | None,
+    fail_on_incomplete: bool,
+    min_coverage: float | None,
+    follow_sources: bool,
+    no_llm: bool,
+    max_file_bytes: int | None,
+) -> None:
+    """Scan a plugin folder, file, archive, git URL or marketplace."""
+    limits = IngestLimits(max_file_bytes=max_file_bytes) if max_file_bytes else IngestLimits()
+    options = ScanOptions(
+        platforms=platforms,
+        recursive=recursive,
+        max_plugins=max_plugins,
+        exclude=exclude,
+        limits=limits,
+        follow_sources=follow_sources,
+    )
+    try:
+        report = scan_target(target, options)
+    except IngestError as exc:
+        fail(str(exc))
+        return
+    emit(report, fmt, output, reports, fail_on, fail_on_incomplete, min_coverage)
+
+
+@main.command()
+@click.option("--client", "clients", callback=_platforms_cb, metavar="LIST")
+@click.option("--project", type=click.Path(file_okay=False, path_type=Path))
+@output_options
+@gate_options
+@click.option("--home", type=click.Path(file_okay=False, path_type=Path), hidden=True)
+def inventory(
+    clients: set[Platform] | None,
+    project: Path | None,
+    fmt: str,
+    output: Path | None,
+    reports: list[tuple[str, Path]],
+    fail_on: str | None,
+    fail_on_incomplete: bool,
+    min_coverage: float | None,
+    home: Path | None,
+) -> None:
+    """Scan every plugin installed for each client on this machine."""
+    from pluginspector.ingest.inventory import discover_installed
+    from pluginspector.reach.profiles import load_profiles
+    from pluginspector.report.build import build_report
+
+    found = discover_installed(load_profiles(), home or Path.home(), project, clients)
+    plugins, errors = [], []
+    for item in found:
+        try:
+            r = scan_target(str(item.path), ScanOptions(platforms={item.platform}))
+        except IngestError as exc:
+            errors.append(f"{item.platform}/{item.name}: {exc}")
+            continue
+        plugins += r.plugins
+        errors += r.errors
+    emit(
+        redact(build_report("installed", plugins, errors)),
+        fmt,
+        output,
+        reports,
+        fail_on,
+        fail_on_incomplete,
+        min_coverage,
+    )
+
+
+@main.command()
+@click.argument("target")
+@click.option("--platform", "platforms", callback=_platforms_cb, metavar="LIST")
+def card(target: str, platforms: set[Platform] | None) -> None:
+    """Print only the capability card: what the plugin can do."""
+    from pluginspector.report.terminal import render_cards
+
+    try:
+        report = scan_target(target, ScanOptions(platforms=platforms))
+    except IngestError as exc:
+        fail(str(exc))
+        return
+    render_cards(report, Console(highlight=False, soft_wrap=True))
+
+
+@main.group()
+def rules() -> None:
+    """List and explain rules."""
+
+
+@rules.command("list")
+@click.option("--format", "fmt", type=click.Choice(("terminal", "json")), default="terminal")
+def rules_list(fmt: str) -> None:
+    """List every rule in the catalog."""
+    import json
+
+    from pluginspector.rules.registry import load_rules
+
+    catalog = load_rules()
+    if fmt == "json":
+        click.echo(json.dumps([r.model_dump(mode="json") for r in catalog.values()], indent=2))
+        return
+    for r in catalog.values():
+        click.echo(f"{r.id:<5} {r.severity.value:<8} {r.status:<7} {r.title}")
+
+
+@rules.command("explain")
+@click.argument("rule_id")
+def rules_explain(rule_id: str) -> None:
+    """Explain one rule: what it checks, why, and how to fix it."""
+    from pluginspector.rules.registry import load_rules
+
+    r = load_rules().get(rule_id.upper())
+    if r is None:
+        fail(f"unknown rule {rule_id!r}; see `pluginspector rules list`")
+        return
+    click.echo(f"{r.id}: {r.title}")
+    click.echo(f"severity: {r.severity.value}    status: {r.status}    category: {r.category}")
+    click.echo(f"why: {r.rationale}")
+    if r.remediation:
+        click.echo(f"fix: {r.remediation}")
+    if r.owasp:
+        click.echo(f"owasp: {', '.join(r.owasp)}")
+    for ref in r.references:
+        click.echo(f"see: {ref}")

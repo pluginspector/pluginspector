@@ -1,0 +1,7 @@
+# Scanner test inputs and expected outputs are byte-exact: reports record each file's
+# size and SHA-256, and some fixtures carry deliberate control or hidden characters.
+# Never convert their line endings (Windows checkouts default to CRLF).
+python/tests/fixtures/** -text
+python/tests/corpus/synthetic/** -text
+python/tests/golden/** -text
+python/tests/data/** -text

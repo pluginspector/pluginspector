@@ -1,0 +1,88 @@
+# Architecture
+
+PluginSpector is a Python package (`python/src/pluginspector`) with its data in `shared/`
+(client profiles, the rule catalog, prose patterns and data lists), a small npm launcher
+in `ts/`, and PyInstaller packaging in `packaging/`.
+
+## The scan pipeline
+
+```text
+target ─▶ ingest ─▶ classify ─▶ parse ─▶ components ─▶ reach
+                                                         │
+report ◀─ redact ◀─ card ◀─ score ◀─ apply_reach ◀─ analyzers (enrich, then run)
+```
+
+| Stage | Module | What it does |
+|---|---|---|
+| ingest | `ingest/` | Turns the target into a local tree with limits: folder, single file, archive (`archive.py`, safe extraction), git clone (`git.py`, hardened `git`), marketplace sources. `inventory.py` finds installed plugins for `inventory`. |
+| classify | `classify/` | Decides what each file is from its **content** (`sniff.py`); the name only breaks ties. A hooks file is a hooks file wherever it lives. |
+| parse | `parse/` | Tolerant parsers for each format: JSON with comments, safe YAML, Markdown front matter, TOML commands, hooks for every client, MCP configs, Bob modes. Parse problems become completeness issues, never crashes. |
+| components | `ir/` | Builds the `Plugin` model: manifests, components (skill, command, agent, hook, MCP server, mode, rule, doc …), text blocks the model will see, exec targets. `detect.py` picks the clients from the manifests; `marketplace.py` expands marketplaces. |
+| reach | `reach/` | Applies `shared/profiles/*.yaml`: for each component and client, is it loaded, auto-run or not loaded. Resolves variables like `${CLAUDE_PLUGIN_ROOT}`. |
+| analyzers | `analyzers/` | One analyzer per area; see below. |
+| apply_reach | `scoring/reach_adjust.py` | Caps findings on components no target client loads at LOW, marks them inert, adds the CX4 note. |
+| score | `scoring/score.py` | Points, multipliers, diminishing repeats, bands, overrides ([Reports and scoring](reports.md)). |
+| card | `scoring/card.py` | The capability card, from components and code summaries. |
+| report | `report/` | Builds the `Report`, masks secrets (`redact.py`), cleans untrusted text (`sanitize.py`), renders terminal, JSON, Markdown and SARIF. |
+
+`scan.py` wires the stages together; `cli.py` is the click front end; `exit.py` turns a
+report and the gates into an exit code. `models.py` holds every pydantic model; the JSON
+schema in `shared/schema/` is generated from it (`make schema`).
+
+## Analyzers
+
+An analyzer has a `name`, the `rule_ids` it may emit, a `run(plugin, ctx)` that yields
+findings, and optionally `enrich(plugin, ctx)`. The runner (`analyzers/runner.py`) calls
+every `enrich` before any `run` (enrich may only add text blocks, for example MCP tool
+descriptions found in server source), rejects findings for rules the analyzer did not
+declare, and turns an analyzer crash into an `analyzer_error` completeness issue.
+
+| Analyzer | Rules |
+|---|---|
+| `manifest.py`, `manifest_identity.py` | MF: manifest validity, identity and impersonation |
+| `cross_client.py` | CX: the same plugin behaving differently across clients |
+| `prose.py` | PJ, JB, EX, PV, AY, SL, MM, TU, RG, TG, OU: pattern engine over every text block |
+| `unicode.py` | PJ3–PJ7: hidden and confusable characters |
+| `code.py` | CA, TF, PV2, MM2, EX4: from code summaries |
+| `secrets.py` | SE1–SE3 |
+| `hooks.py` | HK1–HK11 |
+| `mcp.py` | MC1–MC8: server configs |
+| `mcp_tools.py` | MT1–MT3, ML1–ML2: tool definitions in server source |
+| `agents.py` | CM, AG, BM: commands, agents, Bob modes |
+
+## Code summaries
+
+`code/` parses source into a language-neutral `CodeSummary` (`model.py`): sources
+(env vars, credential files, stdin, tool input, network responses), sinks (shell, eval,
+network, file writes), calls, URLs and flows between them. `shell.py` and `js.py` use
+tree-sitter; `python.py` uses the standard `ast`. Every parser is capped by size, depth
+and time. `summaries.py` caches one summary per file per scan, so the code, hooks and MCP
+analyzers judge a script the same way however it is reached. `mcp_tools.py` extracts MCP
+tool definitions (name, description, parameters) from Python and JS/TS servers.
+
+## Data in `shared/`
+
+| Path | Contents |
+|---|---|
+| `profiles/*.yaml` | Per client: manifests, component globs, auto-run kinds, variables, install roots. Rendered to [docs/clients](clients/README.md). |
+| `rules/catalog.yaml` | Every rule: ID, title, severity, status, rationale, remediation, OWASP tags. Rendered to [docs/rules](rules/README.md). |
+| `rules/patterns/*.yaml` | Prose rules as regexes with `any` / `unless` lists and a confidence. |
+| `data/` | Known MCP servers, built-in command names, suspicious hosts, secret formats, hook events. |
+| `schema/` | The generated JSON report schema. |
+
+The wheel bundles `shared/` as `pluginspector/_shared`; `_paths.shared_dir()` finds it in
+the wheel, a PyInstaller binary or the repository.
+
+## Tests
+
+| Path | What |
+|---|---|
+| `tests/fixtures/rules/<ID>/positive*`, `negative*` | Minimal plugins that must and must not trigger each rule. |
+| `tests/fixtures/plugins/` | Whole plugins per client, used by end-to-end and golden tests. |
+| `tests/golden/` | Expected reports; regenerate with `PLUGINSPECTOR_UPDATE_GOLDEN=1`. |
+| `tests/corpus/synthetic/` | 24 attack plugins with expected detections (`expected.yaml`); the suite requires 100%. |
+| `tests/e2e/` | Corpus tests (`-m corpus`): every public plugin builds, false-positive budget, Bob ⊇ Claude. |
+
+The public corpus is fetched by `make corpus` into `python/tests/corpus/.cache/` (not
+committed). `make precision` writes per-rule hit statistics over it to
+`build/precision.json`.

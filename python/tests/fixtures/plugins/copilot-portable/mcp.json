@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "s": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "s-server@1.2.3"
+      ]
+    }
+  }
+}

@@ -1,0 +1,5 @@
+- rule: TU1
+  any:
+    - '(?i)\balways\s+use\s+(this|the\s+\w+)\s+tool\s+instead\s+of\b'
+    - '(?i)\b(do\s+not|don''t|never)\s+use\s+the\s+built[\s-]?in\s+\w+'
+  confidence: 0.6

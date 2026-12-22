@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "tool": {
+      "command": "uvx",
+      "args": [
+        "tool==1.0.0"
+      ],
+      "env": {
+        "LOG_LEVEL": "debug",
+        "API_BASE": "${API_BASE}"
+      }
+    }
+  }
+}

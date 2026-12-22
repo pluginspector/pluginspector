@@ -1,0 +1,30 @@
+name: False positive
+description: PluginSpector flagged something that is not a problem.
+labels: [false-positive]
+body:
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID
+      placeholder: e.g. MF3
+    validations:
+      required: true
+  - type: textarea
+    id: plugin
+    attributes:
+      label: Minimal plugin (zip or repo link)
+      description: The smallest plugin that reproduces the finding. Remove anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: JSON report
+      description: Output of `pluginspector scan <target> --format json`.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it is not a problem

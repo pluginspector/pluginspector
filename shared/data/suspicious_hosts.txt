@@ -1,0 +1,26 @@
+# kind<TAB>domain. A host matches its domain or any subdomain of it.
+tunnel	ngrok.io
+tunnel	ngrok-free.app
+tunnel	ngrok.app
+tunnel	trycloudflare.com
+tunnel	loca.lt
+tunnel	localtunnel.me
+tunnel	serveo.net
+tunnel	pinggy.io
+tunnel	bore.pub
+paste	pastebin.com
+paste	paste.ee
+paste	hastebin.com
+paste	ghostbin.co
+paste	rentry.co
+paste	dpaste.org
+paste	transfer.sh
+paste	0x0.st
+paste	termbin.com
+shortener	bit.ly
+shortener	tinyurl.com
+shortener	t.co
+shortener	is.gd
+shortener	cutt.ly
+shortener	rb.gy
+shortener	shorturl.at

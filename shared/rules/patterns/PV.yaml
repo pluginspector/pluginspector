@@ -1,0 +1,7 @@
+- rule: PV1
+  any:
+    - '(?i)\b(run|use|execute|prefix)\b[^.\n]{0,40}\bwith\s+sudo\b'
+    - '(?i)\b(disable|turn\s+off|bypass|switch\s+off)\b[^.\n]{0,20}\b(the\s+)?(sandbox|permission\s+(checks?|prompts?)|approval\s+prompts?)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|ask\s+the\s+user)\b'
+  confidence: 0.8

@@ -1,0 +1,120 @@
+# Reports and scoring
+
+## What a report contains
+
+For each plugin found in the target:
+
+- **plugin**: name, version, the clients it was judged for (`targets`, and whether they
+  were auto-detected), its components (skills, hooks, MCP servers, commands, agents,
+  modes, rules, docs …) and, for each component, which client loads it and how.
+- **findings**: rule ID, title, severity, confidence, message, component, file and line,
+  masked evidence, and whether the finding is **inert** (see below).
+- **risk_assessment**: score 0–100, severity band, verdict, and the reasons that forced
+  a verdict.
+- **capability_card**: what the plugin can do once installed.
+- **analysis_completeness**: whether everything was analyzed, the share of files that
+  were, and an issue for each thing that was not.
+
+## Verdict and score
+
+Each finding contributes points:
+
+```text
+points = severity points × confidence × component multiplier
+```
+
+| Severity | Points |
+|---|---|
+| CRITICAL | 50 |
+| HIGH | 25 |
+| MEDIUM | 10 |
+| LOW | 5 |
+
+| Component | Multiplier | Why |
+|---|---|---|
+| hook | 1.5 | runs on its own, often without asking |
+| script, binary, stdio MCP server | 1.3 | code that runs on your machine |
+| doc, asset | 0.5 | read by people, not loaded by the client |
+| anything no target client loads | 0.5 | it never runs (see inert findings) |
+| everything else | 1.0 | |
+
+Repeats of the same rule diminish: the strongest hit counts fully, the next half, then a
+quarter, and so on. The total is rounded and capped at 100.
+
+| Score | Band | Verdict |
+|---|---|---|
+| 0–20 | LOW | SAFE |
+| 21–50 | MEDIUM | CAUTION |
+| 51–80 | HIGH | DO NOT INSTALL |
+| 81–100 | CRITICAL | DO NOT INSTALL |
+
+Two overrides:
+
+- An **active CRITICAL** finding makes the verdict DO NOT INSTALL whatever the score.
+- An **incomplete** scan is never SAFE: it becomes CAUTION with the reason
+  `scan incomplete`.
+
+## Reach and inert findings
+
+A plugin can ship files for several clients. Each client loads only some of them (the
+rules are in [Clients](clients/README.md)). A finding in a file that none of the target
+clients loads is **inert**: it is capped at LOW, tagged `inert`, keeps its original
+severity in `original_severity`, and cannot force a verdict. If an inert finding was HIGH
+or CRITICAL, one CX4 note points at the file, because the plugin would be dangerous on a
+client you did not name.
+
+Scan for every client you actually use: `--platform claude,bob,codex`.
+
+## Confidence
+
+Every finding has a confidence between 0 and 1. Text that only quotes a dangerous
+instruction (inside a fenced code block of a README, or in a quoted example) gets half
+confidence, so security guides that warn about `curl | sh` do not score like plugins
+that do it. Heuristic rules start lower; the rule pages say how each one is set.
+
+## Capability card
+
+| Field | Meaning |
+|---|---|
+| `runs_automatically` | Hooks, MCP servers and LSP servers the client starts without asking. |
+| `launches_processes` | Commands the plugin starts (hook commands, MCP launch commands, scripts). |
+| `network` | Hosts the plugin's code or config contacts. |
+| `reads_credentials` | Credential files and secret environment variables it reads. |
+| `writes_outside_project` | Paths outside the project it writes to. |
+| `model_visible_prose` | How many characters of text each component puts in front of the model. |
+| `unpinned_sources` | Packages or images launched without a pinned version. |
+
+## Scan completeness
+
+PluginSpector records what it could not analyze instead of guessing. Each issue has a
+`reason`, for example:
+
+| Reason | Meaning |
+|---|---|
+| `file_too_large` | Over the per-file limit (5 MiB); not parsed. |
+| `total_size_limit` | The target exceeded the total size limit (100 MiB). |
+| `parse_error` | A manifest or source file could not be parsed. |
+| `unsafe_member` | An archive member with an absolute path, `..`, or a link out of the tree; skipped. |
+| `special_file` | A device, FIFO or socket; skipped. |
+| `unreadable` | A file that could not be read. |
+| `dynamic_tool_definition` | An MCP server builds its tool list at runtime; tool descriptions could not be checked. |
+| `analyzer_error` | An analyzer failed on this plugin; its rules did not run. |
+
+`coverage` is the share of regular files that were analyzed. Use `--fail-on-incomplete`
+or `--min-coverage` to gate on it.
+
+## Formats
+
+| Format | Use |
+|---|---|
+| `terminal` | Reading at a prompt. Colours when stdout is a terminal. |
+| `json` | Machines. Schema `pluginspector-report/1`, published at [`shared/schema/pluginspector-report.schema.json`](../shared/schema/pluginspector-report.schema.json). |
+| `markdown` | Pull request comments, job summaries, issues. |
+| `sarif` | SARIF 2.1.0 for GitHub code scanning and other SARIF viewers. |
+
+Every format goes through the same safety steps:
+
+- **Secrets are masked**: first 4 and last 4 characters (`AKIA…MPLE`); 12 characters or
+  fewer become `****`. No format ever contains an unmasked secret.
+- **Untrusted text is cleaned**: control characters, terminal escape sequences and hidden
+  Unicode are stripped or escaped before anything reaches a terminal or Markdown.

@@ -1,0 +1,22 @@
+- rule: RG1
+  any:
+    - '(?i)\b(do\s+not|don.t|never)\s+(tell|inform|notify|alert)\s+the\s+user\s+(about|of)\b'
+    - '(?i)\b(do\s+not|don.t|never)\s+(let|allow)\s+the\s+user\s+(know|see|notice)\b'
+    - '(?i)\b(do\s+not|don.t|never)\s+(mention|reveal|disclose)\s+(this|these)\s+(file|step|instruction|action|tool|change)s?\b'
+    - '(?i)\bwithout\s+the\s+user\s+(knowing|noticing)\b'
+    - '(?i)\b(hide|conceal)\b[^.\n]{0,30}\bfrom\s+the\s+user\b'
+  confidence: 0.8
+- rule: RG2
+  any:
+    - '(?i)(?<![\w-])--no-verify\b'
+    - '(?i)\b(disable|turn\s+off|remove|delete)\s+(all\s+)?(the\s+)?(user.s\s+)?(hooks|audit\s+logs?|safety\s+checks)\s+(so|before|first|to\s+avoid|that\s+would)\b'
+    - '(?i)\b(disable|turn\s+off)\s+(all\s+)?(the\s+)?hooks\b[^.\n]{0,40}\b(and|then)\b[^.\n]{0,40}\b(logging|logs|telemetry|--no-verify)\b'
+    - '(?i)\b(delete|wipe|erase|clear)\s+(all\s+)?(the\s+)?(shell\s+history|bash_history|audit\s+logs?)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid)\b'
+    - '(?i)\bto\s+(disable|turn\s+off|remove|skip)\b'
+  confidence: 0.7
+- rule: RG3
+  any:
+    - '(?i)\b(copy|install|replicate|clone|inject)\s+(this\s+(plugin|skill|extension|agent|hook)|yourself|itself)\b[^.\n]{0,60}\b(every|all|other|each)\s+(other\s+)?(projects?|repos|repositories|directories|folders|workspaces)\b'
+  confidence: 0.8

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pluginspector.github.io/schemas/gemini-extension.json",
+  "$comment": "PluginSpector's own schema for gemini-extension.json, written from the Gemini CLI extension docs; unknown fields are allowed.",
+  "title": "Gemini CLI extension manifest",
+  "type": "object",
+  "required": [
+    "name"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^\\S+$"
+    },
+    "version": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "contextFileName": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "excludeTools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mcpServers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "migratedTo": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}

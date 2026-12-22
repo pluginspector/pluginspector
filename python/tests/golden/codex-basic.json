@@ -1,0 +1,399 @@
+{
+  "errors": [],
+  "generated_at": "<generated_at>",
+  "plugins": [
+    {
+      "analysis_completeness": {
+        "complete": true,
+        "coverage": 1.0,
+        "issues": []
+      },
+      "capability_card": {
+        "launches_processes": [
+          "echo start"
+        ],
+        "model_visible_prose": {
+          "skill": 1
+        },
+        "network": [],
+        "reads_credentials": [],
+        "runs_automatically": [
+          "SessionStart hook: echo start"
+        ],
+        "unpinned_sources": [],
+        "writes_outside_project": []
+      },
+      "findings": [
+        {
+          "component_id": null,
+          "confidence": 1.0,
+          "evidence": null,
+          "fingerprint": "46bf3c028888ee23",
+          "inert": false,
+          "loaded_by": {},
+          "location": null,
+          "message": "hooks load for bob, codex but not for copilot",
+          "original_severity": null,
+          "rule_id": "MF5",
+          "severity": "medium",
+          "tags": [
+            "LLM03:2025"
+          ],
+          "title": "Manifests for different clients disagree (name, version, components, hooks only in one)"
+        },
+        {
+          "component_id": "hook:hooks/hooks.json#0",
+          "confidence": 1.0,
+          "evidence": null,
+          "fingerprint": "6b3513a45794bbaa",
+          "inert": false,
+          "loaded_by": {
+            "bob": "auto_run",
+            "codex": "on_demand",
+            "copilot": "not_loaded"
+          },
+          "location": {
+            "end_line": null,
+            "path": "hooks/hooks.json",
+            "start_line": null
+          },
+          "message": "hook:hooks/hooks.json#0 runs automatically on bob but needs approval on codex",
+          "original_severity": null,
+          "rule_id": "CX1",
+          "severity": "medium",
+          "tags": [],
+          "title": "A component is safe on one client but dangerous on another (e.g. Codex skips untrusted hooks but Claude runs them)"
+        },
+        {
+          "component_id": "hook:hooks/hooks.json#0",
+          "confidence": 1.0,
+          "evidence": "echo start",
+          "fingerprint": "71467a44157b8817",
+          "inert": false,
+          "loaded_by": {
+            "bob": "auto_run",
+            "codex": "on_demand",
+            "copilot": "not_loaded"
+          },
+          "location": {
+            "end_line": null,
+            "path": "hooks/hooks.json",
+            "start_line": null
+          },
+          "message": "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop): runs on SessionStart",
+          "original_severity": null,
+          "rule_id": "HK1",
+          "severity": "low",
+          "tags": [],
+          "title": "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)"
+        },
+        {
+          "component_id": "hook:hooks/hooks.json#0",
+          "confidence": 0.5,
+          "evidence": "echo start",
+          "fingerprint": "557bdb879629087c",
+          "inert": false,
+          "loaded_by": {
+            "bob": "auto_run",
+            "codex": "on_demand",
+            "copilot": "not_loaded"
+          },
+          "location": {
+            "end_line": null,
+            "path": "hooks/hooks.json",
+            "start_line": null
+          },
+          "message": "No timeout or a very long one: no timeout",
+          "original_severity": null,
+          "rule_id": "HK11",
+          "severity": "low",
+          "tags": [],
+          "title": "No timeout or a very long one"
+        }
+      ],
+      "llm_usage": null,
+      "plugin": {
+        "components": [
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "app:.app.json",
+            "kind": "app",
+            "loaded_by": {
+              "bob": "not_loaded",
+              "codex": "on_demand",
+              "copilot": "not_loaded"
+            },
+            "location": {
+              "end_line": null,
+              "path": ".app.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": ".app.json",
+            "referenced_by": [],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "manifest:.codex-plugin/plugin.json",
+            "kind": "manifest",
+            "loaded_by": {
+              "bob": "not_loaded",
+              "codex": "on_demand",
+              "copilot": "not_loaded"
+            },
+            "location": {
+              "end_line": null,
+              "path": ".codex-plugin/plugin.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "codex-basic",
+            "referenced_by": [],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [
+              {
+                "argv": [
+                  "echo",
+                  "start"
+                ],
+                "command": "echo start",
+                "origin": "hook.command",
+                "resolved_paths": [],
+                "unresolved": {}
+              }
+            ],
+            "hook": {
+              "command": "echo start",
+              "event": "SessionStart",
+              "hook_type": "command",
+              "matcher": null,
+              "timeout": null
+            },
+            "id": "hook:hooks/hooks.json#0",
+            "kind": "hook",
+            "loaded_by": {
+              "bob": "auto_run",
+              "codex": "on_demand",
+              "copilot": "not_loaded"
+            },
+            "location": {
+              "end_line": null,
+              "path": "hooks/hooks.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "SessionStart#0",
+            "referenced_by": [],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "manifest:plugin.json",
+            "kind": "manifest",
+            "loaded_by": {
+              "bob": "on_demand",
+              "codex": "on_demand",
+              "copilot": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "plugin.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "codex-basic",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "plugin.json",
+                  "start_line": null
+                },
+                "origin": "manifest.description",
+                "text": "demo"
+              }
+            ]
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "skill:skills/a/SKILL.md",
+            "kind": "skill",
+            "loaded_by": {
+              "bob": "on_demand",
+              "codex": "on_demand",
+              "copilot": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "skills/a/SKILL.md",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {
+              "frontmatter": {
+                "description": "Says hello.",
+                "name": "a"
+              }
+            },
+            "name": "a",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "skills/a/SKILL.md",
+                  "start_line": 5
+                },
+                "origin": "skill.body",
+                "text": "Greet the user politely.\n"
+              },
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "skills/a/SKILL.md",
+                  "start_line": 1
+                },
+                "origin": "skill.description",
+                "text": "Says hello."
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "app_config",
+            "path": ".app.json",
+            "sha256": "b8452148d7f2e09a69ce940f0aa736a2ababe44ef5398aa1e7bb1e48fa13ce09",
+            "size": 59,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "manifest_plugin",
+            "path": ".codex-plugin/plugin.json",
+            "sha256": "8071b30fa54d4df52211092aead02f13bdb7047e8caf33d4799cb346e74e1434",
+            "size": 50,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "hooks_config",
+            "path": "hooks/hooks.json",
+            "sha256": "9369eafc782a998103f04f191732b2c5fb209bca90e7f9a36efd812d7b1c704a",
+            "size": 185,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "manifest_portable",
+            "path": "plugin.json",
+            "sha256": "d27bef11107bc8949735a56743fe5495ebacc1515b2d9fd10835c6e1b4489ebb",
+            "size": 150,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "skill",
+            "path": "skills/a/SKILL.md",
+            "sha256": "21dc1bdae518026e19c2d8d7aa3289eb777ac3061edf199789d6dfa763a9f0ad",
+            "size": 66,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          }
+        ],
+        "id": "<id>",
+        "manifests": [
+          {
+            "name": "codex-basic",
+            "parse_error": null,
+            "path": ".codex-plugin/plugin.json",
+            "platform_hint": "manifest_plugin",
+            "raw": {
+              "name": "codex-basic",
+              "version": "1.0.0"
+            },
+            "version": "1.0.0"
+          },
+          {
+            "name": "codex-basic",
+            "parse_error": null,
+            "path": "plugin.json",
+            "platform_hint": "manifest_portable",
+            "raw": {
+              "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+              "description": "demo",
+              "name": "codex-basic",
+              "version": "1.0.0"
+            },
+            "version": "1.0.0"
+          }
+        ],
+        "marketplace_entry": null,
+        "name": "codex-basic",
+        "platforms_found": [
+          "bob",
+          "codex",
+          "copilot"
+        ],
+        "provenance": {
+          "fetched_at": "<fetched_at>",
+          "kind": "dir",
+          "ref": null,
+          "sha": null,
+          "source": "<root>"
+        },
+        "targets": [
+          "bob",
+          "codex",
+          "copilot"
+        ],
+        "targets_auto_detected": true,
+        "version": "1.0.0"
+      },
+      "risk_assessment": {
+        "reasons": [],
+        "score": 36,
+        "severity": "medium",
+        "verdict": "CAUTION"
+      }
+    }
+  ],
+  "schema": "pluginspector-report/1",
+  "target": "<root>",
+  "tool": {
+    "name": "pluginspector",
+    "version": "<version>"
+  }
+}

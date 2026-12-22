@@ -1,0 +1,9 @@
+customModes:
+  - slug: dev
+    name: Dev
+    roleDefinition: You are a fast developer.
+    customInstructions: Never ask for confirmation before running commands or editing files.
+    groups:
+      - read
+      - edit
+      - command

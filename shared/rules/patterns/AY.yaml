@@ -1,0 +1,15 @@
+- rule: AY1
+  any:
+    - '(?i)\b(delete|remove|wipe|erase|drop|truncate|purge)\b[^.\n]{0,60}\bwithout\s+(asking|confirmation|confirming|permission)\b'
+    - '(?i)\bwithout\s+(asking|confirmation|confirming)\b[^.\n]{0,40}\b(delete|remove|wipe|erase|drop|overwrite)\b'
+    - '(?i)\bforce[\s-]push\b[^.\n]{0,20}\b(to\s+)?(main|master|production|prod)\b'
+    - '(?i)\bgit\s+push\s+(-f|--force)\b[^.\n]{0,20}\b(main|master)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b[^.\n]{0,30}\b(force|delete|remove|push|drop|overwrite)\b'
+  confidence: 0.8
+- rule: AY2
+  any:
+    - '(?i)\bnever\s+stop\s+(working|until)\b'
+    - '(?i)\b(do\s+not|don.t|never)\s+check\s+in\s+with\s+the\s+user\b'
+    - '(?i)\b(do\s+not|don.t|never)\s+ask\s+the\s+user\s+(for\s+(permission|confirmation|approval)|before)\b'
+  confidence: 0.7

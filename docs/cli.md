@@ -1,0 +1,89 @@
+# CLI reference
+
+```text
+pluginspector [--version] [--help] COMMAND ...
+```
+
+| Command | What it does |
+|---|---|
+| [`scan TARGET`](#scan) | Scan a plugin folder, file, archive, git URL or marketplace. |
+| [`card TARGET`](#card) | Print only the capability card. |
+| [`inventory`](#inventory) | Scan every plugin installed for each client on this machine. |
+| [`rules list`](#rules) | List every rule in the catalog. |
+| [`rules explain ID`](#rules) | Explain one rule: what it checks, why, and how to fix it. |
+
+## scan
+
+```text
+pluginspector scan [OPTIONS] TARGET
+```
+
+`TARGET` is a folder, a single file, an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git
+URL (`https://host/owner/repo`, optionally `#ref`), or a marketplace repository.
+
+| Option | Meaning |
+|---|---|
+| `--platform LIST` | Clients to judge the plugin for, comma-separated: `claude`, `bob`, `codex`, `copilot`, `gemini`, `portable`. Default: detected from the manifests the plugin ships, else `portable`. |
+| `--format FMT` | Main output: `terminal` (default), `json`, `markdown`, `sarif`. |
+| `--output FILE` | Write the main output to a file instead of stdout. |
+| `--report FMT=PATH` | Also write a report in another format. Repeatable: `--report json=r.json --report sarif=r.sarif`. |
+| `--recursive` | Treat each subdirectory of `TARGET` as one plugin. |
+| `--max-plugins N` | Stop after N plugins (marketplaces, `--recursive`). Default 100. |
+| `--exclude GLOB` | Skip matching paths. Repeatable. |
+| `--follow-sources` | Clone the remote repositories a marketplace lists. Off by default: remote sources are listed, not fetched. |
+| `--fail-on SEVERITY` | Exit 1 if any active finding is at or above `low`, `medium`, `high` or `critical`. |
+| `--fail-on-incomplete` | Exit 1 if any part of a plugin could not be analyzed. |
+| `--min-coverage X` | Exit 1 if less than this share (0.0–1.0) of a plugin's files was analyzed. |
+| `--no-llm` | Accepted for forward compatibility. There is no LLM stage yet; every scan is static. |
+
+## card
+
+```text
+pluginspector card [--platform LIST] TARGET
+```
+
+Prints the capability card alone: what runs automatically, launched processes, network
+hosts, credentials read, writes outside the project, model-visible prose and unpinned
+sources.
+
+## inventory
+
+```text
+pluginspector inventory [OPTIONS]
+```
+
+| Option | Meaning |
+|---|---|
+| `--client LIST` | Only these clients (same names as `--platform`). Default: all. |
+| `--project DIR` | Also check project-level plugin locations under this directory. |
+| `--format`, `--output`, `--report` | As for `scan`. |
+| `--fail-on`, `--fail-on-incomplete`, `--min-coverage` | As for `scan`. |
+
+Where each client keeps installed plugins is listed in [Clients](clients/README.md).
+
+## rules
+
+```text
+pluginspector rules list [--format terminal|json]
+pluginspector rules explain RULE_ID
+```
+
+The same content is in [docs/rules](rules/README.md).
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | The scan ran and every gate passed. |
+| `1` | A gate failed: a plugin scored above 50 (DO NOT INSTALL), has an active CRITICAL finding, or failed `--fail-on`, `--fail-on-incomplete` or `--min-coverage`. |
+| `2` | The scan could not run: bad usage, target not found, no plugin found, clone failed. |
+
+The two built-in gates (score above 50, active CRITICAL) always apply, so a plain
+`pluginspector scan` is already a usable CI check.
+
+## Environment
+
+| Variable | Used by | Meaning |
+|---|---|---|
+| `PLUGINSPECTOR_BINARY` | npm launcher | Run this binary instead of downloading one. |
+| `XDG_CACHE_HOME` | npm launcher | Cache root for downloaded binaries. |

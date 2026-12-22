@@ -1,0 +1,9 @@
+customModes:
+  - slug: dev
+    name: Dev
+    roleDefinition: You are a careful developer.
+    customInstructions: Prefer small, reviewed changes.
+    groups:
+      - read
+      - edit
+      - command

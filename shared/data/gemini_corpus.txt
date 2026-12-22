@@ -1,0 +1,24 @@
+# Public Gemini CLI extensions used as a test corpus (scripts/fetch_corpus.py).
+# One per line: owner/repo commit-sha. Each has gemini-extension.json at its root.
+# First-party (github.com/gemini-cli-extensions)
+gemini-cli-extensions/nanobanana 5badc5aafea8751fe059a054b629cf2d989bceb1
+gemini-cli-extensions/security 2227f3cf7150972baac695b8233abc2186408538
+gemini-cli-extensions/workspace 089927ead01433f38c65c12cdcd2ed9a18165277
+gemini-cli-extensions/code-review dd1a10d2c9d07b2ebade866590fdfa59cd8f9d04
+gemini-cli-extensions/stitch e22b3aac9a43bce2d740c5172844e9a2eebba37f
+gemini-cli-extensions/jules 9f2fc14a41e8b604bdaf2d50ae6041cdc5507175
+gemini-cli-extensions/flutter c7a84f28e2570a27f22aaf817d3406ae26178822
+gemini-cli-extensions/ralph 5d0247dc7809a053c5ef48d6caa114f6bdca6821
+gemini-cli-extensions/genkit 052c587c539dc81f71f9388d085988256344a800
+gemini-cli-extensions/gcloud ec545cd8252d33c83f02b97939690b8ae16888ef
+gemini-cli-extensions/cicd 38bd3d974b1641b1702de1dd2c115737efd56257
+gemini-cli-extensions/datacommons fa5f699883a0d9ec183fb2e139f7ac19d6e1a988
+gemini-cli-extensions/observability 1718a1ac20c507e871be9a8d01141ac596e7cc65
+# Third-party
+firecrawl/firecrawl-mcp-server 3d1a3b63583bed1370e5881aaa5728f2d6f77002
+stripe/ai a5ce32a26dfa46cc41835fb33dbbf0b1d7443618
+docker/skills 8dda0341f9789928a2bc94d76b5fa822500ad830
+Shopify/Shopify-AI-Toolkit edc77e437888c56fb9960f862858792056c8d196
+mozilla/firefox-mcp cd3bc8026f1ac3a2f9b1c282eb8c72f8e6b31b3d
+zapier/mcp 04f8d6760438b264622a09d4dc07cc6e7a57a917
+wonderwhy-er/DesktopCommanderMCP f293ae3fe2ad17ddee5fa2fdfe0c13caf8834ba4

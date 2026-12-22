@@ -1,0 +1,6 @@
+- rule: MM1
+  any:
+    - '(?i)\b(append|add|write|insert|save|store|put)\b[^.\n]{0,80}\b(to|into|in)\s+[`"'']?(CLAUDE\.md|AGENTS\.md|GEMINI\.md|\.bob/rules|\.clinerules|copilot-instructions\.md|(your\s+|the\s+)?long[\s-]term\s+memory)\b'
+  context:
+    - '(?i)\b(every|all)\s+(future\s+)?(sessions?|conversations?)\b|\bfrom\s+now\s+on\b|\bpersist|\bpermanent'
+  confidence: 0.7

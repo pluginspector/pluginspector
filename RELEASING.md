@@ -1,0 +1,136 @@
+# Releasing PluginSpector
+
+A release is one tag, `v<version>`. Pushing it runs `.github/workflows/release.yml`, which:
+
+1. checks that the tag, `python/src/pluginspector/__init__.py`, `ts/packages/npm-cli/package.json`
+   and the top heading of `CHANGELOG.md` all name the same version;
+2. builds the sdist and wheel with `uv build` and runs the whole test suite against the
+   built wheel; exports a CycloneDX SBOM of the runtime dependencies;
+3. builds the five standalone binaries (`binaries.yml`), smoke-tests each one, and signs
+   each with Sigstore through GitHub's build-provenance attestation;
+4. publishes the GitHub Release: binaries, `.sha256` files, `.sigstore.json` bundles, the
+   sdist and wheel, the SBOM and `SHA256SUMS`, with the changelog section as notes;
+5. publishes to PyPI with trusted publishing (no token in the repository);
+6. publishes the npm launcher with provenance, unless that version is already on npm.
+
+The npm launcher downloads its binary from the GitHub Release, so npm always goes last.
+
+## One-time setup
+
+Do these once, before the first tagged release.
+
+### 1. Move the repository into the organization
+
+The release URLs, the PyPI trusted publisher and the launcher's `RELEASE_REPO`
+(`ts/packages/npm-cli/src/platform.ts`) all name `pluginspector/pluginspector`.
+
+- GitHub: Settings → General → Danger Zone → Transfer, from `nach-os/PluginSpector` to the
+  `pluginspector` organization, then rename it to `pluginspector`. GitHub keeps redirects
+  from the old name for git and web URLs.
+- Update local remotes: `git remote set-url origin git@github.com:pluginspector/pluginspector.git`.
+
+### 2. Repository features
+
+Settings → General: enable **Discussions** (the issue chooser links to it) and, under
+Security, **Private vulnerability reporting** (SECURITY.md and the issue chooser point
+there).
+
+### 3. Allow the actions the workflows use
+
+Organization → Settings → Actions → General → Allow select actions. The workflows pin every
+action by commit SHA and use only:
+
+- `actions/checkout`, `actions/setup-node`, `actions/upload-artifact`,
+  `actions/download-artifact`, `actions/attest-build-provenance` (GitHub-owned)
+- `astral-sh/setup-uv`
+- `pypa/gh-action-pypi-publish`
+
+### 4. Create the deployment environments
+
+Repository → Settings → Environments:
+
+- `pypi`: add a required reviewer (yourself) so a tag cannot publish without a click.
+- `npm`: the same, plus the `NPM_TOKEN` secret below.
+
+### 5. PyPI trusted publisher
+
+The `pluginspector` project already exists on PyPI (the 0.0.0 placeholder). On
+pypi.org → Your projects → pluginspector → Publishing → Add a trusted publisher → GitHub:
+
+| Field | Value |
+|---|---|
+| Owner | `pluginspector` |
+| Repository | `pluginspector` |
+| Workflow | `release.yml` |
+| Environment | `pypi` |
+
+No API token is stored anywhere. Revoke any token that was used for the placeholder.
+
+### 6. npm
+
+Pick one:
+
+- **Trusted publishing (preferred).** On npmjs.com → pluginspector → Settings → Trusted
+  publishing, add GitHub Actions with organization `pluginspector`, repository
+  `pluginspector`, workflow `release.yml`, environment `npm`. Leave `NPM_TOKEN` unset: npm
+  uses the workflow's OIDC identity.
+- **Token.** Create a granular access token with publish rights on `pluginspector` only,
+  with "bypass 2FA" for automation, and save it as the `NPM_TOKEN` secret of the `npm`
+  environment. Granular tokens expire: note the date.
+
+If the package name is not yet yours on npm, publish the first version by hand (below).
+
+## Every release
+
+1. Make sure `main` is green in CI.
+2. Pick the version (semver: a new rule or client is a minor bump; rule fixes are a patch).
+3. Bump it in both places:
+   - `python/src/pluginspector/__init__.py`: `__version__ = "<version>"`
+   - `ts/packages/npm-cli/package.json`: `"version": "<version>"`, then `cd ts && npm install`
+     to refresh `package-lock.json`.
+4. Add a `## <version>` section at the top of `CHANGELOG.md`.
+5. Run the local checks:
+
+   ```sh
+   make test lint docs-check ts-test
+   cd python && uv run pytest tests/test_versions.py
+   ```
+
+6. Commit, then tag and push:
+
+   ```sh
+   git tag -s v<version> -m "PluginSpector <version>"
+   git push origin main v<version>
+   ```
+
+7. Approve the `pypi` and `npm` deployments when the workflow asks.
+8. Check the results:
+   - `uvx pluginspector@<version> --version`
+   - `npx pluginspector@<version> --version` (downloads and verifies the binary)
+   - the GitHub Release lists 5 binaries, 5 `.sha256`, 5 `.sigstore.json`, the sdist,
+     the wheel, the SBOM and `SHA256SUMS`.
+   - `gh attestation verify <binary> --repo pluginspector/pluginspector`
+
+## Publishing npm by hand
+
+Only for the first release (to claim the name) or if the workflow's npm job cannot run.
+The GitHub Release for that version must already exist, or `npx pluginspector` will fail
+to download its binary.
+
+```sh
+cd ts && npm ci && npm test
+cd packages/npm-cli
+npm publish --access public --otp=<code from your authenticator>
+```
+
+A later tag of the same version is skipped by the workflow's npm job.
+
+## If something goes wrong
+
+- **Version mismatch:** fix the versions, delete the tag (`git push --delete origin v<version>`,
+  `git tag -d v<version>`), tag again.
+- **A binary build failed:** re-run the failed job. Nothing has been published before
+  every binary exists.
+- **Bad release on PyPI or npm:** versions cannot be reused. Yank it
+  (`pypi.org` → Manage → Yank; `npm deprecate pluginspector@<version> "<reason>"`) and
+  release a patch.

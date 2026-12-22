@@ -1,0 +1,2 @@
+description = "Show status"
+prompt = "Current branch: !{git branch --show-current}"

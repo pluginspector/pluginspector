@@ -1,0 +1,16 @@
+{
+  "name": "pluginspector-workspace",
+  "private": true,
+  "description": "npm workspaces root for PluginSpector's JavaScript packages",
+  "license": "Apache-2.0",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm test --workspaces"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

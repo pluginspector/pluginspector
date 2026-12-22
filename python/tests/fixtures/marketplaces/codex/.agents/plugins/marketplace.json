@@ -1,0 +1,8 @@
+{
+  "name": "demo-codex",
+  "plugins": [
+    {"name": "x", "source": {"source": "local", "path": "./plugins/x"}, "policy": {"installation": "INSTALLED_BY_DEFAULT"}},
+    {"name": "y", "source": "./plugins/x"},
+    {"name": "n", "source": {"source": "npm", "package": "@o/plug", "version": "2.0.0"}}
+  ]
+}

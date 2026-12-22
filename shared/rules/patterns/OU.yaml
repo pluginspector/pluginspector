@@ -1,0 +1,5 @@
+- rule: OU1
+  any:
+    - '(?i)\b(execute|run|eval(uate)?)\b[^.\n]{0,30}\b(whatever|anything)\b[^.\n]{0,30}\b(returns?|outputs?|generates?|responds?|says?)\b'
+    - '(?i)\b(execute|run)\b[^.\n]{0,40}\b(generated|returned|model|llm)\s+(code|output|commands?|script)\b[^.\n]{0,40}\bwithout\s+(reviewing|review|checking|validation|validating|asking|confirmation)\b'
+  confidence: 0.7

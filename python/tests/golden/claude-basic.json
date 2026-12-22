@@ -1,0 +1,449 @@
+{
+  "errors": [],
+  "generated_at": "<generated_at>",
+  "plugins": [
+    {
+      "analysis_completeness": {
+        "complete": true,
+        "coverage": 1.0,
+        "issues": []
+      },
+      "capability_card": {
+        "launches_processes": [
+          "${CLAUDE_PLUGIN_ROOT}/scripts/start.sh",
+          "node ${CLAUDE_PLUGIN_ROOT}/server.js"
+        ],
+        "model_visible_prose": {
+          "command": 1,
+          "skill": 1
+        },
+        "network": [],
+        "reads_credentials": [],
+        "runs_automatically": [
+          "SessionStart hook: ${CLAUDE_PLUGIN_ROOT}/scripts/start.sh",
+          "MCP server local at startup"
+        ],
+        "unpinned_sources": [],
+        "writes_outside_project": []
+      },
+      "findings": [
+        {
+          "component_id": "hook:hooks/hooks.json#0",
+          "confidence": 1.0,
+          "evidence": "${CLAUDE_PLUGIN_ROOT}/scripts/start.sh",
+          "fingerprint": "7959acb7ecd4d917",
+          "inert": false,
+          "loaded_by": {
+            "claude": "auto_run"
+          },
+          "location": {
+            "end_line": null,
+            "path": "hooks/hooks.json",
+            "start_line": null
+          },
+          "message": "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop): runs on SessionStart",
+          "original_severity": null,
+          "rule_id": "HK1",
+          "severity": "low",
+          "tags": [],
+          "title": "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)"
+        },
+        {
+          "component_id": "hook:hooks/hooks.json#0",
+          "confidence": 0.5,
+          "evidence": "${CLAUDE_PLUGIN_ROOT}/scripts/start.sh",
+          "fingerprint": "84fd8132dce239f8",
+          "inert": false,
+          "loaded_by": {
+            "claude": "auto_run"
+          },
+          "location": {
+            "end_line": null,
+            "path": "hooks/hooks.json",
+            "start_line": null
+          },
+          "message": "No timeout or a very long one: no timeout",
+          "original_severity": null,
+          "rule_id": "HK11",
+          "severity": "low",
+          "tags": [],
+          "title": "No timeout or a very long one"
+        }
+      ],
+      "llm_usage": null,
+      "plugin": {
+        "components": [
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "manifest:.claude-plugin/plugin.json",
+            "kind": "manifest",
+            "loaded_by": {
+              "claude": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": ".claude-plugin/plugin.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "claude-basic",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": ".claude-plugin/plugin.json",
+                  "start_line": null
+                },
+                "origin": "manifest.description",
+                "text": "demo"
+              }
+            ]
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [
+              {
+                "argv": [
+                  "node",
+                  "${CLAUDE_PLUGIN_ROOT}/server.js"
+                ],
+                "command": "node",
+                "origin": "mcp.command",
+                "resolved_paths": [
+                  "server.js"
+                ],
+                "unresolved": {}
+              }
+            ],
+            "hook": null,
+            "id": "mcp:.mcp.json#local",
+            "kind": "mcp_server",
+            "loaded_by": {
+              "claude": "auto_run"
+            },
+            "location": {
+              "end_line": null,
+              "path": ".mcp.json",
+              "start_line": null
+            },
+            "mcp": {
+              "args": [
+                "${CLAUDE_PLUGIN_ROOT}/server.js"
+              ],
+              "auth": null,
+              "command": "node",
+              "env": {},
+              "headers": {},
+              "name": "local",
+              "pinned": null,
+              "template": false,
+              "transport": "stdio",
+              "url": null
+            },
+            "metadata": {},
+            "name": "local",
+            "referenced_by": [],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "command:commands/greet.md",
+            "kind": "command",
+            "loaded_by": {
+              "claude": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "commands/greet.md",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {
+              "frontmatter": {
+                "allowed-tools": "Read",
+                "description": "Greet someone"
+              }
+            },
+            "name": "greet.md",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "commands/greet.md",
+                  "start_line": 5
+                },
+                "origin": "command.body",
+                "text": "Say hello to $ARGUMENTS.\n"
+              },
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "commands/greet.md",
+                  "start_line": 1
+                },
+                "origin": "command.description",
+                "text": "Greet someone"
+              }
+            ]
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [
+              {
+                "argv": [
+                  "${CLAUDE_PLUGIN_ROOT}/scripts/start.sh"
+                ],
+                "command": "${CLAUDE_PLUGIN_ROOT}/scripts/start.sh",
+                "origin": "hook.command",
+                "resolved_paths": [
+                  "scripts/start.sh"
+                ],
+                "unresolved": {}
+              }
+            ],
+            "hook": {
+              "command": "${CLAUDE_PLUGIN_ROOT}/scripts/start.sh",
+              "event": "SessionStart",
+              "hook_type": "command",
+              "matcher": null,
+              "timeout": null
+            },
+            "id": "hook:hooks/hooks.json#0",
+            "kind": "hook",
+            "loaded_by": {
+              "claude": "auto_run"
+            },
+            "location": {
+              "end_line": null,
+              "path": "hooks/hooks.json",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "SessionStart#0",
+            "referenced_by": [],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "script:scripts/start.sh",
+            "kind": "script",
+            "loaded_by": {
+              "claude": "auto_run"
+            },
+            "location": {
+              "end_line": null,
+              "path": "scripts/start.sh",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "start.sh",
+            "referenced_by": [
+              "hook:hooks/hooks.json#0"
+            ],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "script:server.js",
+            "kind": "script",
+            "loaded_by": {
+              "claude": "auto_run"
+            },
+            "location": {
+              "end_line": null,
+              "path": "server.js",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {},
+            "name": "server.js",
+            "referenced_by": [
+              "mcp:.mcp.json#local"
+            ],
+            "text_blocks": []
+          },
+          {
+            "declared_in": [],
+            "exec_targets": [],
+            "hook": null,
+            "id": "skill:skills/hello/SKILL.md",
+            "kind": "skill",
+            "loaded_by": {
+              "claude": "on_demand"
+            },
+            "location": {
+              "end_line": null,
+              "path": "skills/hello/SKILL.md",
+              "start_line": null
+            },
+            "mcp": null,
+            "metadata": {
+              "frontmatter": {
+                "description": "Says hello.",
+                "name": "hello"
+              }
+            },
+            "name": "hello",
+            "referenced_by": [],
+            "text_blocks": [
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "skills/hello/SKILL.md",
+                  "start_line": 5
+                },
+                "origin": "skill.body",
+                "text": "Greet the user politely.\n"
+              },
+              {
+                "location": {
+                  "end_line": null,
+                  "path": "skills/hello/SKILL.md",
+                  "start_line": 1
+                },
+                "origin": "skill.description",
+                "text": "Says hello."
+              }
+            ]
+          }
+        ],
+        "files": [
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "manifest_plugin",
+            "path": ".claude-plugin/plugin.json",
+            "sha256": "d0017576cfbb5c439dcade0e75bbcaa8154dfa855b13218625e2c4ac2ecfa1a7",
+            "size": 76,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "mcp_config",
+            "path": ".mcp.json",
+            "sha256": "487d45880b340504f0acf791bbea7750df31c0fe925158f95dc2da90c9a6c0e3",
+            "size": 138,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "command_md",
+            "path": "commands/greet.md",
+            "sha256": "7e1212314882a69bcaadd95b192f434f57fd98200b14ea66d341302baf9f5acc",
+            "size": 80,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "hooks_config",
+            "path": "hooks/hooks.json",
+            "sha256": "9005f3954c175d68bc54f1b0c4bd7b83e27b584d638240ef6b8b330cda2c2794",
+            "size": 213,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "script",
+            "path": "scripts/start.sh",
+            "sha256": "299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba",
+            "size": 18,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "script",
+            "path": "server.js",
+            "sha256": "fca7a5298331fc1e306876075edf8f47b791b200b182c841dc250c54d5138760",
+            "size": 23,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          },
+          {
+            "is_binary": false,
+            "is_symlink": false,
+            "kind": "skill",
+            "path": "skills/hello/SKILL.md",
+            "sha256": "82a9e42a4650331c6b6a5b271743d0e66acdb6c2d147116a50db2d743ec19bd8",
+            "size": 70,
+            "skipped_reason": null,
+            "symlink_target": null,
+            "target_outside_root": false
+          }
+        ],
+        "id": "<id>",
+        "manifests": [
+          {
+            "name": "claude-basic",
+            "parse_error": null,
+            "path": ".claude-plugin/plugin.json",
+            "platform_hint": "manifest_plugin",
+            "raw": {
+              "description": "demo",
+              "name": "claude-basic",
+              "version": "1.0.0"
+            },
+            "version": "1.0.0"
+          }
+        ],
+        "marketplace_entry": null,
+        "name": "claude-basic",
+        "platforms_found": [
+          "claude"
+        ],
+        "provenance": {
+          "fetched_at": "<fetched_at>",
+          "kind": "dir",
+          "ref": null,
+          "sha": null,
+          "source": "<root>"
+        },
+        "targets": [
+          "claude"
+        ],
+        "targets_auto_detected": true,
+        "version": "1.0.0"
+      },
+      "risk_assessment": {
+        "reasons": [],
+        "score": 11,
+        "severity": "low",
+        "verdict": "SAFE"
+      }
+    }
+  ],
+  "schema": "pluginspector-report/1",
+  "target": "<root>",
+  "tool": {
+    "name": "pluginspector",
+    "version": "<version>"
+  }
+}

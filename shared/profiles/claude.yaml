@@ -1,0 +1,24 @@
+# Claude Code. Sources: code.claude.com/docs (plugins reference).
+platform: claude
+manifests: [{glob: ".claude-plugin/plugin.json", kind: manifest_plugin}]
+components:
+  skill: ["skills/*/SKILL.md"]
+  command: ["commands/**/*.md"]
+  agent: ["agents/**/*.md"]
+  hook: ["hooks/hooks.json"]
+  mcp_server: [".mcp.json"]
+  lsp: [".lsp.json"]
+  output_style: ["output-styles/**/*.md"]
+  marketplace: [".claude-plugin/marketplace.json"]
+manifest_component_fields:
+  commands: command
+  agents: agent
+  skills: skill
+  hooks: hook
+  mcpServers: mcp_server
+  lspServers: lsp
+  outputStyles: output_style
+auto_run_kinds: [hook, mcp_server, lsp]
+variables: {CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data}
+install_roots:
+  - {path: "~/.claude/plugins/cache", depth: 3, index: "~/.claude/plugins/installed_plugins.json"}

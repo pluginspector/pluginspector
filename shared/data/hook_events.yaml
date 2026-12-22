@@ -1,0 +1,6 @@
+# Hook events by when they fire. Matching is exact (event names are case-sensitive per client).
+# An event in neither list counts as automatic: the conservative reading.
+automatic: [SessionStart, SessionEnd, UserPromptSubmit, Stop, SubagentStop, PreCompact, Notification,
+            BeforeAgent, AfterAgent, BeforeModel, AfterModel,
+            sessionStart, sessionEnd, userPromptSubmitted, agentStop, errorOccurred]
+tool: [PreToolUse, PostToolUse, PermissionRequest, BeforeTool, AfterTool, preToolUse, postToolUse]

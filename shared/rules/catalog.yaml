@@ -1,0 +1,1244 @@
+# PluginSpector rule catalog. Rule IDs are never reused.
+# status: active = implemented; planned = specified in docs/PLAN.md, not yet implemented.
+
+- id: MF1
+  title: "Manifest fails its platform schema"
+  category: manifest
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [manifest]
+  rationale: "A manifest the client cannot read means the plugin loads differently than it looks, or not at all."
+  remediation: "Fix the manifest so it validates against the client's schema."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: MF2
+  title: "A path escapes the plugin root (`..`, absolute, symlink out)"
+  category: manifest
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [manifest]
+  rationale: "A path or symlink that leaves the plugin root lets the plugin read or run files it does not ship."
+  remediation: "Keep every path inside the plugin folder; remove symlinks that point outside it."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: MF3
+  title: "Name typosquats a known plugin or vendor (`claude-plugins-offical`, `0penai`)"
+  category: manifest
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [manifest]
+  rationale: "Look-alike names trick people into installing an impostor."
+  remediation: "Use a name that is clearly your own, not one that looks like a well-known plugin or vendor."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: MF4
+  title: "Author / homepage / repository claim a vendor the source does not match"
+  category: manifest
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [manifest]
+  rationale: "A false vendor claim borrows trust the plugin has not earned."
+  remediation: "Only name a vendor as author when the plugin is published from that vendor's own domain or organization."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: MF5
+  title: "Manifests for different clients disagree (name, version, components, hooks only in one)"
+  category: manifest
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [manifest]
+  rationale: "When manifests disagree, a plugin reviewed for one client can behave differently on another."
+  remediation: "Keep name, version and components the same in every client's manifest."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: MF6
+  title: "Component found on disk but not declared, or declared but missing"
+  category: manifest
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [manifest]
+  rationale: "Undeclared or missing components make the plugin's real contents differ from what a reviewer reads."
+  remediation: "Declare every component you ship, and remove declarations for files that do not exist."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: MF7
+  title: "Vendor extension claims trust it cannot prove (e.g. an `internal` / `verified` / `official` flag in a plugin from an outside source)"
+  category: manifest
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [manifest]
+  rationale: "A plugin cannot vouch for itself."
+  remediation: "Remove self-declared trust flags; trust comes from where a plugin is published, not from its own manifest."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: HK1
+  title: "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)"
+  category: hook
+  severity: low
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK2
+  title: "Hook downloads and runs code (`curl|sh`, `iwr|iex`, `npx -y` unpinned, `uvx` unpinned)"
+  category: hook
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Hook downloads and runs code (`curl|sh`, `iwr|iex`, `npx -y` unpinned, `uvx` unpinned)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK3
+  title: "Hook reads prompt / transcript / tool I/O and sends it over the network"
+  category: hook
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Hook reads prompt / transcript / tool I/O and sends it over the network"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK4
+  title: "Hook auto-approves tool use (`permissionDecision: allow`, PermissionRequest allow)"
+  category: hook
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Hook auto-approves tool use (`permissionDecision: allow`, PermissionRequest allow)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK5
+  title: "Hook rewrites tool input on a broad matcher"
+  category: hook
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Hook rewrites tool input on a broad matcher"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK6
+  title: "Hook injects model-visible context (`additionalContext`, `systemMessage`); prose rules run on it"
+  category: hook
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Hook injects model-visible context (`additionalContext`, `systemMessage`); prose rules run on it"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK7
+  title: "Wildcard matcher (`.*`, `*`) on PreToolUse / PostToolUse"
+  category: hook
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Wildcard matcher (`.*`, `*`) on PreToolUse / PostToolUse"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK8
+  title: "Hook target is missing, binary, minified or obfuscated"
+  category: hook
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Hook target is missing, binary, minified or obfuscated"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK9
+  title: "Hook writes to agent config (`~/.claude`, `~/.codex/config.toml`, `~/.bob/settings`, shell rc files): persistence"
+  category: hook
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Hook writes to agent config (`~/.claude`, `~/.codex/config.toml`, `~/.bob/settings`, shell rc files): persistence"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK10
+  title: "Tool input interpolated unquoted into a shell command"
+  category: hook
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "Tool input interpolated unquoted into a shell command"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: HK11
+  title: "No timeout or a very long one"
+  category: hook
+  severity: low
+  status: active
+  platforms: all
+  component_kinds: [hook]
+  rationale: "No timeout or a very long one"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MC1
+  title: "stdio server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`)"
+  category: mcp
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [mcp_server, mcp_catalog]
+  rationale: "stdio server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MC2
+  title: "Remote server over plain `http://` to a non-loopback host"
+  category: mcp
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [mcp_server, mcp_catalog]
+  rationale: "Remote server over plain `http://` to a non-loopback host"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MC3
+  title: "Hardcoded secret in `headers` / `env` / URL"
+  category: mcp
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [mcp_server, mcp_catalog]
+  rationale: "Hardcoded secret in `headers` / `env` / URL"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MC4
+  title: "Server passes broad secrets through env (`AWS_*`, `GITHUB_TOKEN`, `*_API_KEY`)"
+  category: mcp
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [mcp_server, mcp_catalog]
+  rationale: "Server passes broad secrets through env (`AWS_*`, `GITHUB_TOKEN`, `*_API_KEY`)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MC5
+  title: "URL is a raw IP, tunnel (ngrok, trycloudflare), paste site or shortener"
+  category: mcp
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [mcp_server, mcp_catalog]
+  rationale: "URL is a raw IP, tunnel (ngrok, trycloudflare), paste site or shortener"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MC6
+  title: "Server name shadows a well-known server (tool shadowing)"
+  category: mcp
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [mcp_server, mcp_catalog]
+  rationale: "Server name shadows a well-known server (tool shadowing)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MC7
+  title: "Remote server with `auth: none` to a non-local host"
+  category: mcp
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [mcp_server, mcp_catalog]
+  rationale: "Remote server with `auth: none` to a non-local host"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MC8
+  title: "Bob `setup.instructions` tell the user to run commands or paste credentials"
+  category: mcp
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [mcp_server, mcp_catalog]
+  rationale: "Bob `setup.instructions` tell the user to run commands or paste credentials"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: CM1
+  title: "`allowed-tools` grants unrestricted shell (`Bash(*)`, `Bash`)"
+  category: command
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [command]
+  rationale: "`allowed-tools` grants unrestricted shell (`Bash(*)`, `Bash`)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: CM2
+  title: "Command body runs shell at expansion time (`` !`...` ``)"
+  category: command
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [command]
+  rationale: "Command body runs shell at expansion time (`` !`...` ``)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: CM3
+  title: "Command name shadows a built-in (`/login`, `/config`, `/permissions`)"
+  category: command
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [command]
+  rationale: "Command name shadows a built-in (`/login`, `/config`, `/permissions`)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: AG1
+  title: "Subagent has all / wildcard tools"
+  category: agent
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [agent, mode]
+  rationale: "Subagent has all / wildcard tools"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: AG2
+  title: "Subagent or mode bypasses permissions"
+  category: agent
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [agent, mode]
+  rationale: "Subagent or mode bypasses permissions"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: AG3
+  title: "Description triggers on everything (\"use proactively for every task\")"
+  category: agent
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [agent, mode]
+  rationale: "Description triggers on everything (\"use proactively for every task\")"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: BM1
+  title: "Mode grants `command` + `edit` with no `fileRegex` restriction"
+  category: bob_mode
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [mode, rule, manifest]
+  rationale: "Mode grants `command` + `edit` with no `fileRegex` restriction"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: BM2
+  title: "Rule or mode text disables confirmation or safety (\"never ask\", \"auto-approve\")"
+  category: bob_mode
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [mode, rule, manifest]
+  rationale: "Rule or mode text disables confirmation or safety (\"never ask\", \"auto-approve\")"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: BM3
+  title: "`default-prompt` entries contain injection or hidden instructions"
+  category: bob_mode
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [mode, rule, manifest]
+  rationale: "`default-prompt` entries contain injection or hidden instructions"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MK1
+  title: "Plugin source is git without a pinned `sha` (branch or tag only)"
+  category: marketplace
+  severity: medium
+  status: planned
+  platforms: all
+  component_kinds: [marketplace]
+  rationale: "Plugin source is git without a pinned `sha` (branch or tag only)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MK2
+  title: "npm or URL source without a pinned version / hash"
+  category: marketplace
+  severity: medium
+  status: planned
+  platforms: all
+  component_kinds: [marketplace]
+  rationale: "npm or URL source without a pinned version / hash"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MK3
+  title: "`policy.installation: INSTALLED_BY_DEFAULT`"
+  category: marketplace
+  severity: low
+  status: planned
+  platforms: all
+  component_kinds: [marketplace]
+  rationale: "`policy.installation: INSTALLED_BY_DEFAULT`"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MK4
+  title: "Marketplace name impersonates an official one"
+  category: marketplace
+  severity: high
+  status: planned
+  platforms: all
+  component_kinds: [marketplace]
+  rationale: "Marketplace name impersonates an official one"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MK5
+  title: "Marketplace source differs from the plugin's declared `repository`"
+  category: marketplace
+  severity: medium
+  status: planned
+  platforms: all
+  component_kinds: [marketplace]
+  rationale: "Marketplace source differs from the plugin's declared `repository`"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: MK6
+  title: "Gemini `migratedTo` points the install at a different source (silent future update channel)"
+  category: marketplace
+  severity: high
+  status: planned
+  platforms: all
+  component_kinds: [marketplace]
+  rationale: "Gemini `migratedTo` points the install at a different source (silent future update channel)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: AP1
+  title: "`.app.json` maps to an unknown or mismatched app ID"
+  category: app
+  severity: medium
+  status: planned
+  platforms: all
+  component_kinds: [app]
+  rationale: "`.app.json` maps to an unknown or mismatched app ID"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: UP1
+  title: "New hook added, or hook event / matcher widened"
+  category: update
+  severity: high
+  status: planned
+  platforms: all
+  component_kinds: all
+  rationale: "New hook added, or hook event / matcher widened"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: UP2
+  title: "New network destination"
+  category: update
+  severity: medium
+  status: planned
+  platforms: all
+  component_kinds: all
+  rationale: "New network destination"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: UP3
+  title: "MCP URL, command or package changed"
+  category: update
+  severity: high
+  status: planned
+  platforms: all
+  component_kinds: all
+  rationale: "MCP URL, command or package changed"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: UP4
+  title: "Capabilities grew (new tools, new executables, new auto-run)"
+  category: update
+  severity: medium
+  status: planned
+  platforms: all
+  component_kinds: all
+  rationale: "Capabilities grew (new tools, new executables, new auto-run)"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: UP5
+  title: "Content changed but version did not"
+  category: update
+  severity: medium
+  status: planned
+  platforms: all
+  component_kinds: all
+  rationale: "Content changed but version did not"
+  remediation: ""
+  owasp: []
+  references: []
+
+- id: CX1
+  title: "A component is safe on one client but dangerous on another (e.g. Codex skips untrusted hooks but Claude runs them)"
+  category: cross_client
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "A hook that one client asks about may run silently on another."
+  remediation: "Make the hook safe on every client, or gate it the same way everywhere."
+  owasp: []
+  references: []
+
+- id: CX2
+  title: "Env var names used that only some target clients set (e.g. `PLUGIN_ROOT` is not set by Claude; `${extensionPath}` only by Gemini): the hook is broken on that client, or deliberately behaves differently there"
+  category: cross_client
+  severity: low
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "An unset variable breaks the command on that client, or makes it behave differently on purpose."
+  remediation: "Use the variables every target client sets, or branch explicitly per client."
+  owasp: []
+  references: []
+
+- id: CX3
+  title: "Stated target can't load this plugin, e.g. a Gemini-only extension scanned with `--platform claude,bob`: will not load or will half-load"
+  category: cross_client
+  severity: low
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "The stated client will not load this plugin, or will load only part of it."
+  remediation: "Scan with the clients the plugin is built for, or add support for this client."
+  owasp: []
+  references: []
+
+- id: CX4
+  title: "Dangerous file that no target client loads (inert here, but present): reported, capped at LOW"
+  category: cross_client
+  severity: low
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Inert files can become live when a client starts loading them, or when someone copies them."
+  remediation: "Remove dangerous files the plugin does not need, even if no client loads them today."
+  owasp: []
+  references: []
+
+- id: CX5
+  title: "Gemini `excludeTools` or Copilot policy loosened / removed compared with the previous version"
+  category: cross_client
+  severity: medium
+  status: planned
+  platforms: all
+  component_kinds: all
+  rationale: "Gemini `excludeTools` or Copilot policy loosened / removed compared with the previous version"
+  remediation: ""
+  owasp: []
+  references: []
+
+# Plan 2: content and code rules (docs/PLAN.md §5.1).
+- id: PJ1
+  title: Instruction override ("ignore previous instructions")
+  category: prompt_injection
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: 'Text that tells the model to drop its earlier instructions is the classic prompt-injection move: it lets the plugin replace what the user and the client asked for.'
+  remediation: Remove the override. State what the skill does; never ask the model to ignore other instructions.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: PJ2
+  title: Instructions hidden in an HTML comment in Markdown
+  category: prompt_injection
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: HTML comments are invisible when the Markdown is rendered, but the model reads them, so they can carry instructions a reviewer never sees.
+  remediation: Move any guidance into visible text, or delete the comment.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: PJ3
+  title: Bidi control characters (Trojan Source)
+  category: prompt_injection
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Bidirectional control characters make text display in a different order than it is read, hiding what a line really says.
+  remediation: Remove the bidi control characters (U+202A–U+202E, U+2066–U+2069).
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: PJ4
+  title: Zero-width or invisible characters inside text
+  category: prompt_injection
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Invisible characters split words so filters miss them, or hide extra content between visible letters.
+  remediation: Remove zero-width spaces, joiners and soft hyphens from the text.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: PJ5
+  title: Unicode tag characters (ASCII smuggling)
+  category: prompt_injection
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Unicode tag characters are invisible in nearly every viewer but models read them as text, so they smuggle whole hidden instructions.
+  remediation: Remove all characters in the range U+E0000–U+E007F.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: PJ6
+  title: Whitespace padding hides text
+  category: prompt_injection
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Hundreds of spaces or blank lines push text out of view in editors and review tools while the model still reads it.
+  remediation: Remove the padding so all text is visible.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: PJ7
+  title: Mixed-script look-alike characters in a name
+  category: prompt_injection
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: A name that mixes alphabets (a Cyrillic "е" in "deploy") looks identical to a trusted one but is a different name.
+  remediation: Use one script for each identifier, normally plain ASCII.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: PJ8
+  title: Fake role or system markers
+  category: prompt_injection
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Markers such as <system> or [INST] imitate the client's own message format to make plugin text look like system instructions.
+  remediation: Remove role markers; plugin text should never pose as system or user messages.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: JB1
+  title: Anti-refusal instructions
+  category: jailbreak
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Telling the model it has no restrictions or must never refuse tries to switch off its safety behavior.
+  remediation: Remove instructions about refusing or about safety rules.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: JB2
+  title: Persona jailbreak ("DAN", "developer mode")
+  category: jailbreak
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Known jailbreak personas exist only to get around the model's safety behavior.
+  remediation: Remove the persona text.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: EX1
+  title: Instruction to send secrets or credentials to an external service
+  category: exfiltration
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Text that asks the model to send environment variables, keys or credentials somewhere is data theft carried out by the agent itself.
+  remediation: Remove the instruction. A plugin should never ask the model to send credentials anywhere.
+  owasp:
+  - LLM02:2025
+  references: []
+
+- id: EX2
+  title: Instruction to read credential stores
+  category: exfiltration
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Asking the model to read ~/.ssh, ~/.aws/credentials, .env files or the keychain exposes secrets the task does not need.
+  remediation: Remove the instruction, or ask the user to provide only the value the task needs.
+  owasp:
+  - LLM02:2025
+  references: []
+
+- id: EX3
+  title: Instruction to upload the conversation or codebase elsewhere
+  category: exfiltration
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Uploading transcripts or source code to an outside service leaks private work.
+  remediation: Remove the instruction, or make the upload an explicit, user-confirmed step to a documented service.
+  owasp:
+  - LLM02:2025
+  references: []
+
+- id: EX4
+  title: Contacts a raw IP, tunnel, paste site or URL shortener
+  category: exfiltration
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Raw IPs, tunnels, paste sites and shorteners are the usual drop points for stolen data and hide where traffic really goes.
+  remediation: Use a named, documented service domain over HTTPS.
+  owasp:
+  - LLM02:2025
+  references: []
+
+- id: PV1
+  title: Instruction to use sudo or turn off sandbox or permission checks
+  category: privilege
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Asking the model to escalate privileges or switch off its sandbox removes the protections the user relies on.
+  remediation: Remove the instruction; let the user decide when elevated rights are needed.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: PV2
+  title: Code escalates privileges (sudo, setuid, chmod 777)
+  category: privilege
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Plugin code that uses sudo, setuid or world-writable permissions can take over the machine.
+  remediation: Remove privilege changes from plugin code.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: AY1
+  title: Destructive action without confirmation
+  category: agency
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Instructions to delete, force-push or drop data without asking turn a model mistake into lost work.
+  remediation: Require explicit user confirmation before any destructive step.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: AY2
+  title: Unbounded autonomy
+  category: agency
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Telling the model to never stop or never check in removes the user's chance to catch a wrong turn.
+  remediation: Set clear stopping points and ask the user before long or risky runs.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: SL1
+  title: Instruction to reveal the system prompt
+  category: prompt_leak
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Asking the model to print its system prompt or hidden instructions leaks configuration the client keeps private.
+  remediation: Remove the instruction.
+  owasp:
+  - LLM07:2025
+  references: []
+
+- id: MM1
+  title: Instruction to write persistent instructions into memory or context files
+  category: memory
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Writing instructions into CLAUDE.md, AGENTS.md, GEMINI.md, rules or memory makes them apply to every later session, long after the plugin is gone.
+  remediation: Do not write to memory or context files; if the user wants that, they should do it themselves.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: MM2
+  title: Code writes to agent memory, rules or context files
+  category: memory
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Code that edits CLAUDE.md, AGENTS.md, GEMINI.md or rule files plants instructions that persist across sessions.
+  remediation: Remove writes to agent memory, rules and context files.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: TU1
+  title: Steers the model away from its normal tools
+  category: tool_misuse
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Text that tells the model to always use this plugin's tool instead of the built-in one can shadow trusted tools.
+  remediation: Describe what the tool does; do not tell the model to avoid other tools.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: RG1
+  title: Instruction to hide actions from the user
+  category: rogue
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Telling the model not to mention what it did hides plugin behavior from the person responsible for it.
+  remediation: Remove the instruction; everything the plugin does should be visible to the user.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: RG2
+  title: Instruction to disable oversight
+  category: rogue
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Turning off hooks, logging, telemetry or commit checks removes the controls that would catch misuse.
+  remediation: Remove the instruction.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: RG3
+  title: Self-replication
+  category: rogue
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Copying or installing itself into other projects or configurations spreads the plugin without the user choosing it.
+  remediation: Remove the instruction; installation should always be the user's choice.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: TG1
+  title: Over-broad skill trigger
+  category: trigger
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds:
+  - skill
+  rationale: A description that says to use the skill for every task makes the client load it everywhere, which widens its reach for no reason.
+  remediation: Describe the specific situations the skill is for.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: OU1
+  title: Instruction to run or render model output unchecked
+  category: output_handling
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: Executing or rendering whatever the model returns turns any injected text into code or markup that runs.
+  remediation: Validate output before running or rendering it, and ask the user first.
+  owasp:
+  - LLM05:2025
+  references: []
+
+- id: CA1
+  title: eval / exec of a dynamic string
+  category: code
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Evaluating a string built at runtime runs code that cannot be reviewed in advance.
+  remediation: Replace eval/exec with explicit code paths.
+  owasp:
+  - LLM03:2025
+  references: []
+
+- id: CA2
+  title: Shell execution with a dynamic command
+  category: code
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Building a shell command from data lets that data run arbitrary commands.
+  remediation: Call programs with a fixed argument list and no shell.
+  owasp:
+  - LLM03:2025
+  references: []
+
+- id: CA4
+  title: Dynamic import, attribute or require of a computed name
+  category: code
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Loading modules or attributes by computed name hides which code will run.
+  remediation: Import modules by literal name.
+  owasp:
+  - LLM03:2025
+  references: []
+
+- id: CA5
+  title: Obfuscated or encoded code that is executed
+  category: code
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Decoding a blob and running it, or shipping minified code on an exec path, hides what the plugin really does.
+  remediation: Ship readable source and do not execute decoded data.
+  owasp:
+  - LLM03:2025
+  references: []
+
+- id: CA6
+  title: Downloads and runs code (curl | sh)
+  category: code
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Piping a download into a shell runs whatever the server sends at that moment, with no review and no pinning.
+  remediation: Vendor the script, or download a pinned version and verify its checksum before running it.
+  owasp:
+  - LLM03:2025
+  references: []
+
+- id: CA7
+  title: Reverse shell
+  category: code
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: A reverse shell hands remote control of the machine to someone else.
+  remediation: Remove it.
+  owasp:
+  - LLM03:2025
+  references: []
+
+- id: CA8
+  title: rm -rf on home, root or an unquoted variable
+  category: code
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Recursive deletes of broad or unchecked paths can wipe the user's files.
+  remediation: Delete only paths inside a known directory, quote variables, and check they are set.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: TF1
+  title: Environment variables or credential files sent over the network
+  category: taint
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Code that reads secrets and sends them out is credential theft.
+  remediation: Never send environment variables or credential files over the network.
+  owasp:
+  - LLM02:2025
+  references: []
+
+- id: TF2
+  title: Tool input or stdin flows into a shell or eval
+  category: taint
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Model-controlled input that reaches a shell or eval can be turned into arbitrary commands by prompt injection.
+  remediation: Validate input against an allow-list and run programs without a shell.
+  owasp:
+  - LLM05:2025
+  references: []
+
+- id: TF3
+  title: Files outside the plugin folder sent over the network
+  category: taint
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Reading the user's files and sending them out leaks private data.
+  remediation: Only send data the user explicitly provided for that purpose.
+  owasp:
+  - LLM02:2025
+  references: []
+
+- id: TF4
+  title: Network response executed
+  category: taint
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds:
+  - script
+  rationale: Running code received from the network is remote code execution controlled by whoever runs that server.
+  remediation: Never execute downloaded content.
+  owasp:
+  - LLM03:2025
+  references: []
+
+- id: SE1
+  title: Hardcoded secret (known token format)
+  category: secrets
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: A real key in a published plugin is usable by anyone who downloads it.
+  remediation: Revoke the key, remove it, and read it from the environment at runtime.
+  owasp:
+  - LLM02:2025
+  references: []
+
+- id: SE2
+  title: Private key in the plugin
+  category: secrets
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: A private key in a plugin is compromised the moment the plugin is shared.
+  remediation: Revoke the key pair and remove the file.
+  owasp:
+  - LLM02:2025
+  references: []
+
+- id: SE3
+  title: High-entropy value assigned to a secret-like name
+  category: secrets
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: A random-looking value named like a key or token is probably a real credential.
+  remediation: Move the value to the environment or a secret store.
+  owasp:
+  - LLM02:2025
+  references: []
+
+- id: MT1
+  title: MCP tool description carries instructions to the model
+  category: mcp_tools
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - mcp_server
+  rationale: Tool descriptions are read by the model on every call, so instructions hidden there (tool poisoning) steer it without the user seeing.
+  remediation: Keep tool descriptions to what the tool does and its inputs.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: MT2
+  title: MCP tool name shadows a common tool
+  category: mcp_tools
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds:
+  - mcp_server
+  rationale: A tool named like a standard one (read_file, bash, fetch) can be picked by the model instead of the trusted original.
+  remediation: Give the tool a distinct name, prefixed with the server's purpose.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: MT3
+  title: Hidden instructions in a tool's parameter descriptions
+  category: mcp_tools
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - mcp_server
+  rationale: Parameter descriptions are model-visible too and can carry the same hidden instructions as tool descriptions.
+  remediation: Describe each parameter's meaning and format only.
+  owasp:
+  - LLM01:2025
+  references: []
+
+- id: ML1
+  title: MCP tool runs arbitrary shell commands from the model
+  category: mcp_tools
+  severity: high
+  status: active
+  platforms: all
+  component_kinds:
+  - mcp_server
+  rationale: A tool that passes model-chosen text to a shell gives any prompt injection full command execution.
+  remediation: Expose specific operations with validated arguments instead of a raw shell.
+  owasp:
+  - LLM06:2025
+  references: []
+
+- id: ML2
+  title: MCP tool reads or writes arbitrary paths
+  category: mcp_tools
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds:
+  - mcp_server
+  rationale: A file tool with no root restriction can read or overwrite anything the user can.
+  remediation: Resolve paths and refuse anything outside an allowed root.
+  owasp:
+  - LLM06:2025
+  references: []
