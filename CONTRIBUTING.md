@@ -24,8 +24,11 @@ You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 if needed) an
 npm launcher only, Node 18+.
 
 ```sh
-git clone https://github.com/pluginspector/pluginspector.git
-cd pluginspector/python
+# Fork pluginspector/pluginspector on GitHub first, then:
+git clone https://github.com/<you>/pluginspector.git
+cd pluginspector
+git remote add upstream https://github.com/pluginspector/pluginspector.git
+cd python
 uv sync
 uv run pytest
 ```
@@ -55,11 +58,14 @@ cd python && PLUGINSPECTOR_UPDATE_GOLDEN=1 uv run pytest tests/e2e tests/report 
 
 1. Open an issue first for anything larger than a small fix, so we can agree on the
    approach.
-2. Branch from `main`. Keep a pull request to one change.
+2. Work on a branch in **your fork** (`git switch -c my-change upstream/main`). The main
+   repository accepts changes only as pull requests from forks; `main` is protected and
+   needs every CI check to pass. Keep a pull request to one change.
 3. Write the test first: a fixture or unit test that fails without your change.
 4. Run `make test lint docs-check` (and `make ts-test` if you touched `ts/`).
-5. Open the pull request and fill in the template. CI runs the same checks on Linux,
-   macOS and Windows.
+5. Open the pull request from your fork and fill in the template. A maintainer approves
+   the CI run for outside contributions, then CI runs the same checks on Linux, macOS
+   and Windows.
 
 Commits: short imperative subject ("Add HK12 for …", "Fix MC1 on pinned uvx"), a body
 that says why. Sign off is not required.
