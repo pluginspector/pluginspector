@@ -13,6 +13,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { constants } from "node:os";
@@ -20,7 +21,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { assetName, assetUrl, defaultCacheRoot, UnsupportedPlatform } from "./platform.js";
-import { checkDigest, parseChecksum, verifySigstore } from "./verify.js";
+import { checkDigest, parseChecksum, sha256, verifySigstore } from "./verify.js";
 
 export interface EnsureOptions {
   version: string;
@@ -55,12 +56,28 @@ async function tryDownloadText(fetchImpl: typeof fetch, url: string): Promise<st
   }
 }
 
+/**
+ * Whether the cached binary still hashes to the digest recorded when it was verified. A
+ * file that changed after download, or one with no record, is not run: it is fetched again.
+ */
+function cacheIntact(target: string): boolean {
+  try {
+    return sha256(readFileSync(target)) === readFileSync(`${target}.sha256`, "utf8").trim();
+  } catch {
+    return false;
+  }
+}
+
 /** Path of a verified binary for this platform, downloading it into the cache if needed. */
 export async function ensureBinary(o: EnsureOptions): Promise<string> {
   const asset = assetName(o.platform, o.arch, o.version);
   const dir = join(o.cacheRoot, o.version);
   const target = join(dir, asset);
-  if (existsSync(target)) return target;
+  if (existsSync(target)) {
+    if (cacheIntact(target)) return target;
+    o.log("pluginspector: the cached binary does not match its recorded digest; downloading it again");
+    rmSync(target, { force: true });
+  }
 
   const url = assetUrl(o.version, asset);
   o.log(`pluginspector: downloading ${url}`);
@@ -73,7 +90,9 @@ export async function ensureBinary(o: EnsureOptions): Promise<string> {
   }
 
   // Write next to the target and rename, so a half-written or unverified file is never run.
+  // The digest is recorded first: a binary without its record is treated as unverified.
   mkdirSync(dir, { recursive: true });
+  writeFileSync(`${target}.sha256`, `${expected}\n`);
   const partial = `${target}.partial-${process.pid}`;
   writeFileSync(partial, data);
   if (o.platform !== "win32") chmodSync(partial, 0o755);

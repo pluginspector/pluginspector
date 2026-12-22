@@ -13,7 +13,8 @@ This package is a small launcher with no runtime dependencies. On first run it d
 the standalone PluginSpector binary for your platform from the matching GitHub release,
 checks its SHA-256 against the published `.sha256` file, caches it in
 `~/.cache/pluginspector/<version>/` (or `$XDG_CACHE_HOME/pluginspector/<version>/`) and runs
-it with your arguments. The binary's exit code is passed through.
+it with your arguments. The binary's exit code is passed through. On later runs it hashes
+the cached binary again and downloads it afresh if it no longer matches.
 
 Prebuilt binaries: Linux (x64, arm64), Windows (x64). On macOS, or if there is no
 binary for your platform, or the release does not have it yet, the launcher runs the same

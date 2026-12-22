@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -46,6 +46,34 @@ test("a verified download is cached and made executable", async () => {
   // A second call uses the cache: no fetch needed.
   const again = await ensureBinary({ ...opts(root, {}), fetchImpl: fakeFetch({}) });
   assert.equal(again, path);
+});
+
+test("a cached binary that no longer matches its digest is downloaded again", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ps-"));
+  const files = { [ASSET]: BODY, [`${ASSET}.sha256`]: `${sha(BODY)}  ${ASSET}\n` };
+  const path = await ensureBinary(opts(root, files));
+  writeFileSync(path, "#!/bin/sh\necho changed\n");
+  assert.equal(await ensureBinary(opts(root, files)), path);
+  assert.deepEqual(readFileSync(path), BODY);
+});
+
+test("a cached binary with no recorded digest is downloaded again", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ps-"));
+  const files = { [ASSET]: BODY, [`${ASSET}.sha256`]: `${sha(BODY)}  ${ASSET}\n` };
+  const path = await ensureBinary(opts(root, files));
+  rmSync(`${path}.sha256`);
+  writeFileSync(path, "#!/bin/sh\necho changed\n");
+  assert.equal(await ensureBinary(opts(root, files)), path);
+  assert.deepEqual(readFileSync(path), BODY);
+});
+
+test("a cached binary that cannot be checked again is never run", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ps-"));
+  const files = { [ASSET]: BODY, [`${ASSET}.sha256`]: `${sha(BODY)}  ${ASSET}\n` };
+  const path = await ensureBinary(opts(root, files));
+  writeFileSync(path, "#!/bin/sh\necho changed\n");
+  // Offline: the release cannot be reached, so the changed file must not be used.
+  await assert.rejects(ensureBinary({ ...opts(root, {}), fetchImpl: fakeFetch({}) }), /HTTP 404/);
 });
 
 test("a checksum mismatch is an error and leaves nothing to execute", async () => {

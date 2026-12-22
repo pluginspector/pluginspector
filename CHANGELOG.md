@@ -15,6 +15,8 @@ retired keeps its ID and is marked as such in the catalog.
 
 ### Distribution
 
+- npm: the launcher re-checks the cached binary's SHA-256 on every run and downloads it
+  again if the file changed since it was verified.
 - No macOS binaries: GitHub's macOS runners queue for hours and held up releases. On a Mac,
   `npx pluginspector` runs the Python package through `uvx` without asking GitHub for a
   binary; `uvx pluginspector` and `pipx install pluginspector` work as before.
