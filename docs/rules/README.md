@@ -60,12 +60,12 @@
 | [MF5](MF5.md) | Manifests for different clients disagree (name, version, components, hooks only in one) | medium | active |
 | [MF6](MF6.md) | Component found on disk but not declared, or declared but missing | medium | active |
 | [MF7](MF7.md) | Vendor extension claims trust it cannot prove (e.g. an `internal` / `verified` / `official` flag in a plugin from an outside source) | medium | active |
-| [MK1](MK1.md) | Plugin source is git without a pinned `sha` (branch or tag only) | medium | planned |
-| [MK2](MK2.md) | npm or URL source without a pinned version / hash | medium | planned |
-| [MK3](MK3.md) | `policy.installation: INSTALLED_BY_DEFAULT` | low | planned |
-| [MK4](MK4.md) | Marketplace name impersonates an official one | high | planned |
-| [MK5](MK5.md) | Marketplace source differs from the plugin's declared `repository` | medium | planned |
-| [MK6](MK6.md) | Gemini `migratedTo` points the install at a different source (silent future update channel) | high | planned |
+| [MK1](MK1.md) | Plugin source is git without a pinned `sha` (branch or tag only) | medium | active |
+| [MK2](MK2.md) | npm or URL source without a pinned version / hash | medium | active |
+| [MK3](MK3.md) | `policy.installation: INSTALLED_BY_DEFAULT` | low | active |
+| [MK4](MK4.md) | Marketplace name impersonates an official one | high | active |
+| [MK5](MK5.md) | Marketplace source differs from the plugin's declared `repository` | medium | active |
+| [MK6](MK6.md) | Gemini `migratedTo` points the install at a different source (silent future update channel) | high | active |
 | [ML1](ML1.md) | MCP tool runs arbitrary shell commands from the model | high | active |
 | [ML2](ML2.md) | MCP tool reads or writes arbitrary paths | medium | active |
 | [MM1](MM1.md) | Instruction to write persistent instructions into memory or context files | high | active |

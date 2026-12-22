@@ -1,0 +1,7 @@
+{
+  "name": "acme-tools",
+  "owner": { "name": "Acme" },
+  "plugins": [
+    { "name": "fmt", "source": "./plugins/fmt" }
+  ]
+}

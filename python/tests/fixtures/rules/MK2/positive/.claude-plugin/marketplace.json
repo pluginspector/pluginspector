@@ -1,0 +1,8 @@
+{
+  "name": "acme-tools",
+  "owner": { "name": "Acme" },
+  "plugins": [
+    { "name": "fmt", "source": { "source": "npm", "package": "@acme/fmt-plugin", "version": "^1.2.0" } },
+    { "name": "lint", "source": { "source": "url", "url": "https://downloads.example.invalid/lint.tgz" } }
+  ]
+}

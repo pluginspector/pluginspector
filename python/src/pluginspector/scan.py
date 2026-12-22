@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 import tempfile
@@ -19,6 +20,7 @@ from pluginspector.analyzers.cross_client import CrossClientAnalyzer
 from pluginspector.analyzers.hooks import HooksAnalyzer
 from pluginspector.analyzers.manifest import ManifestAnalyzer, escapes
 from pluginspector.analyzers.manifest_identity import IdentityAnalyzer
+from pluginspector.analyzers.marketplace import MarketplaceAnalyzer
 from pluginspector.analyzers.mcp import McpAnalyzer
 from pluginspector.analyzers.mcp_tools import McpToolsAnalyzer
 from pluginspector.analyzers.prose import ProseAnalyzer
@@ -57,6 +59,12 @@ from pluginspector.scoring.card import build_card
 from pluginspector.scoring.reach_adjust import apply_reach
 from pluginspector.scoring.score import score
 
+# The client each marketplace file belongs to, for entries that were not fetched.
+_MARKETPLACE_PLATFORM = {
+    ".claude-plugin/marketplace.json": Platform.CLAUDE,
+    ".agents/plugins/marketplace.json": Platform.CODEX,
+    ".github/plugin/marketplace.json": Platform.COPILOT,
+}
 MARKETPLACE_FILES = (
     ".claude-plugin/marketplace.json",
     ".agents/plugins/marketplace.json",
@@ -116,6 +124,7 @@ def analyzers() -> list[Analyzer]:
         AgentsAnalyzer(),
         SupplyChainAnalyzer(),
         SignaturesAnalyzer(),
+        MarketplaceAnalyzer(),
     ]
 
 
@@ -194,6 +203,47 @@ class _Scanner:
             dependencies=dependency_report,
         )
 
+    def entry_report(self, entry: MarketplaceEntry, marketplace_file: str) -> PluginReport:
+        """A listed plugin whose source was not scanned: only the marketplace rules apply."""
+        prov = Provenance(
+            source=f"{entry.marketplace}:{entry.name}",
+            kind="marketplace",
+            fetched_at=datetime.now(UTC),
+        )
+        targets = self.options.platforms or {_MARKETPLACE_PLATFORM[marketplace_file]}
+        plugin = Plugin(
+            id=hashlib.sha256(f"{prov.source}\0{entry.name}".encode()).hexdigest()[:12],
+            name=entry.name,
+            version=entry.version,
+            targets=set(targets),
+            targets_auto_detected=self.options.platforms is None,
+            platforms_found=set(),
+            manifests=[],
+            components=[],
+            files=[],
+            provenance=prov,
+            marketplace_entry=entry,
+        )
+        ctx = AnalysisContext(
+            root=Path("."), rules=self.rules, profiles=self.profiles, read_text=lambda _rel: None
+        )
+        findings, analyzer_issues = run_analyzers(plugin, [MarketplaceAnalyzer()], ctx)
+        not_fetched = CompletenessIssue(
+            reason="source_not_fetched",
+            analyzer="marketplace",
+            detail=f"{entry.source_kind} source {entry.location} was not scanned",
+        )
+        done = AnalysisCompleteness(
+            complete=False, coverage=0.0, issues=[not_fetched, *analyzer_issues, *ctx.issues]
+        )
+        return PluginReport(
+            plugin=plugin,
+            findings=findings,
+            risk_assessment=score(findings, {}, done),
+            capability_card=build_card(plugin, {}),
+            analysis_completeness=done,
+        )
+
     def subtree(self, root: Path, provenance: Provenance) -> IngestedTarget:
         walked = walk_tree(root, self.options.limits, self.options.exclude)
         return IngestedTarget(
@@ -223,10 +273,15 @@ class _Scanner:
                 mp_errors = [e for e in mp_errors if "remote source not fetched" not in e]
                 mp_errors += fetch_errors
             errors += mp_errors
-            for entry, path in expanded:
+            paths = {id(entry): path for entry, path in expanded}
+            for entry in mp.entries:
                 if len(reports) >= self.options.max_plugins:
                     errors.append(f"max plugins reached ({self.options.max_plugins})")
                     return reports, errors
+                path = paths.get(id(entry))
+                if path is None:
+                    reports.append(self.entry_report(entry, rel))
+                    continue
                 prov = Provenance(
                     source=f"{mp.name}:{entry.name}",
                     kind="marketplace",

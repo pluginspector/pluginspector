@@ -533,7 +533,7 @@
   title: "Plugin source is git without a pinned `sha` (branch or tag only)"
   category: marketplace
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "Plugin source is git without a pinned `sha` (branch or tag only)"
@@ -545,7 +545,7 @@
   title: "npm or URL source without a pinned version / hash"
   category: marketplace
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "npm or URL source without a pinned version / hash"
@@ -557,7 +557,7 @@
   title: "`policy.installation: INSTALLED_BY_DEFAULT`"
   category: marketplace
   severity: low
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "`policy.installation: INSTALLED_BY_DEFAULT`"
@@ -569,7 +569,7 @@
   title: "Marketplace name impersonates an official one"
   category: marketplace
   severity: high
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "Marketplace name impersonates an official one"
@@ -581,7 +581,7 @@
   title: "Marketplace source differs from the plugin's declared `repository`"
   category: marketplace
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "Marketplace source differs from the plugin's declared `repository`"
@@ -593,7 +593,7 @@
   title: "Gemini `migratedTo` points the install at a different source (silent future update channel)"
   category: marketplace
   severity: high
-  status: planned
+  status: active
   platforms: all
   component_kinds: [marketplace]
   rationale: "Gemini `migratedTo` points the install at a different source (silent future update channel)"

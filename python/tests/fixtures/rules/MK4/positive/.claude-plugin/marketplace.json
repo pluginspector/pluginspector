@@ -1,0 +1,7 @@
+{
+  "name": "claude-plugins-oficial",
+  "owner": { "name": "Acme" },
+  "plugins": [
+    { "name": "fmt", "source": "./plugins/fmt" }
+  ]
+}

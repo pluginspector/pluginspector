@@ -145,9 +145,12 @@ def test_marketplace_root_expands(tmp_path: Path) -> None:
     r = run(str(FIX / "marketplaces" / "codex"), "--format", "json")
     doc = json.loads(r.stdout)
     names = [p["plugin"]["name"] for p in doc["plugins"]]
-    assert names == ["x", "x"]
+    assert names == ["x", "x", "n"]  # "n" is listed but not fetched: reported, not scanned
     assert doc["plugins"][0]["plugin"]["marketplace_entry"]["name"] == "x"
     assert "n: remote source not fetched (use --follow-sources)" in doc["errors"]
+    unfetched = doc["plugins"][2]
+    assert unfetched["analysis_completeness"]["coverage"] == 0.0
+    assert unfetched["risk_assessment"]["verdict"] != "SAFE"
 
 
 def test_error_message_is_sanitized(tmp_path: Path) -> None:

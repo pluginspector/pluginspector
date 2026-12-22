@@ -1,0 +1,7 @@
+{
+  "name": "acme-tools",
+  "owner": { "name": "Acme" },
+  "plugins": [
+    { "name": "fmt", "source": { "source": "github", "repo": "acme/fmt", "ref": "v1.2.0", "sha": "0123456789abcdef0123456789abcdef01234567" } }
+  ]
+}
