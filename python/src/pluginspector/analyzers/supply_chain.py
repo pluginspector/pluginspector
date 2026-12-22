@@ -1,0 +1,206 @@
+"""SU: supply-chain risk in a plugin's dependencies (typosquats, sources, registries, scripts)."""
+
+from __future__ import annotations
+
+import posixpath
+import re
+from collections.abc import Iterable, Iterator
+from functools import cache
+
+from pluginspector._paths import shared_dir
+from pluginspector.analyzers.base import make_finding
+from pluginspector.analyzers.context import AnalysisContext
+from pluginspector.deps.collect import Collected, collect
+from pluginspector.deps.npm import install_scripts
+from pluginspector.deps.python import normalize_pypi
+from pluginspector.models import Finding, Location, Plugin, Severity
+from pluginspector.utils.similarity import damerau_levenshtein, skeleton
+
+MIN_NAME = 5
+_FETCH_OR_EVAL = re.compile(
+    r"\b(curl|wget|iwr|invoke-webrequest|invoke-expression|iex|certutil|bitsadmin)\b"
+    r"|https?://|node\s+-e\b|\beval\b|base64",
+    re.I,
+)
+_BUILD_STEPS = re.compile(
+    r"^\s*(?:npm run \S+|yarn (?:run )?\S+|pnpm (?:run )?\S+|tsc\b.*|husky\b.*|node-gyp\b.*"
+    r"|prebuild-install\b.*|patch-package\b.*|ngcc\b.*|electron-builder install-app-deps)\s*$"
+)
+
+
+def dependencies_of(plugin: Plugin, ctx: AnalysisContext) -> Collected:
+    """The plugin's dependencies: collected by the scan, or here on first use."""
+    if ctx.dependencies is None:
+        ctx.dependencies = collect(plugin, ctx.read_text)
+    return ctx.dependencies
+
+
+def _norm(ecosystem: str, name: str) -> str:
+    return normalize_pypi(name) if ecosystem == "PyPI" else name.lower()
+
+
+@cache
+def _top(ecosystem: str) -> tuple[frozenset[str], dict[str, list[str]]]:
+    """Protected names and a one-deletion index of their skeletons."""
+    filename = "top_npm.txt" if ecosystem == "npm" else "top_pypi.txt"
+    lines = (shared_dir() / "data" / filename).read_text(encoding="utf-8").splitlines()
+    names = [ln.strip() for ln in lines if ln.strip() and not ln.startswith("#")]
+    if ecosystem == "npm":
+        known = (shared_dir() / "data" / "known_mcp_servers.txt").read_text(encoding="utf-8")
+        for line in known.splitlines():
+            if line and not line.startswith("#") and "\t" in line:
+                names += [p for p in line.split("\t", 1)[1].split(",") if p.startswith("@")]
+    protected = frozenset(_norm(ecosystem, n) for n in names)
+    index: dict[str, list[str]] = {}
+    for name in protected:
+        for key in _deletes(skeleton(name)):
+            index.setdefault(key, []).append(name)
+    return protected, index
+
+
+def _deletes(s: str) -> set[str]:
+    return {s} | {s[:i] + s[i + 1 :] for i in range(len(s))}
+
+
+def _neighbours(a: str, b: str) -> bool:
+    """`react` and `react-dom`: one name extends the other at a separator."""
+    short, long = sorted((a, b), key=len)
+    if not long.startswith(short) and not long.endswith(short):
+        return False
+    rest = long[len(short) :] if long.startswith(short) else long[: -len(short)]
+    return rest[:1] in "-_./" or rest[-1:] in "-_./"
+
+
+def typosquat_target(ecosystem: str, name: str) -> str | None:
+    """The popular package ``name`` imitates (one edit or look-alike characters), if any."""
+    norm = _norm(ecosystem, name)
+    if len(norm.rpartition("/")[2]) < MIN_NAME:
+        return None
+    protected, index = _top(ecosystem)
+    if norm in protected:
+        return None
+    sk = skeleton(norm)
+    candidates = {c for key in _deletes(sk) for c in index.get(key, [])}
+    for cand in sorted(candidates):
+        if _neighbours(norm, cand):
+            continue
+        if skeleton(cand) == sk or damerau_levenshtein(sk, skeleton(cand)) <= 1:
+            return cand
+    return None
+
+
+class SupplyChainAnalyzer:
+    name = "supply_chain"
+    rule_ids: tuple[str, ...] = ("SU2", "SU3", "SU4", "SU5", "SU6", "SU7")
+
+    def run(self, plugin: Plugin, ctx: AnalysisContext) -> Iterable[Finding]:
+        deps = dependencies_of(plugin, ctx)
+        ctx.issues.extend(i for i in deps.issues if i not in ctx.issues)
+        yield from self._su2_su3(deps, ctx)
+        yield from self._su4(deps, ctx)
+        yield from self._su5(deps, ctx)
+        yield from self._su6(deps, ctx)
+        yield from self._su7(deps, ctx)
+
+    def _su2_su3(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
+        flagged: set[tuple[str, str, str]] = set()
+        for d in deps.dependencies:
+            loc = Location(path=d.declared_in)
+            if d.source == "registry":
+                target = typosquat_target(d.ecosystem, d.name)
+                if target and (d.name, target, d.declared_in) not in flagged:
+                    flagged.add((d.name, target, d.declared_in))
+                    yield make_finding(
+                        ctx.rules["SU2"],
+                        message=f"{d.ecosystem} package {d.name} looks like the popular "
+                        f"package {target}",
+                        component=None,
+                        location=loc,
+                        evidence=d.name,
+                    )
+            elif d.source in ("git", "url"):
+                yield make_finding(
+                    ctx.rules["SU3"],
+                    message=f"{d.name} is installed from {d.source} ({d.location}), "
+                    "not from the package registry",
+                    component=None,
+                    location=loc,
+                    evidence=d.location,
+                )
+
+    def _su4(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
+        for o in deps.overrides:
+            scoped = o.setting.startswith("@")
+            if o.extra:
+                message = (
+                    f"{o.declared_in} adds the extra index {o.url}: packages can be taken from "
+                    "it instead of the public index (dependency confusion)"
+                )
+            else:
+                what = f"{o.setting} " if scoped else ""
+                message = f"{o.declared_in} sends {what}{o.ecosystem} installs to {o.url}"
+            yield make_finding(
+                ctx.rules["SU4"],
+                message=message,
+                component=None,
+                location=Location(path=o.declared_in),
+                evidence=f"{o.setting}={o.url}",
+                severity=Severity.MEDIUM if o.extra or scoped else None,
+            )
+
+    def _su5(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
+        for path in sorted(deps.manifests):
+            if posixpath.basename(path) != "package.json":
+                continue
+            text = ctx.read_text(path) or ""
+            for hook, command in install_scripts(text).items():
+                if _FETCH_OR_EVAL.search(command):
+                    severity = Severity.HIGH
+                elif _BUILD_STEPS.match(command):
+                    severity = Severity.LOW
+                else:
+                    severity = Severity.MEDIUM
+                yield make_finding(
+                    ctx.rules["SU5"],
+                    message=f"npm runs the {hook} script when this package is installed",
+                    component=None,
+                    location=Location(path=path),
+                    evidence=f"{hook}: {command}",
+                    severity=severity,
+                )
+
+    def _su6(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
+        by_lock: dict[str, list[str]] = {}
+        for d in deps.dependencies:
+            if d.install_script and d.declared_in in deps.lockfiles:
+                by_lock.setdefault(d.declared_in, []).append(f"{d.name}@{d.version}")
+        for lock, names in sorted(by_lock.items()):
+            shown = ", ".join(sorted(names)[:10]) + (" …" if len(names) > 10 else "")
+            yield make_finding(
+                ctx.rules["SU6"],
+                message=f"{len(names)} locked dependencies run install scripts: {shown}",
+                component=None,
+                location=Location(path=lock),
+                evidence=shown,
+            )
+
+    def _su7(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
+        lock_dirs = {posixpath.dirname(p) for p in deps.lockfiles}
+        for path in sorted(deps.manifests):
+            if posixpath.dirname(path) in lock_dirs:
+                continue
+            ranged = [
+                d
+                for d in deps.dependencies
+                if d.declared_in == path and d.source == "registry" and d.version is None
+            ]
+            if ranged:
+                names = ", ".join(sorted({d.name for d in ranged})[:10])
+                yield make_finding(
+                    ctx.rules["SU7"],
+                    message=f"{path} allows version ranges and has no lockfile next to it: "
+                    f"each install can pick different versions ({names})",
+                    component=None,
+                    location=Location(path=path),
+                    evidence=names,
+                )

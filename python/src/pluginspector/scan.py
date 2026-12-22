@@ -22,6 +22,7 @@ from pluginspector.analyzers.mcp_tools import McpToolsAnalyzer
 from pluginspector.analyzers.prose import ProseAnalyzer
 from pluginspector.analyzers.runner import run_analyzers
 from pluginspector.analyzers.secrets import SecretsAnalyzer
+from pluginspector.analyzers.supply_chain import SupplyChainAnalyzer
 from pluginspector.analyzers.unicode import UnicodeAnalyzer
 from pluginspector.code.summaries import summaries_for
 from pluginspector.ingest.errors import IngestError, NoPluginFound
@@ -84,6 +85,7 @@ def analyzers() -> list[Analyzer]:
         McpAnalyzer(),
         McpToolsAnalyzer(),
         AgentsAnalyzer(),
+        SupplyChainAnalyzer(),
     ]
 
 

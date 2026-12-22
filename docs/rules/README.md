@@ -91,6 +91,14 @@
 | [SE2](SE2.md) | Private key in the plugin | critical | active |
 | [SE3](SE3.md) | High-entropy value assigned to a secret-like name | medium | active |
 | [SL1](SL1.md) | Instruction to reveal the system prompt | medium | active |
+| [SU1](SU1.md) | Dependency has a known vulnerability | high | planned |
+| [SU2](SU2.md) | Dependency name looks like a popular package (typosquat) | high | active |
+| [SU3](SU3.md) | Dependency comes from git or a URL instead of a registry | medium | active |
+| [SU4](SU4.md) | Package registry or index redirected to another host | high | active |
+| [SU5](SU5.md) | Package runs a lifecycle script on install | high | active |
+| [SU6](SU6.md) | A locked dependency runs an install script | low | active |
+| [SU7](SU7.md) | Dependency ranges with no lockfile | low | active |
+| [SU8](SU8.md) | Code inside a dependency package matches a rule | high | planned |
 | [TF1](TF1.md) | Environment variables or credential files sent over the network | critical | active |
 | [TF2](TF2.md) | Tool input or stdin flows into a shell or eval | high | active |
 | [TF3](TF3.md) | Files outside the plugin folder sent over the network | high | active |
