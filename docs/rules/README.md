@@ -90,6 +90,7 @@
 | [SE1](SE1.md) | Hardcoded secret (known token format) | high | active |
 | [SE2](SE2.md) | Private key in the plugin | critical | active |
 | [SE3](SE3.md) | High-entropy value assigned to a secret-like name | medium | active |
+| [SG1](SG1.md) | File matches a malware signature | high | active |
 | [SL1](SL1.md) | Instruction to reveal the system prompt | medium | active |
 | [SU1](SU1.md) | Dependency has a known vulnerability | high | active |
 | [SU2](SU2.md) | Dependency name looks like a popular package (typosquat) | high | active |

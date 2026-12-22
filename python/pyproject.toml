@@ -15,6 +15,7 @@ dependencies = [
     "tree-sitter-bash>=0.23",
     "tree-sitter-javascript>=0.23",
     "tree-sitter-typescript>=0.23",
+    "yara-python>=4.5",
 ]
 
 keywords = ["security", "scanner", "ai-agents", "plugins", "mcp", "claude-code", "codex", "gemini-cli", "copilot", "prompt-injection"]
@@ -77,6 +78,10 @@ ignore = ["S101"]
 strict = true
 python_version = "3.12"
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["yara"]  # yara-python ships no type stubs
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
