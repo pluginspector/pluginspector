@@ -229,6 +229,26 @@ class Finding(BaseModel):
     fingerprint: str
 
 
+class Dependency(BaseModel):
+    """A package a plugin depends on, from a manifest, a lockfile or a launcher command."""
+
+    ecosystem: Literal["npm", "PyPI"]
+    name: str
+    version: str | None = None  # exact version, when known
+    requirement: str | None = None  # as declared, e.g. "^1.2.0"
+    source: Literal["registry", "git", "url", "path"] = "registry"
+    location: str | None = None  # URL or path when not from a registry
+    declared_in: str
+    direct: bool = True
+    dev: bool = False
+    install_script: bool = False
+    integrity: str | None = None  # npm SRI string, or "sha256:<hex>"
+
+    @property
+    def key(self) -> str:
+        return f"{self.ecosystem}:{self.name}@{self.version}"
+
+
 class CompletenessIssue(BaseModel):
     reason: str
     path: str | None = None
