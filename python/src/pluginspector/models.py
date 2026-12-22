@@ -249,6 +249,17 @@ class Dependency(BaseModel):
         return f"{self.ecosystem}:{self.name}@{self.version}"
 
 
+class Vulnerability(BaseModel):
+    """A published advisory (OSV) that affects a dependency's exact version."""
+
+    id: str
+    aliases: list[str] = []
+    summary: str = ""
+    severity: Severity
+    fixed: list[str] = []
+    url: str
+
+
 class CompletenessIssue(BaseModel):
     reason: str
     path: str | None = None
