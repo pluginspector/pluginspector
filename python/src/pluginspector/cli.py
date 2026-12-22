@@ -180,7 +180,7 @@ def scan(
     no_llm: bool,
     max_file_bytes: int | None,
 ) -> None:
-    """Scan a plugin folder, file, archive, git URL or marketplace."""
+    """Scan a plugin folder, file, archive, git URL, marketplace, or npm:/pypi: package."""
     limits = IngestLimits(max_file_bytes=max_file_bytes) if max_file_bytes else IngestLimits()
     options = ScanOptions(
         platforms=platforms,

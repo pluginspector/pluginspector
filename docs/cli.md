@@ -19,7 +19,9 @@ pluginspector scan [OPTIONS] TARGET
 ```
 
 `TARGET` is a folder, a single file, an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git
-URL (`https://host/owner/repo`, optionally `#ref`), or a marketplace repository.
+URL (`https://host/owner/repo`, optionally `#ref`), a marketplace repository, or a published
+package: `npm:<name>[@<version>]` or `pypi:<name>[==<version>]` (needs `--online`; the archive
+is checked against the registry's digest and unpacked, never installed or run).
 
 | Option | Meaning |
 |---|---|
@@ -30,7 +32,7 @@ URL (`https://host/owner/repo`, optionally `#ref`), or a marketplace repository.
 | `--recursive` | Treat each subdirectory of `TARGET` as one plugin. |
 | `--max-plugins N` | Stop after N plugins (marketplaces, `--recursive`). Default 100. |
 | `--exclude GLOB` | Skip matching paths. Repeatable. |
-| `--follow-sources` | Clone the remote repositories a marketplace lists. Off by default: remote sources are listed, not fetched. |
+| `--follow-sources` | Clone the remote repositories a marketplace lists (and, with `--online`, download its npm sources). Off by default: remote sources are listed and checked for pinning, not fetched. |
 | `--online` | Look the plugin's pinned dependencies up in [OSV.dev](https://osv.dev) for known vulnerabilities (rule SU1). Sends package names and versions only; advisories are cached for 24 hours. Without it, dependencies are listed in the report but not checked. |
 | `--osv-db PATH` | Use an offline OSV snapshot instead of OSV.dev: a folder with `npm/all.zip` and `PyPI/all.zip` as published at `https://osv-vulnerabilities.storage.googleapis.com/<ecosystem>/all.zip` (or those zips extracted to `<ecosystem>/*.json`). Default: `PLUGINSPECTOR_OSV_DB_PATH`. |
 | `--fail-on SEVERITY` | Exit 1 if any active finding is at or above `low`, `medium`, `high` or `critical`. |

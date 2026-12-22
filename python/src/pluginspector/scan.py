@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -36,6 +37,7 @@ from pluginspector.ingest.errors import IngestError, NoPluginFound
 from pluginspector.ingest.git import Runner, clone
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.ingest.local import walk_tree
+from pluginspector.ingest.packages import PackageRef, fetch_package
 from pluginspector.ingest.target import IngestedTarget, ingest_target, list_children
 from pluginspector.ir.build import build_plugin
 from pluginspector.ir.marketplace import Marketplace, expand_marketplace, parse_marketplace
@@ -303,6 +305,21 @@ class _Scanner:
         for e in mp.entries:
             if e.source_kind == "local":
                 continue
+            # The entry name comes from the marketplace file: never let it shape a path.
+            dest = workdir / "sources" / f"{len(fetched)}-{_SAFE_DIR.sub('_', e.name)[:64]}"
+            if e.source_kind == "npm":
+                if not self.options.online:
+                    errors.append(f"{e.name}: npm sources need --online")
+                    continue
+                try:
+                    fetch_package(
+                        PackageRef("npm", e.location, e.version), dest, self.options.limits
+                    )
+                except IngestError as exc:
+                    errors.append(f"{e.name}: {exc}")
+                    continue
+                fetched.append((e, dest))
+                continue
             remote = _remote(e)
             if remote is None:
                 errors.append(f"{e.name}: {e.source_kind} sources are not supported yet")
@@ -311,7 +328,6 @@ class _Scanner:
             if sub and escapes(sub):
                 errors.append(f"{e.name}: source path escapes the repository")
                 continue
-            dest = workdir / "sources" / f"{len(fetched)}-{e.name}"
             try:
                 clone(url, e.sha or e.ref, dest, runner=self.runner)
             except IngestError as exc:
@@ -319,6 +335,9 @@ class _Scanner:
                 continue
             fetched.append((e, dest / sub if sub else dest))
         return fetched, errors
+
+
+_SAFE_DIR = re.compile(r"[^A-Za-z0-9._-]|^\.+")
 
 
 def _remote(e: MarketplaceEntry) -> tuple[str, str] | None:
@@ -338,7 +357,9 @@ def scan_target(spec: str, options: ScanOptions, runner: Runner = subprocess.run
     scanner = _Scanner(options, runner)
     with tempfile.TemporaryDirectory(prefix="pluginspector-") as tmp:
         workdir = Path(tmp)
-        target = ingest_target(spec, workdir, options.limits, options.exclude, runner)
+        target = ingest_target(
+            spec, workdir, options.limits, options.exclude, runner, online=options.online
+        )
         reports: list[PluginReport] = []
         errors: list[str] = []
         mp = scanner.marketplace(target.root, workdir)

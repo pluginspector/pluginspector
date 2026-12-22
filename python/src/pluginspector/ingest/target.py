@@ -1,4 +1,4 @@
-"""Resolve any target spec (dir, file, archive, git URL) into a local tree."""
+"""Resolve any target spec (dir, file, archive, git URL, npm/PyPI package) into a local tree."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.git import Runner, clone, parse_git_spec
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.ingest.local import walk_tree
+from pluginspector.ingest.packages import fetch_package, parse_package_spec
 from pluginspector.models import CompletenessIssue, FileEntry, Provenance
 
 
@@ -35,10 +36,19 @@ def ingest_target(
     limits: IngestLimits = IngestLimits(),
     exclude: Sequence[str] = (),
     runner: Runner = subprocess.run,
+    online: bool = False,
 ) -> IngestedTarget:
     path = Path(spec)
     issues: list[CompletenessIssue] = []
-    if path.is_dir():
+    package = parse_package_spec(spec) if spec.startswith(("npm:", "pypi:")) else None
+    if spec.startswith(("npm:", "pypi:")) and not path.exists():
+        if package is None:
+            raise IngestError(f"not a valid package spec: {spec}")
+        if not online:
+            raise IngestError("npm: and pypi: targets need --online")
+        root = workdir / "package"
+        prov, issues = fetch_package(package, root, limits)
+    elif path.is_dir():
         root, prov = path, Provenance(source=spec, kind="dir", fetched_at=_now())
     elif path.is_file() and is_archive(path):
         root = workdir / "extract"
