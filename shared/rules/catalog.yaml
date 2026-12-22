@@ -605,13 +605,13 @@
   title: "`.app.json` maps to an unknown or mismatched app ID"
   category: app
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: [app]
-  rationale: "`.app.json` maps to an unknown or mismatched app ID"
-  remediation: ""
-  owasp: []
-  references: []
+  rationale: "Codex connects the plugin to the app this id names. An id that is malformed, that differs from the official id for a well-known app name, or that does not match its own app key can quietly connect the plugin to a different app than the one it claims."
+  remediation: "Use the app id published for that app (see the official openai/plugins marketplace), or rename the app key so it does not claim to be a well-known app."
+  owasp: [LLM03:2025]
+  references: ["https://github.com/openai/plugins"]
 
 - id: UP1
   title: "New hook added, or hook event / matcher widened"

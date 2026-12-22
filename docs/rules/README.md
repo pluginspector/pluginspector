@@ -7,7 +7,7 @@
 | [AG1](AG1.md) | Subagent has all / wildcard tools | medium | active |
 | [AG2](AG2.md) | Subagent or mode bypasses permissions | critical | active |
 | [AG3](AG3.md) | Description triggers on everything ("use proactively for every task") | medium | active |
-| [AP1](AP1.md) | `.app.json` maps to an unknown or mismatched app ID | medium | planned |
+| [AP1](AP1.md) | `.app.json` maps to an unknown or mismatched app ID | medium | active |
 | [AY1](AY1.md) | Destructive action without confirmation | high | active |
 | [AY2](AY2.md) | Unbounded autonomy | medium | active |
 | [BM1](BM1.md) | Mode grants `command` + `edit` with no `fileRegex` restriction | medium | active |

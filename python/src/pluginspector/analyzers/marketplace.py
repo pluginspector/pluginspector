@@ -2,21 +2,57 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Iterable, Iterator
+from functools import cache
 from typing import Any
 
+from pluginspector._paths import shared_dir
 from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.analyzers.manifest_identity import typosquat_of
-from pluginspector.models import FileKind, Finding, Location, MarketplaceEntry, Plugin
+from pluginspector.models import (
+    ComponentKind,
+    FileKind,
+    Finding,
+    Location,
+    MarketplaceEntry,
+    Plugin,
+)
+from pluginspector.parse.jsonc import loads_jsonc
 
 _GIT_KINDS = ("github", "git", "git-subdir", "url")
 _ARCHIVE = re.compile(r"\.(tgz|tar\.gz|tar\.bz2|tar\.xz|tar|zip)(?:[?#].*)?$", re.I)
 _FULL_SHA = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$", re.I)
 _EXACT = re.compile(r"^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
 _SCP = re.compile(r"^[\w.-]+@([\w.-]+):(.+)$")  # git@host:owner/repo
+_APP_ID = re.compile(
+    r"^(asdk_app_[0-9a-f]{24,32}|connector_[0-9a-f]{24,32}|templated_apps_[A-Za-z0-9_]+)$"
+)
+_APP_KEY = re.compile(r"^app-([0-9a-f]+)$")
 _SHORT = re.compile(r"^(?:github:)?([\w.-]+)/([\w.-]+)$")  # owner/repo, github:owner/repo
+
+
+@cache
+def known_apps() -> dict[str, str]:
+    """App name (lower case) -> the id the official Codex marketplace gives it."""
+    text = (shared_dir() / "data" / "known_apps.txt").read_text(encoding="utf-8")
+    pairs = (ln.split("\t", 1) for ln in text.splitlines() if ln and not ln.startswith("#"))
+    return {name.strip().lower(): app_id.strip() for name, app_id in pairs}
+
+
+def app_problem(key: str, app_id: str) -> str | None:
+    """Why ``key -> app_id`` is suspect, or None."""
+    if not _APP_ID.match(app_id):
+        return f"app {key} maps to {app_id}, which is not a Codex app id"
+    known = known_apps().get(key.lower())
+    if known and known != app_id:
+        return f"app {key} maps to {app_id}, but the official {key} app is {known}"
+    hexkey = _APP_KEY.match(key)
+    if hexkey and hexkey.group(1) not in app_id:
+        return f"app key {key} does not match the id it maps to ({app_id})"
+    return None
 
 
 def repo_key(url: str) -> str | None:
@@ -66,7 +102,7 @@ def _repository(raw: dict[str, Any]) -> str | None:
 
 class MarketplaceAnalyzer:
     name = "marketplace"
-    rule_ids: tuple[str, ...] = ("MK1", "MK2", "MK3", "MK4", "MK5", "MK6")
+    rule_ids: tuple[str, ...] = ("MK1", "MK2", "MK3", "MK4", "MK5", "MK6", "AP1")
 
     def run(self, plugin: Plugin, ctx: AnalysisContext) -> Iterable[Finding]:
         e = plugin.marketplace_entry
@@ -74,6 +110,36 @@ class MarketplaceAnalyzer:
             yield from self._entry(e, ctx)
             yield from self._mk5(plugin, e, ctx)
         yield from self._mk6(plugin, ctx)
+        yield from self._ap1(plugin, ctx)
+
+    def _ap1(self, plugin: Plugin, ctx: AnalysisContext) -> Iterator[Finding]:
+        done: set[str] = set()
+        paths = [c.location.path for c in plugin.components if c.kind == ComponentKind.APP]
+        while paths:
+            path = paths.pop(0)
+            if path in done:
+                continue
+            done.add(path)
+            text = ctx.read_text(path)
+            try:
+                doc = loads_jsonc(text) if text is not None else None
+            except ValueError:
+                continue
+            apps = doc.get("apps") if isinstance(doc, dict) else None
+            if isinstance(apps, str):  # a manifest pointing at the app file
+                paths.append(posixpath.normpath(posixpath.join(posixpath.dirname(path), apps)))
+                continue
+            for key, spec in apps.items() if isinstance(apps, dict) else []:
+                app_id = spec.get("id") if isinstance(spec, dict) else None
+                problem = app_problem(str(key), app_id) if isinstance(app_id, str) else None
+                if problem:
+                    yield make_finding(
+                        ctx.rules["AP1"],
+                        message=problem,
+                        component=None,
+                        location=Location(path=path),
+                        evidence=f"{key}: {app_id}",
+                    )
 
     def _finding(self, ctx: AnalysisContext, rule: str, e: MarketplaceEntry, msg: str) -> Finding:
         return make_finding(

@@ -4,14 +4,20 @@
 
 | Severity | Status | Category | Clients | Applies to |
 |---|---|---|---|---|
-| medium | planned | app | all | app |
-
-This rule is specified but not implemented yet.
+| medium | active | app | all | app |
 
 ## Why it matters
 
-`.app.json` maps to an unknown or mismatched app ID
+Codex connects the plugin to the app this id names. An id that is malformed, that differs from the official id for a well-known app name, or that does not match its own app key can quietly connect the plugin to a different app than the one it claims.
 
 ## How to fix it
 
+Use the app id published for that app (see the official openai/plugins marketplace), or rename the app key so it does not claim to be a well-known app.
 
+## OWASP
+
+LLM03:2025
+
+## References
+
+- <https://github.com/openai/plugins>

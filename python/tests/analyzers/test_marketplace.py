@@ -122,3 +122,50 @@ def test_mk6_same_repo_as_provenance_is_clean(tmp_path: Path) -> None:
     )
     report = scan_target("https://github.com/O/R.git", ScanOptions(), runner=CopyRunner(root))
     assert findings(report, "MK6") == []
+
+
+def _codex_app(tmp_path: Path, apps: dict[str, Any]) -> Report:
+    root = tmp_path / "plugin"
+    (root / ".codex-plugin").mkdir(parents=True)
+    manifest = {"name": "p", "version": "1.0.0", "description": "d", "apps": "./.app.json"}
+    (root / ".codex-plugin" / "plugin.json").write_text(json.dumps(manifest))
+    (root / ".app.json").write_text(json.dumps({"apps": apps}))
+    return scan_target(str(root), ScanOptions())
+
+
+@pytest.mark.parametrize("polarity", ["positive", "negative"])
+def test_ap1_fixture(polarity: str) -> None:
+    hits = findings(scan_target(str(FIX / "AP1" / polarity), ScanOptions()), "AP1")
+    assert bool(hits) == (polarity == "positive"), [f.message for f in hits]
+
+
+def test_ap1_unknown_id_format(tmp_path: Path) -> None:
+    [f] = findings(_codex_app(tmp_path, {"helper": {"id": "app_from_somewhere"}}), "AP1")
+    assert "app_from_somewhere" in f.message
+    assert f.location is not None and f.location.path == ".app.json"
+
+
+def test_ap1_known_name_wrong_id(tmp_path: Path) -> None:
+    report = _codex_app(tmp_path, {"github": {"id": "asdk_app_" + "a" * 32}})
+    [f] = findings(report, "AP1")
+    assert "github" in f.message and "connector_76869538009648d5b282a4bb21c3d157" in f.message
+
+
+def test_ap1_app_key_hex_mismatch(tmp_path: Path) -> None:
+    good = "6a3293e129088191abf0875820e839da"
+    assert (
+        findings(_codex_app(tmp_path / "a", {f"app-{good}": {"id": f"asdk_app_{good}"}}), "AP1")
+        == []
+    )
+    bad = _codex_app(tmp_path / "b", {f"app-{good}": {"id": "asdk_app_" + "b" * 32}})
+    assert len(findings(bad, "AP1")) == 1
+
+
+@pytest.mark.corpus
+def test_ap1_official_corpus_clean() -> None:
+    root = Path(__file__).resolve().parents[1] / "corpus" / ".cache" / "openai__plugins" / "plugins"
+    if not root.is_dir():
+        pytest.skip("corpus snapshot not fetched")
+    for app in sorted(root.glob("*/.app.json")):
+        report = scan_target(str(app.parent), ScanOptions())
+        assert findings(report, "AP1") == [], app.parent.name
