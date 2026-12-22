@@ -13,7 +13,11 @@ A release is one tag, `v<version>`. Pushing it runs `.github/workflows/release.y
 5. publishes to PyPI with trusted publishing (no token in the repository);
 6. publishes the npm launcher with provenance, unless that version is already on npm.
 
-The npm launcher downloads its binary from the GitHub Release, so npm always goes last.
+The GitHub Release is created as soon as the Python package passes, and PyPI does not wait
+for the binaries. Each binary build attaches its own files when it finishes, and npm waits
+until every build has finished. If a build is cancelled (GitHub's macOS arm64 runners are
+often short), re-run just that job: it attaches its binary, and `SHA256SUMS` is rebuilt
+after it. Until then, `npx` users on that platform get the `uvx` fallback.
 
 ## One-time setup
 
@@ -129,8 +133,9 @@ A later tag of the same version is skipped by the workflow's npm job.
 
 - **Version mismatch:** fix the versions, delete the tag (`git push --delete origin v<version>`,
   `git tag -d v<version>`), tag again.
-- **A binary build failed:** re-run the failed job. Nothing has been published before
-  every binary exists.
+- **A binary build failed or was cancelled:** re-run just that job from the run page
+  ("Re-run failed jobs"). It attaches its files to the existing release and the
+  `checksums` job runs again. The GitHub Release and PyPI are not affected.
 - **Bad release on PyPI or npm:** versions cannot be reused. Yank it
   (`pypi.org` → Manage → Yank; `npm deprecate pluginspector@<version> "<reason>"`) and
   release a patch.

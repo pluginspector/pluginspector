@@ -49,7 +49,8 @@ First release: a static scanner that reads a plugin without running it.
 ### Distribution
 
 - PyPI: `uvx pluginspector`, `pipx install pluginspector`.
-- npm: `npx pluginspector` downloads a checksum-verified standalone binary.
+- npm: `npx pluginspector` downloads a checksum-verified standalone binary, and runs the
+  Python package through `uvx` on platforms without one.
 - Standalone binaries for macOS (arm64, x64), Linux (x64, arm64) and Windows (x64), each
   with a `.sha256` and a Sigstore bundle.
 

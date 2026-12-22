@@ -15,8 +15,12 @@ checks its SHA-256 against the published `.sha256` file, caches it in
 `~/.cache/pluginspector/<version>/` (or `$XDG_CACHE_HOME/pluginspector/<version>/`) and runs
 it with your arguments. The binary's exit code is passed through.
 
-Prebuilt binaries: macOS (arm64, x64), Linux (x64, arm64), Windows (x64). On anything
-else, install the Python package: `pipx install pluginspector`.
+Prebuilt binaries: macOS (arm64, x64), Linux (x64, arm64), Windows (x64). If there is no
+binary for your platform, or the release does not have it yet, the launcher runs the same
+version of the Python package with [uv](https://docs.astral.sh/uv/) instead
+(`uvx --from pluginspector==<version> pluginspector …`). Without uv it tells you how to
+install it, or to use `pipx install pluginspector`. A checksum or signature failure is
+never a reason to fall back: it stops with an error.
 
 ## Signature check
 
