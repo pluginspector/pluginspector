@@ -17,6 +17,7 @@ retired keeps its ID and is marked as such in the catalog.
 - Releases publish to PyPI and GitHub without waiting for the standalone binaries; each
   binary attaches itself to the release when its build finishes, and `SHA256SUMS` is
   rebuilt from what is attached.
+- The release workflow can publish to npm with trusted publishing (no stored token).
 
 ## 0.1.0
 
