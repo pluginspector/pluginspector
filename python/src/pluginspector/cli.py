@@ -11,6 +11,7 @@ import click
 from rich.console import Console
 
 from pluginspector import __version__
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.exit import EXIT_ERROR, Gates, exit_code
 from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.limits import IngestLimits
@@ -22,7 +23,6 @@ from pluginspector.report.redact import redact
 from pluginspector.report.sanitize import clean
 from pluginspector.report.sarif import to_sarif
 from pluginspector.report.terminal import render_terminal
-from pluginspector.scan import ScanOptions, scan_target
 
 FORMATS = ("terminal", "json", "markdown", "sarif")
 _TEXT_FORMATS = {"json": to_json, "markdown": to_markdown, "sarif": to_sarif}

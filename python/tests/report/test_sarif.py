@@ -6,8 +6,8 @@ import pytest
 from click.testing import CliRunner
 
 from pluginspector.cli import main
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.report.sarif import to_sarif
-from pluginspector.scan import ScanOptions, scan_target
 
 TESTS = Path(__file__).resolve().parents[1]
 FIXTURES = TESTS / "fixtures"

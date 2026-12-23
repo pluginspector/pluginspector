@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.ingest.errors import NoPluginFound
 from pluginspector.models import Platform, PluginReport, Report, Severity, Verdict
-from pluginspector.scan import ScanOptions, scan_target
 
 from .conftest import REPOS
 

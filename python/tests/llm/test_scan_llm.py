@@ -3,10 +3,10 @@ from pathlib import Path
 from typing import Any
 
 from llm.fakes import ScriptedProvider
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.llm.config import LlmOptions
 from pluginspector.models import Verdict
 from pluginspector.report.json_report import to_json
-from pluginspector.scan import ScanOptions, scan_target
 
 ROOT = Path(__file__).resolve().parents[1]
 PROSE = ROOT / "corpus" / "synthetic" / "prose-injection"

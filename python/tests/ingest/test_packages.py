@@ -11,11 +11,11 @@ from typing import IO, Any
 import pytest
 
 from pluginspector.deps import http
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.ingest.packages import PackageRef, fetch_package, parse_package_spec
 from pluginspector.ingest.target import ingest_target
-from pluginspector.scan import ScanOptions, scan_target
 
 MANIFEST = json.dumps({"name": "demo", "version": "1.2.3", "description": "A demo plugin."})
 

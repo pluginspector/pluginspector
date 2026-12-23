@@ -38,7 +38,7 @@ from pluginspector.ingest.errors import NoPluginFound
 from pluginspector.llm.config import LlmOptions, options_from_cli
 from pluginspector.llm.stage import CONFIRMED_TAG, UNCONFIRMED_TAG
 from pluginspector.models import PluginReport, Verdict
-from pluginspector.scan import ScanOptions, scan_target
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.scoring.score import score
 
 REPO = Path(__file__).resolve().parent.parent

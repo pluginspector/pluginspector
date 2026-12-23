@@ -27,7 +27,7 @@ report ◀─ redact ◀─ card ◀─ score ◀─ apply_reach ◀─ analyzer
 | card | `scoring/card.py` | The capability card, from components and code summaries. |
 | report | `report/` | Builds the `Report`, masks secrets (`redact.py`), cleans untrusted text (`sanitize.py`), renders terminal, JSON, Markdown and SARIF. |
 
-With `--inspect-dependencies`, `scan.py` downloads each pinned dependency in the parent
+With `--inspect-dependencies`, `engine.py` downloads each pinned dependency in the parent
 process and hands the archives to one worker (`ingest/isolate.py`, the hidden command
 `_inspect-worker`). Before it reads anything the worker installs an audit hook that refuses
 sockets, child processes and native library loading, and moves into a network namespace on
@@ -35,7 +35,7 @@ Linux when the kernel allows it; on macOS the parent also runs it under `sandbox
 (`shared/sandbox/macos.sb`). The worker unpacks each archive and runs the code, secrets and
 signature analyzers on it; the parent turns what they find into SU8.
 
-With `--llm-provider`, `scan.py` hands each plugin's findings, capability card and files to
+With `--llm-provider`, `engine.py` hands each plugin's findings, capability card and files to
 `llm/stage.py` after the analyzers and scores the result twice: once statically, once with
 the review applied (`scoring/score.py` `apply_llm_floor` keeps a non-SAFE verdict from
 becoming SAFE). The `llm/` package:
@@ -52,7 +52,7 @@ becoming SAFE). The `llm/` package:
 
 Prompts live in `shared/llm/prompts/`.
 
-`scan.py` wires the stages together; `cli.py` is the click front end; `exit.py` turns a
+`engine.py` wires the stages together; `cli.py` is the click front end; `exit.py` turns a
 report and the gates into an exit code. `models.py` holds every pydantic model; the JSON
 schema in `shared/schema/` is generated from it (`make schema`).
 

@@ -55,7 +55,7 @@ def test_platform_sets_serialize_in_a_fixed_order() -> None:
 
     fixture = Path(__file__).resolve().parent / "fixtures" / "plugins" / "multi-client"
     code = (
-        "import json,sys;from pluginspector.scan import ScanOptions,scan_target;"
+        "import json,sys;from pluginspector.engine import ScanOptions,scan_target;"
         "p=scan_target(sys.argv[1],ScanOptions()).plugins[0].plugin;"
         "print(json.dumps(p.model_dump(mode='json')['targets']),"
         "json.dumps(p.model_dump(mode='json')['platforms_found']))"

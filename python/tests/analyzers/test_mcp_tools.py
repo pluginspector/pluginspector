@@ -7,7 +7,7 @@ import pytest
 from pluginspector.analyzers.code import CodeAnalyzer
 from pluginspector.analyzers.mcp_tools import McpToolsAnalyzer
 from pluginspector.analyzers.prose import ProseAnalyzer
-from pluginspector.scan import ScanOptions, scan_target
+from pluginspector.engine import ScanOptions, scan_target
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "rules"
 RULES = ["MT1", "MT2", "MT3", "ML1", "ML2"]

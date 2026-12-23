@@ -144,6 +144,7 @@ def inspect_package(entry: dict[str, str], limits: IngestLimits) -> dict[str, An
     from pluginspector.analyzers.runner import run_analyzers
     from pluginspector.analyzers.secrets import SecretsAnalyzer
     from pluginspector.analyzers.signatures import SignaturesAnalyzer
+    from pluginspector.engine import _reader
     from pluginspector.ingest.errors import NoPluginFound
     from pluginspector.ingest.local import walk_tree
     from pluginspector.ingest.packages import unpack
@@ -152,7 +153,6 @@ def inspect_package(entry: dict[str, str], limits: IngestLimits) -> dict[str, An
     from pluginspector.models import CompletenessIssue, Finding, Platform, Provenance
     from pluginspector.reach.profiles import load_profiles
     from pluginspector.rules.registry import load_rules
-    from pluginspector.scan import _reader
 
     def failed(detail: str) -> dict[str, Any]:
         issue = CompletenessIssue(
@@ -205,9 +205,9 @@ def worker_main(stdin: TextIO, stdout: TextIO) -> None:
     import pluginspector.analyzers.code  # noqa: F401
     import pluginspector.analyzers.secrets  # noqa: F401
     import pluginspector.analyzers.signatures  # noqa: F401
+    import pluginspector.engine  # noqa: F401
     import pluginspector.ingest.packages  # noqa: F401
     import pluginspector.ir.build  # noqa: F401
-    import pluginspector.scan  # noqa: F401
 
     isolation = install_guards(request.get("sandbox"))
     out: dict[str, Any] = {"isolation": isolation}

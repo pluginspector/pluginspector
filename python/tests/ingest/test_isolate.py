@@ -12,9 +12,9 @@ from typing import IO, Any
 import pytest
 
 from pluginspector.deps import http
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.ingest import isolate
 from pluginspector.ingest.limits import IngestLimits
-from pluginspector.scan import ScanOptions, scan_target
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "rules" / "SU8"
 
