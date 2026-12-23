@@ -5,7 +5,7 @@ CRITICAL finding, and exits 2 if it cannot run. Add `--fail-on high` (or `medium
 stricter, and `--fail-on-incomplete` if a partial scan should fail too.
 
 Pin the version you run, so a new rule never fails a build by surprise:
-`uvx pluginspector@0.4.0`.
+`uvx pluginspector@1.0.0`.
 
 ## GitHub Action
 
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: pluginspector/pluginspector/ts/packages/action@v0.4.0
+      - uses: pluginspector/pluginspector/ts/packages/action@v1.0.0
         with:
           platform: claude,codex
           fail-on: high
@@ -65,7 +65,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Scan
         run: >
-          uvx pluginspector@0.4.0 scan . --platform claude,codex
+          uvx pluginspector@1.0.0 scan . --platform claude,codex
           --fail-on high
           --report sarif=pluginspector.sarif
           --report markdown=pluginspector.md
@@ -82,7 +82,7 @@ jobs:
 
 Pin actions by commit SHA if your organization requires it.
 
-Without Python on the runner, use the npm launcher (`npx pluginspector@0.4.0 scan .`) or
+Without Python on the runner, use the npm launcher (`npx pluginspector@1.0.0 scan .`) or
 download the Linux binary from the release.
 
 ## Any CI with containers
@@ -93,13 +93,13 @@ runner:
 ```sh
 docker run --rm --read-only --network none --tmpfs /tmp \
   -v "$PWD:/scan:ro" -v "$PWD/reports:/out" \
-  ghcr.io/pluginspector/pluginspector:0.4.0 \
+  ghcr.io/pluginspector/pluginspector:1.0.0 \
   scan /scan --fail-on high --report sarif=/out/pluginspector.sarif
 ```
 
 The exit code is the gate (see the [CLI reference](cli.md)). The image runs as uid 10001;
 for `/out` to be writable on a Linux runner, add `--user "$(id -u):$(id -g)"`. In GitLab CI, set
-`image: ghcr.io/pluginspector/pluginspector:0.4.0` with `entrypoint: [""]` and run
+`image: ghcr.io/pluginspector/pluginspector:1.0.0` with `entrypoint: [""]` and run
 `pluginspector scan .`.
 
 ## GitLab CI
@@ -109,7 +109,7 @@ Markdown, JSON and SARIF reports as job artifacts:
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v0.4.0/ci/gitlab/pluginspector.gitlab-ci.yml
+  - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v1.0.0/ci/gitlab/pluginspector.gitlab-ci.yml
 
 pluginspector:
   variables:
@@ -124,7 +124,7 @@ The template is [`ci/gitlab/pluginspector.gitlab-ci.yml`](../ci/gitlab/pluginspe
 ```yaml
 repos:
   - repo: https://github.com/pluginspector/pluginspector
-    rev: v0.4.0
+    rev: v1.0.0
     hooks:
       - id: pluginspector
         args: [".", "--platform", "claude,codex", "--fail-on", "high"]
@@ -139,7 +139,7 @@ shim that depends on the released `pluginspector` of the same version.
 ```yaml
 language: python
 python: "3.12"
-install: pip install pluginspector==0.4.0
+install: pip install pluginspector==1.0.0
 script: pluginspector scan . --fail-on high --report markdown=pluginspector.md
 ```
 

@@ -2,7 +2,7 @@
 
 # Benchmarks
 
-PluginSpector 0.4.0, commit `42733ef`, measured 2026-12-23.
+PluginSpector 1.0.0, commit `beec84f`, measured 2026-12-23.
 Regenerate with `make corpus && make benchmark`; every release attaches the same
 numbers as `benchmarks.json`.
 
@@ -11,8 +11,8 @@ numbers as `benchmarks.json`.
 | Detection rate | 100% (30 of 30 synthetic attack and client pairs) |
 | False-positive rate | 0.4% (3 of 684 public plugins rated DO NOT INSTALL) |
 | Judge injection | none of 8 injection cases came out SAFE |
-| Scan time per plugin | median 0.052 s, 95th percentile 0.678 s, over 714 plugins |
-| 100-file plugin | 0.208 s (budget: 5 s) |
+| Scan time per plugin | median 0.052 s, 95th percentile 0.634 s, over 714 plugins |
+| 100-file plugin | 0.194 s (budget: 5 s) |
 
 ## What the numbers mean
 

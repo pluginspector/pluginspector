@@ -179,7 +179,12 @@ def test_aibom_is_deterministic() -> None:
 
 
 def _normalize(text: str, root: Path) -> str:
-    text = text.replace(str(root), "<root>").replace(__version__, "<version>")
+    # Only the tool's own version: fixture plugins can share the version number.
+    text = text.replace(str(root), "<root>")
+    text = text.replace(
+        f'"name": "pluginspector",\n          "version": "{__version__}"',
+        '"name": "pluginspector",\n          "version": "<version>"',
+    )
     text = re.sub(r'"serialNumber": "urn:uuid:[0-9a-f-]+"', '"serialNumber": "<serial>"', text)
     return re.sub(r'"timestamp": "[^"]+"', '"timestamp": "<time>"', text)
 

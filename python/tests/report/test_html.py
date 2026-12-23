@@ -134,7 +134,9 @@ def test_html_findings_grouped_with_inert_closed() -> None:
 
 
 def _normalize(text: str, root: Path) -> str:
-    text = text.replace(str(root), "<root>").replace(__version__, "<version>")
+    # Only the tool's own version: fixture plugins can share the version number.
+    text = text.replace(str(root), "<root>")
+    text = text.replace(f"PluginSpector {__version__}", "PluginSpector <version>")
     return re.sub(r'<time datetime="[^"]+">[^<]+</time>', "<time>", text)
 
 

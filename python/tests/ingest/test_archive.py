@@ -1,4 +1,5 @@
 import io
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -188,3 +189,38 @@ def test_zip_member_with_undecodable_local_name_is_skipped(tmp_path: Path) -> No
     issues = extract_archive(archive, tmp_path / "out", IngestLimits())
     assert (tmp_path / "out" / "good.md").exists()
     assert [i.reason for i in issues] == ["unreadable_member"]
+
+
+def test_tar_symlink_chain_stays_inside(tmp_path: Path) -> None:
+    """A link to a folder outside, then a file "inside" the link: nothing lands outside."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    a = tmp_path / "p.tar"
+    with tarfile.open(a, "w") as t:
+        link = tarfile.TarInfo("link")
+        link.type = tarfile.SYMTYPE
+        link.linkname = str(outside)
+        t.addfile(link)
+        data = b"escaped"
+        f = tarfile.TarInfo("link/escape.txt")
+        f.size = len(data)
+        t.addfile(f, io.BytesIO(data))
+    dest = tmp_path / "out"
+    issues = extract_archive(a, dest, IngestLimits())
+    assert list(outside.iterdir()) == []
+    assert not (dest / "link").is_symlink()
+    assert "unsafe_member" in [i.reason for i in issues]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="creating symlinks needs privileges")
+def test_zip_member_through_existing_symlink_stays_inside(tmp_path: Path) -> None:
+    """The containment check resolves links already in the destination (zip has no filter)."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    dest = tmp_path / "out"
+    dest.mkdir()
+    (dest / "pre").symlink_to(outside, target_is_directory=True)
+    a = _zip(tmp_path / "p.zip", {"pre/escape.txt": b"escaped"})
+    issues = extract_archive(a, dest, IngestLimits())
+    assert list(outside.iterdir()) == []
+    assert issues == [CompletenessIssue(reason="unsafe_member", path="pre/escape.txt")]

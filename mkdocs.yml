@@ -62,6 +62,8 @@ nav:
       - Feature checklist: parity.md
       - Benchmarks: benchmarks.md
       - Limits and threat model: limitations.md
+      - Security response: security-response.md
+      - Security dry run (2026-12): security/2026-12-dry-run.md
   - Reference:
       - Clients: clients/README.md
       - Rules: rules/README.md
@@ -69,4 +71,5 @@ nav:
       - Architecture: architecture.md
       - Writing a rule: writing-rules.md
       - Adding a client: adding-a-client.md
+      - Release checklist: release-checklist.md
       - Design spec: PLAN.md

@@ -16,7 +16,9 @@ GOLDEN = TESTS / "golden" / "claude-basic.md"
 
 
 def _normalize(text: str, root: Path) -> str:
-    return text.replace(str(root), "<root>").replace(__version__, "<version>")
+    # Only the tool's own version: fixture plugins can share the version number.
+    text = text.replace(str(root), "<root>")
+    return text.replace(f"PluginSpector {__version__}", "PluginSpector <version>")
 
 
 def test_markdown_golden() -> None:

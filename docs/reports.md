@@ -105,6 +105,15 @@ PluginSpector records what it could not analyze instead of guessing. Each issue 
 `coverage` is the share of regular files that were analyzed. Use `--fail-on-incomplete`
 or `--min-coverage` to gate on it.
 
+## Stability
+
+From 1.0, every 1.x release keeps these backward compatible: the `pluginspector-report/1`
+JSON schema (fields are only added), the SARIF output, the CLI options and exit codes, and
+the Python API (`scan`, `inventory`, `ScanOptions`, `Report`). Rule IDs never change: a
+retired rule keeps its ID and is marked retired. Rule severities, the score and new rules
+can change in a minor release, so a gate that passes on 1.2 may fail on 1.3; pin the
+version in CI.
+
 ## Formats
 
 | Format | Use |

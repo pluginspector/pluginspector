@@ -2,8 +2,7 @@
 
 The design ([PLAN.md](PLAN.md) §5.3) lists every capability a skill scanner such as
 SkillSpector offers, done independently, plus what PluginSpector adds. This page says where
-each one lives and how to use it. Rows planned for the 1.0 hardening release are marked
-*planned*.
+each one lives and how to use it.
 
 | Capability | How to use it | Where it lives |
 |---|---|---|
@@ -49,3 +48,16 @@ Beyond a skill scanner:
 | VS Code extension | [VS Code](vscode.md) | `ts/packages/vscode/` |
 | npm launcher | `npx pluginspector` | `ts/packages/npm-cli/` |
 | TypeScript report types | `@pluginspector/report-types` | `ts/packages/report-types/` |
+
+Release and quality:
+
+| Capability | How to use it | Where it lives |
+|---|---|---|
+| Parser fuzzing (Hypothesis in every test run, atheris weekly) | `make fuzz` | `python/tests/fuzz/`, `.github/workflows/fuzz.yml` |
+| Performance budgets: 100-file plugin < 5 s, inventory of 50 < 60 s | `make perf` | `python/tests/perf/` |
+| Benchmarks per release: detection rate, false-positive rate, scan time | `make benchmark` | `scripts/benchmark.py` ([benchmarks](benchmarks.md)) |
+| Docs site, one page per rule and per client | `make site` | `mkdocs.yml`, `.github/workflows/pages.yml` |
+| Homebrew formula | `brew install pluginspector/tap/pluginspector` | `scripts/gen_homebrew.py` |
+| Signed release artifacts, SBOMs, build provenance | `gh attestation verify FILE --repo pluginspector/pluginspector` | `.github/workflows/release.yml` |
+| Reproducible builds (sdist, wheel, npm launcher) | `make repro` | `scripts/repro_check.sh` |
+| Security response process | [security response](security-response.md) | `SECURITY.md` |
