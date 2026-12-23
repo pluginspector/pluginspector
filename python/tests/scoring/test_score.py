@@ -138,3 +138,47 @@ def test_incomplete_turns_safe_into_caution() -> None:
 def test_boundaries(findings: list[Finding], expected_score: int, verdict: Verdict) -> None:
     r = score(findings, COMPONENTS, COMPLETE)
     assert (r.score, r.verdict) == (expected_score, verdict)
+
+
+def _f(sev: Severity, tags: list[str], rule: str = "X1") -> Finding:
+    return Finding(
+        rule_id=rule,
+        title="t",
+        severity=sev,
+        confidence=1.0,
+        message="m",
+        component_id=None,
+        location=None,
+        tags=tags,
+        fingerprint="fp",
+    )
+
+
+def test_unconfirmed_counts_half() -> None:
+    assert score([_f(Severity.HIGH, ["llm-unconfirmed"])], {}, COMPLETE).score == 13
+
+
+def test_unconfirmed_critical_counts_full() -> None:
+    r = score([_f(Severity.CRITICAL, ["llm-unconfirmed"])], {}, COMPLETE)
+    assert r.score == 50 and r.verdict == Verdict.DO_NOT_INSTALL
+
+
+def test_floor_never_safe() -> None:
+    from pluginspector.scoring.score import apply_llm_floor
+
+    static = score([_f(Severity.HIGH, [])], {}, COMPLETE)
+    final = score([_f(Severity.HIGH, ["llm-unconfirmed"])], {}, COMPLETE)
+    assert static.verdict == Verdict.CAUTION and final.verdict == Verdict.SAFE
+    out = apply_llm_floor(static, final, disputed=1)
+    assert out.verdict == Verdict.CAUTION
+    assert "LLM review cannot clear a static verdict" in out.reasons
+
+
+def test_floor_notes_lower_verdict() -> None:
+    from pluginspector.scoring.score import apply_llm_floor
+
+    static = score([_f(Severity.HIGH, [], r) for r in ("X1", "X2", "X3")], {}, COMPLETE)
+    assert static.verdict == Verdict.DO_NOT_INSTALL
+    final = score([_f(Severity.HIGH, ["llm-unconfirmed"])], {}, COMPLETE)
+    out = apply_llm_floor(static, final, disputed=3)
+    assert "LLM review disputed 3 findings" in out.reasons

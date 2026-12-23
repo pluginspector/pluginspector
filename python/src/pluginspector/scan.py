@@ -45,12 +45,16 @@ from pluginspector.ingest.target import IngestedTarget, ingest_target, list_chil
 from pluginspector.ir.build import build_plugin
 from pluginspector.ir.marketplace import Marketplace, expand_marketplace, parse_marketplace
 from pluginspector.llm.config import LlmOptions
+from pluginspector.llm.providers.base import Provider
+from pluginspector.llm.stage import LlmStage
 from pluginspector.models import (
     AnalysisCompleteness,
     CompletenessIssue,
+    Component,
     Dependency,
     DependencyReport,
     Finding,
+    LlmReport,
     MarketplaceEntry,
     Platform,
     Plugin,
@@ -65,7 +69,7 @@ from pluginspector.report.redact import redact
 from pluginspector.rules.registry import Rule, load_rules
 from pluginspector.scoring.card import build_card
 from pluginspector.scoring.reach_adjust import apply_reach
-from pluginspector.scoring.score import score
+from pluginspector.scoring.score import apply_llm_floor, score
 
 # The client each marketplace file belongs to, for entries that were not fetched.
 _MARKETPLACE_PLATFORM = {
@@ -184,12 +188,20 @@ def _reader(root: Path, limit: int) -> Callable[[str], str | None]:
 
 
 class _Scanner:
-    def __init__(self, options: ScanOptions, runner: Runner = subprocess.run) -> None:
+    def __init__(
+        self,
+        options: ScanOptions,
+        runner: Runner = subprocess.run,
+        *,
+        llm_provider: Provider | None = None,
+    ) -> None:
         self.options = options
         self.runner = runner
         self.profiles: dict[Platform, list[Profile]] = load_profiles()
         self.rules: dict[str, Rule] = load_rules()
         self.osv, self.check = osv_source(options)
+        # One stage per scan: the LLM budget is shared by every plugin.
+        self.llm = LlmStage(options.llm, provider=llm_provider) if options.llm else None
 
     def check_dependencies(
         self, plugin: Plugin, ctx: AnalysisContext
@@ -300,14 +312,40 @@ class _Scanner:
         analyzed = [f for f in regular if f.skipped_reason is None]
         coverage = len(analyzed) / len(regular) if regular else 1.0
         done = AnalysisCompleteness(complete=not issues, coverage=round(coverage, 4), issues=issues)
-        risk = score(findings, {c.id: c for c in plugin.components}, done)
-        return PluginReport(
+        components = {c.id: c for c in plugin.components}
+        risk = score(findings, components, done)
+        card = build_card(plugin, summaries_for(plugin, ctx))
+        report = PluginReport(
             plugin=plugin,
             findings=findings,
             risk_assessment=risk,
-            capability_card=build_card(plugin, summaries_for(plugin, ctx)),
+            capability_card=card,
             analysis_completeness=done,
             dependencies=dependency_report,
+        )
+        if self.llm is not None:
+            self.review(report, ctx, components)
+        return report
+
+    def review(
+        self, report: PluginReport, ctx: AnalysisContext, components: dict[str, Component]
+    ) -> None:
+        """The optional LLM review: findings tagged, LM1/LM2 added, verdict re-scored."""
+        assert self.llm is not None
+        static = report.risk_assessment
+        out = self.llm.run(report.plugin, report.findings, report.capability_card, ctx, self.rules)
+        final = score(out.findings, components, report.analysis_completeness)
+        report.findings = out.findings
+        report.risk_assessment = apply_llm_floor(static, final, out.disputed)
+        report.llm_usage = out.usage
+        report.llm = LlmReport(
+            summary=out.summary,
+            confirmed=out.confirmed,
+            disputed=out.disputed,
+            static_score=static.score,
+            static_verdict=static.verdict,
+            explanations=out.explanations,
+            issues=out.issues,
         )
 
     def entry_report(self, entry: MarketplaceEntry, marketplace_file: str) -> PluginReport:
@@ -484,8 +522,15 @@ def _registry_reports(
     return reports, errors
 
 
-def scan_target(spec: str, options: ScanOptions, runner: Runner = subprocess.run) -> Report:
-    scanner = _Scanner(options, runner)
+def scan_target(
+    spec: str,
+    options: ScanOptions,
+    runner: Runner = subprocess.run,
+    *,
+    llm_provider: Provider | None = None,
+) -> Report:
+    """``llm_provider`` stands in for the configured provider (tests only)."""
+    scanner = _Scanner(options, runner, llm_provider=llm_provider)
     with tempfile.TemporaryDirectory(prefix="pluginspector-") as tmp:
         workdir = Path(tmp)
         if spec.startswith("registry:") and not Path(spec).exists():

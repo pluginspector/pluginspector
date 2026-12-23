@@ -334,6 +334,8 @@ class LlmReport(BaseModel):
     disputed: int = 0
     static_score: int
     static_verdict: Verdict
+    # The model's explanation per finding it reviewed, keyed by ``Finding.fingerprint``.
+    explanations: dict[str, str] = {}
     issues: list[CompletenessIssue] = []
 
 

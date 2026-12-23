@@ -802,6 +802,14 @@
           "title": "Disputed",
           "type": "integer"
         },
+        "explanations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "title": "Explanations",
+          "type": "object"
+        },
         "issues": {
           "default": [],
           "items": {

@@ -14,6 +14,7 @@ _VERDICT_STYLE = {
     Verdict.CAUTION: "bold yellow",
     Verdict.DO_NOT_INSTALL: "bold red",
 }
+_LLM_TAGS = ("llm-confirmed", "llm-unconfirmed")
 _SEV_STYLE = {"critical": "bold red", "high": "red", "medium": "yellow", "low": "dim"}
 
 
@@ -53,12 +54,30 @@ def _finding(console: Console, f: Finding) -> None:
         line = f":{f.location.start_line}" if f.location.start_line else ""
         where = f"  ({clean(f.location.path)}{line})"
     inert = " (inert here)" if f.inert else ""
+    llm = "".join(f" [{t}]" for t in f.tags if t in _LLM_TAGS)
     _line(
         console,
         "    ",
         (f"[{f.severity.value.upper()}]", _SEV_STYLE[f.severity.value]),
-        f" {f.rule_id}  {clean(f.message, 300)}{where}{inert}",
+        f" {f.rule_id}  {clean(f.message, 300)}{where}{inert}{llm}",
     )
+
+
+def _llm(console: Console, pr: PluginReport) -> None:
+    review, usage = pr.llm, pr.llm_usage
+    if review is None:
+        return
+    who = f"{clean(usage.provider)}, {clean(usage.model)}" if usage else "LLM"
+    _line(
+        console,
+        f"  LLM review ({who}): {review.confirmed} confirmed, {review.disputed} disputed"
+        f" (static verdict {review.static_verdict.value}, score {review.static_score})",
+    )
+    if review.summary:
+        _line(console, f"  summary: {clean(review.summary, 600)}")
+    if review.issues:
+        reasons = ", ".join(sorted({clean(i.reason) for i in review.issues}))
+        _line(console, ("  LLM review incomplete: ", "yellow"), reasons)
 
 
 def _plugin(console: Console, pr: PluginReport) -> None:
@@ -75,6 +94,7 @@ def _plugin(console: Console, pr: PluginReport) -> None:
     for reason in risk.reasons:
         _line(console, f"  reason: {clean(reason)}")
     _card(console, pr)
+    _llm(console, pr)
     if pr.dependencies is not None:
         _line(console, f"  dependencies: {dependencies_line(pr.dependencies)}")
     groups: dict[str, list[Finding]] = {}

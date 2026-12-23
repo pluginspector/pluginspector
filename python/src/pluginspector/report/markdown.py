@@ -31,6 +31,10 @@ def _table(findings: list[Finding]) -> list[str]:
     rows = [_HEADER]
     for f in sorted(findings, key=_sort_key):
         what = clean_md(f.message, 300)
+        if "llm-unconfirmed" in f.tags:
+            what += " *(disputed by the LLM review)*"
+        elif "llm-confirmed" in f.tags:
+            what += " *(confirmed by the LLM review)*"
         rows.append(f"| {f.severity.value.upper()} | {f.rule_id} | {_where(f)} | {what} |")
     return rows
 
@@ -53,6 +57,26 @@ def _card(card: CapabilityCard) -> list[str]:
     return out or ["- Nothing notable."]
 
 
+def _llm(pr: PluginReport) -> list[str]:
+    review, usage = pr.llm, pr.llm_usage
+    if review is None:
+        return []
+    who = f"{clean_md(usage.provider)}, {clean_md(usage.model)}" if usage else "LLM"
+    out = [
+        "",
+        "### LLM review",
+        "",
+        f"- Reviewed by {who}: {review.confirmed} confirmed, {review.disputed} disputed.",
+        f"- Static verdict: {review.static_verdict.value} (score {review.static_score}).",
+    ]
+    if review.summary:
+        out.append(f"- Summary: {clean_md(review.summary, 600)}")
+    if review.issues:
+        reasons = ", ".join(sorted({clean_md(i.reason) for i in review.issues}))
+        out.append(f"- Not fully reviewed: {reasons}")
+    return out
+
+
 def _plugin(pr: PluginReport) -> list[str]:
     p, risk = pr.plugin, pr.risk_assessment
     version = f" {clean_md(p.version)}" if p.version else ""
@@ -67,6 +91,7 @@ def _plugin(pr: PluginReport) -> list[str]:
     out += ["", "### What it can do", "", *_card(pr.capability_card)]
     if pr.dependencies is not None:
         out.append(f"- Dependencies: {dependencies_line(pr.dependencies)}")
+    out += _llm(pr)
     out += ["", "### Findings", ""]
     live = [f for f in pr.findings if not f.inert]
     inert = [f for f in pr.findings if f.inert]

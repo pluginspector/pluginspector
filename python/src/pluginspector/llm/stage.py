@@ -66,6 +66,7 @@ class LlmOutcome:
     disputed: int
     usage: LlmUsage
     issues: list[CompletenessIssue] = field(default_factory=list)
+    explanations: dict[str, str] = field(default_factory=dict)
 
 
 def _issue(reason: str, detail: str) -> CompletenessIssue:
@@ -308,4 +309,5 @@ class LlmStage:
             disputed=disputed,
             usage=usage,
             issues=issues,
+            explanations={fp: why for fp, (_, why) in merged.verdicts.items() if why},
         )

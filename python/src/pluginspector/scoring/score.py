@@ -18,11 +18,21 @@ from pluginspector.models import (
 # A finding about a component no target client loads (CX4) must not be amplified by
 # that component's kind: the hook or script it points at never runs.
 UNLOADED_TAG = "unloaded"
+# A finding the optional LLM review disputed: it stays in the report at half weight.
+# CRITICAL findings are never re-weighted (the LLM can never clear a CRITICAL).
+LLM_UNCONFIRMED_TAG = "llm-unconfirmed"
 _EXEC = {ComponentKind.SCRIPT, ComponentKind.BINARY}
 _INERT_KINDS = {ComponentKind.DOC, ComponentKind.ASSET}
 
 
 def _multiplier(f: Finding, c: Component | None) -> float:
+    m = _component_multiplier(f, c)
+    if LLM_UNCONFIRMED_TAG in f.tags and f.severity != Severity.CRITICAL:
+        m *= 0.5
+    return m
+
+
+def _component_multiplier(f: Finding, c: Component | None) -> float:
     if c is None:
         return 1.0
     if f.inert or UNLOADED_TAG in f.tags:
@@ -74,3 +84,16 @@ def score(
         verdict = Verdict.CAUTION
         reasons.append("scan incomplete")
     return RiskAssessment(score=value, severity=severity, verdict=verdict, reasons=reasons)
+
+
+def apply_llm_floor(static: RiskAssessment, final: RiskAssessment, disputed: int) -> RiskAssessment:
+    """The LLM may lower a verdict, never to SAFE from a static verdict that was not SAFE."""
+    reasons = list(final.reasons)
+    verdict = final.verdict
+    order = [Verdict.SAFE, Verdict.CAUTION, Verdict.DO_NOT_INSTALL]
+    if static.verdict != Verdict.SAFE and verdict == Verdict.SAFE:
+        verdict = Verdict.CAUTION
+        reasons.append("LLM review cannot clear a static verdict")
+    if disputed and order.index(verdict) < order.index(static.verdict):
+        reasons.append(f"LLM review disputed {disputed} finding{'s' if disputed != 1 else ''}")
+    return final.model_copy(update={"verdict": verdict, "reasons": reasons})
