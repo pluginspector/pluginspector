@@ -29,7 +29,7 @@ each one lives and how to use it. Rows planned for the 1.0 hardening release are
 | MCP server (stdio or loopback HTTP) | `mcp`, `mcp --http 127.0.0.1:PORT` | `mcp_server.py` ([MCP server](mcp.md)) |
 | LLM providers, API and agent CLIs | `--llm-provider` | `shared/llm/providers.yaml` |
 | Configuration: provider, model, budget, language, workflow deadline | `--llm-*`, `PLUGINSPECTOR_*` | `llm/config.py` |
-| Docker image | *planned (1.0)* | |
+| Docker image (non-root, read-only root, signed) | `ghcr.io/pluginspector/pluginspector` | `packaging/docker/Dockerfile` |
 | Bundled integration for agent tools | the PluginSpector plugin | `plugin/` |
 | Python API | `from pluginspector import scan, inventory` | `api.py` |
 

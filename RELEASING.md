@@ -48,6 +48,9 @@ action by commit SHA and use only:
   `actions/download-artifact`, `actions/attest-build-provenance` (GitHub-owned)
 - `astral-sh/setup-uv`
 - `pypa/gh-action-pypi-publish`
+- `docker/setup-qemu-action`, `docker/setup-buildx-action`, `docker/login-action`,
+  `docker/build-push-action` (container image)
+- `sigstore/cosign-installer` (image signing)
 
 ### 4. Create the deployment environments
 
@@ -55,6 +58,10 @@ Repository → Settings → Environments:
 
 - `pypi`: add a required reviewer (yourself) so a tag cannot publish without a click.
 - `npm`: the same, plus the `NPM_TOKEN` secret below.
+- `ghcr`: a required reviewer. No secret: the job pushes with the workflow's own token. After
+  the first push, set the `pluginspector` package on GHCR to public (Organization →
+  Packages → pluginspector → Package settings → Change visibility) and link it to the
+  repository.
 
 ### 5. PyPI trusted publisher
 

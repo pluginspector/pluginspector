@@ -85,6 +85,23 @@ Pin actions by commit SHA if your organization requires it.
 Without Python on the runner, use the npm launcher (`npx pluginspector@0.4.0 scan .`) or
 download the Linux binary from the release.
 
+## Any CI with containers
+
+Every runner that can start a container can use the image, with no Python or Node on the
+runner:
+
+```sh
+docker run --rm --read-only --network none --tmpfs /tmp \
+  -v "$PWD:/scan:ro" -v "$PWD/reports:/out" \
+  ghcr.io/pluginspector/pluginspector:0.4.0 \
+  scan /scan --fail-on high --report sarif=/out/pluginspector.sarif
+```
+
+The exit code is the gate (see the [CLI reference](cli.md)). The image runs as uid 10001;
+for `/out` to be writable on a Linux runner, add `--user "$(id -u):$(id -g)"`. In GitLab CI, set
+`image: ghcr.io/pluginspector/pluginspector:0.4.0` with `entrypoint: [""]` and run
+`pluginspector scan .`.
+
 ## GitLab CI
 
 Include the template; it installs the pinned PluginSpector, scans the repository and keeps the

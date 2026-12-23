@@ -24,7 +24,7 @@ PINNED = [
     "examples/marketplace-intake/workflow.yml",
     "ts/packages/action/README.md",
 ]
-_SEMVER = re.compile(r"(?:pluginspector[@=-]{1,2}|@v|rev: v|VERSION: \"|Status: )(\d+\.\d+\.\d+)")
+_SEMVER = re.compile(r"(?:pluginspector[@=:-]{1,2}|@v|rev: v|VERSION: \"|Status: )(\d+\.\d+\.\d+)")
 
 
 def test_versions_match() -> None:

@@ -16,6 +16,8 @@ Pick one; they all give you the same `pluginspector` command.
 uvx pluginspector scan ./my-plugin          # run without installing (needs uv)
 pipx install pluginspector                  # install the Python package (Python 3.12+)
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
+docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
+  ghcr.io/pluginspector/pluginspector:0.4.0 scan /scan   # signed image, non-root
 ```
 
 Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every

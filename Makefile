@@ -1,4 +1,4 @@
-.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf site benchmark
+.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf site benchmark image
 
 test:
 	cd python && uv run pytest
@@ -50,3 +50,7 @@ site:
 
 benchmark:
 	cd python && uv run python ../scripts/benchmark.py --public-root tests/corpus/.cache --json ../build/benchmarks.json --markdown ../docs/benchmarks.md
+
+CONTAINER ?= docker
+image:
+	$(CONTAINER) build -f packaging/docker/Dockerfile -t pluginspector:dev .

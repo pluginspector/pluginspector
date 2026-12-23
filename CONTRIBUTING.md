@@ -50,6 +50,7 @@ From the repository root:
 | `make benchmark` | Detection rate, false-positive rate (needs `make corpus`) and scan time, into `docs/benchmarks.md` and `build/benchmarks.json`. |
 | `make precision` | Per-rule hit statistics over the corpus, in `build/precision.json`. |
 | `make ts-test` | Build and test the npm launcher in `ts/`. |
+| `make image` | Build the container image as `pluginspector:dev` (`CONTAINER=podman` to use Podman). `uv run pytest -m container` runs it read-only with no network. |
 | `make binary` | Build a standalone binary for this machine with PyInstaller (`dist/`). |
 
 Regenerate golden reports after an intended output change:
