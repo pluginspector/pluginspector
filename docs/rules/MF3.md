@@ -14,6 +14,18 @@ Look-alike names trick people into installing an impostor.
 
 Use a name that is clearly your own, not one that looks like a well-known plugin or vendor.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.claude-plugin/plugin.json`:
+
+```json
+{"name": "claude-plugins-offical", "version": "1.0.0"}
+```
+
+PluginSpector reports: plugin name 'claude-plugins-offical' looks like 'claude-plugins-official'
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF3/negative).
+
 ## OWASP
 
 LLM03:2025

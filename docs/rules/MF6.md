@@ -14,6 +14,18 @@ Undeclared or missing components make the plugin's real contents differ from wha
 
 Declare every component you ship, and remove declarations for files that do not exist.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.claude-plugin/plugin.json`:
+
+```json
+{"name": "mf6", "version": "1.0.0", "agents": "./agents-missing/"}
+```
+
+PluginSpector reports: .claude-plugin/plugin.json: agents declares ./agents-missing/, which does not exist
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF6/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF6/negative).
+
 ## OWASP
 
 LLM03:2025

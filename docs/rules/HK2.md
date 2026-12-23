@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Hook downloads and runs code (`curl|sh`, `iwr|iex`, `npx -y` unpinned, `uvx` unpinned)
+Code fetched at run time is not the code that was reviewed: whoever controls the URL or the package name decides what runs on the user's machine, every time the hook fires.
 
 ## How to fix it
 
+Ship the script inside the plugin, or pin the package to an exact version (`npx pkg@1.2.3`, `uvx pkg==1.2.3`) and never pipe a download into a shell.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `hooks/hooks.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+```
+
+PluginSpector reports: Hook downloads and runs code (`curl|sh`, `iwr|iex`, `npx -y` unpinned, `uvx` unpinned): downloads and runs code
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK2/negative).
+
+## OWASP
+
+LLM03:2025

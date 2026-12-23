@@ -39,7 +39,7 @@ def _own_roots(profile: Profile, profiles: dict[Platform, list[Profile]]) -> lis
 def _from_claude_index(index: Path, platform: Platform) -> list[InstalledPlugin] | None:
     try:
         doc = json.loads(index.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     plugins = doc.get("plugins") if isinstance(doc, dict) else None
     if not isinstance(plugins, dict):

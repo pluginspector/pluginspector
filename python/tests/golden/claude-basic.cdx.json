@@ -1,0 +1,206 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "<serial>",
+  "version": 1,
+  "metadata": {
+    "timestamp": "<time>",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "pluginspector",
+          "version": "<version>"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "plugin:1:claude-basic",
+      "name": "claude-basic",
+      "version": "1.0.0",
+      "properties": [
+        {
+          "name": "pluginspector:verdict",
+          "value": "SAFE"
+        },
+        {
+          "name": "pluginspector:score",
+          "value": "11"
+        },
+        {
+          "name": "pluginspector:platforms",
+          "value": "claude"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "component:1:command:commands/greet.md",
+          "name": "greet.md",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "7e1212314882a69bcaadd95b192f434f57fd98200b14ea66d341302baf9f5acc"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "command"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "commands/greet.md"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:hook:hooks/hooks.json#0",
+          "name": "SessionStart#0",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "9005f3954c175d68bc54f1b0c4bd7b83e27b584d638240ef6b8b330cda2c2794"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "hook"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "hooks/hooks.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:manifest:.claude-plugin/plugin.json",
+          "name": "claude-basic",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "d0017576cfbb5c439dcade0e75bbcaa8154dfa855b13218625e2c4ac2ecfa1a7"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "manifest"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": ".claude-plugin/plugin.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:script:scripts/start.sh",
+          "name": "start.sh",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "299001868fb8c02fd431c336c6d058f5558c5dff5b5af5e6fe04b870a6a9cbba"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "script"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "scripts/start.sh"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:script:server.js",
+          "name": "server.js",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "fca7a5298331fc1e306876075edf8f47b791b200b182c841dc250c54d5138760"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "script"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "server.js"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:skill:skills/hello/SKILL.md",
+          "name": "hello",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "82a9e42a4650331c6b6a5b271743d0e66acdb6c2d147116a50db2d743ec19bd8"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "skill"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "skills/hello/SKILL.md"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "file:1:.mcp.json",
+          "name": ".mcp.json",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "487d45880b340504f0acf791bbea7750df31c0fe925158f95dc2da90c9a6c0e3"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "components": [],
+  "services": [
+    {
+      "bom-ref": "mcp:1:mcp:.mcp.json#local",
+      "name": "local",
+      "properties": [
+        {
+          "name": "pluginspector:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "pluginspector:command",
+          "value": "node"
+        },
+        {
+          "name": "pluginspector:args",
+          "value": "[\"${CLAUDE_PLUGIN_ROOT}/server.js\"]"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "plugin:1:claude-basic",
+      "dependsOn": [
+        "mcp:1:mcp:.mcp.json#local"
+      ]
+    }
+  ]
+}

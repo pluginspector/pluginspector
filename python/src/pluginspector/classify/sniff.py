@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import tomllib
 from dataclasses import dataclass
 from functools import cache
 from typing import Any
@@ -12,8 +11,10 @@ import yaml
 
 from pluginspector._paths import shared_dir
 from pluginspector.models import FileKind
+from pluginspector.parse.depth import TOO_DEEP, TooDeep
 from pluginspector.parse.jsonc import loads_jsonc
 from pluginspector.parse.markdown import parse_frontmatter
+from pluginspector.parse.safe_toml import load_toml
 from pluginspector.parse.safe_yaml import load_yaml
 
 _SNIFF = 8192
@@ -153,7 +154,10 @@ def _frontmatter(text: str) -> dict[str, Any] | None:
     """Frontmatter keys, ``{}`` for an empty or invalid block, ``None`` when there is none."""
     if not text.startswith("---"):
         return None
-    fm, _, line = parse_frontmatter(text)
+    try:
+        fm, _, line = parse_frontmatter(text)
+    except TooDeep:
+        return {}
     return fm if line > 1 else {}
 
 
@@ -191,6 +195,8 @@ def classify(path: str, data: bytes | None) -> Classification:
     if text.lstrip().startswith("{") or lower.endswith(".json"):
         try:
             obj = loads_jsonc(text)
+        except TooDeep:
+            return Classification(FileKind.DATA, TOO_DEEP)
         except ValueError:
             if lower.endswith(".json"):
                 return Classification(FileKind.DATA, "json_parse_error")
@@ -200,8 +206,10 @@ def classify(path: str, data: bytes | None) -> Classification:
             return Classification(FileKind.DATA, "json")
     if lower.endswith(".toml"):
         try:
-            doc = tomllib.loads(text)
-        except tomllib.TOMLDecodeError:
+            doc = load_toml(text)
+        except TooDeep:
+            return Classification(FileKind.DATA, TOO_DEEP)
+        except ValueError:
             return Classification(FileKind.DATA, "toml_parse_error")
         if isinstance(doc.get("prompt"), str):
             return Classification(FileKind.COMMAND_TOML, "toml prompt")
@@ -211,6 +219,8 @@ def classify(path: str, data: bytes | None) -> Classification:
     if lower.endswith((".yaml", ".yml")):
         try:
             doc = load_yaml(text)
+        except TooDeep:
+            return Classification(FileKind.DATA, TOO_DEEP)
         except (ValueError, yaml.YAMLError):
             return Classification(FileKind.DATA, "yaml_parse_error")
         if isinstance(doc, dict):

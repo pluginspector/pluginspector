@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-New hook added, or hook event / matcher widened
+A new or widened hook in an update is new code that runs automatically, added after the version that was reviewed.
 
 ## How to fix it
 
+Review the new hook before approving the update; record the approval with a new baseline or report.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `hooks/hooks.json`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+```
+
+PluginSpector reports: PreToolUse hook matcher widened from 'Read' to '*'
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP1/negative).
+
+## OWASP
+
+LLM03:2025

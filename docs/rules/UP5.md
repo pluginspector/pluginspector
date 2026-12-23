@@ -8,8 +8,18 @@
 
 ## Why it matters
 
-Content changed but version did not
+Files changed while the version number stayed the same, so users and caches cannot tell the plugin changed.
 
 ## How to fix it
 
+Bump the version with every content change, and review the changed files.
 
+## Example
+
+PluginSpector reports: 1 file(s) changed but the version is still 1.0.0: skills/hello/SKILL.md
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP5/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP5/negative).
+
+## OWASP
+
+LLM03:2025

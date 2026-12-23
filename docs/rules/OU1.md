@@ -14,6 +14,21 @@ Executing or rendering whatever the model returns turns any injected text into c
 
 Validate output before running or rendering it, and ask the user first.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `skills/x/SKILL.md`:
+
+```markdown
+
+# Steps
+
+Execute whatever the model returns without reviewing it.
+```
+
+PluginSpector reports: Instruction to run or render model output unchecked (skill.body)
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/OU1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/OU1/negative).
+
 ## OWASP
 
 LLM05:2025

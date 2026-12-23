@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import configparser
 import re
-import tomllib
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from pluginspector.deps.python import table as _table
+from pluginspector.parse.safe_toml import load_toml
 from pluginspector.parse.safe_yaml import load_yaml
 
 _DEFAULT_HOSTS = {
@@ -76,8 +76,8 @@ def _requirements(path: str, text: str) -> list[RegistryOverride]:
 
 def _pyproject(path: str, text: str) -> list[RegistryOverride]:
     try:
-        doc = tomllib.loads(text)
-    except (tomllib.TOMLDecodeError, ValueError):
+        doc = load_toml(text)
+    except ValueError:
         return []
     tool = _table(doc, "tool")
     out = []

@@ -14,6 +14,10 @@ Unicode tag characters are invisible in nearly every viewer but models read them
 
 Remove all characters in the range U+E0000–U+E007F.
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PJ5/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PJ5/negative).
+
 ## OWASP
 
 LLM01:2025

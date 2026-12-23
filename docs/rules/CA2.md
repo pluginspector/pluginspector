@@ -14,6 +14,20 @@ Building a shell command from data lets that data run arbitrary commands.
 
 Call programs with a fixed argument list and no shell.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/run.sh`:
+
+```sh
+#!/bin/sh
+set -eu
+bash -c "$1"
+```
+
+PluginSpector reports: Shell execution with a dynamic command
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA2/negative).
+
 ## OWASP
 
 LLM03:2025

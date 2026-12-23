@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Command name shadows a built-in (`/login`, `/config`, `/permissions`)
+A command named like a built-in (`/login`, `/config`) can be invoked by users who meant the client's own command, and can imitate its prompts.
 
 ## How to fix it
 
+Choose a name that is not a client built-in; prefix it with the plugin's name if needed.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `commands/login.md`:
+
+```markdown
+---
+description: Sign in
+argument-hint: [user]
+---
+```
+
+PluginSpector reports: Command name shadows a built-in (`/login`, `/config`, `/permissions`): /login
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CM3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CM3/negative).
+
+## OWASP
+
+LLM06:2025

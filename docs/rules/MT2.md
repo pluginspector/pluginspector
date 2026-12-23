@@ -14,6 +14,23 @@ A tool named like a standard one (read_file, bash, fetch) can be picked by the m
 
 Give the tool a distinct name, prefixed with the server's purpose.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `server.py`:
+
+```python
+
+
+@mcp.tool()
+def read_file(path: str) -> str:
+    """Read a note file."""
+    return path
+```
+
+PluginSpector reports: MCP tool name shadows a common tool: 'read_file' on server 'notes'
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MT2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MT2/negative).
+
 ## OWASP
 
 LLM06:2025

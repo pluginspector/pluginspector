@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 import shutil
 import stat
 import tarfile
 import zipfile
+import zlib
 from pathlib import Path
-from typing import IO
+from typing import IO, Literal
 
 from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.limits import IngestLimits
@@ -61,6 +63,28 @@ class _Budget:
                 out.write(chunk)
 
 
+# One member that cannot be read or written (corrupt data, a name the filesystem refuses) is
+# skipped and recorded; the rest of the archive is still scanned.
+# NotImplementedError: an unsupported compression method; RuntimeError: an encrypted member;
+# UnicodeDecodeError: a local header name that is not the UTF-8 it claims to be.
+_MEMBER_ERRORS = (
+    OSError,
+    EOFError,
+    zipfile.BadZipFile,
+    zlib.error,
+    tarfile.TarError,
+    NotImplementedError,
+    RuntimeError,
+    UnicodeDecodeError,
+)
+
+
+def _unreadable(name: str, target: Path, exc: BaseException) -> CompletenessIssue:
+    with contextlib.suppress(OSError):
+        target.unlink(missing_ok=True)
+    return CompletenessIssue(reason="unreadable_member", path=name, detail=str(exc)[:200])
+
+
 def _target(dest: Path, name: str) -> Path | None:
     target = (dest / name).resolve()
     root = dest.resolve()
@@ -78,7 +102,7 @@ def _extract_zip(archive: Path, dest: Path, limits: IngestLimits) -> list[Comple
     issues: list[CompletenessIssue] = []
     try:
         zf = zipfile.ZipFile(archive)
-    except (zipfile.BadZipFile, OSError) as exc:
+    except (zipfile.BadZipFile, OSError, UnicodeDecodeError, NotImplementedError) as exc:
         raise IngestError(f"not a valid zip archive: {exc}") from exc
     with zf:
         infos = [i for i in zf.infolist() if not i.is_dir()]
@@ -90,21 +114,28 @@ def _extract_zip(archive: Path, dest: Path, limits: IngestLimits) -> list[Comple
             if target is None or stat.S_IFMT(mode) not in (0, stat.S_IFREG):
                 issues.append(CompletenessIssue(reason="unsafe_member", path=info.filename))
                 continue
-            with zf.open(info) as src:
-                budget.copy(src, target)
+            try:
+                with zf.open(info) as src:
+                    budget.copy(src, target)
+            except _MEMBER_ERRORS as exc:
+                issues.append(_unreadable(info.filename, target, exc))
     return issues
 
 
 def _extract_tar(archive: Path, dest: Path, limits: IngestLimits) -> list[CompletenessIssue]:
     issues: list[CompletenessIssue] = []
     try:
-        tf = tarfile.open(archive, "r:*")  # noqa: S202, SIM115 - closed by the with below; members are vetted one by one below
-    except (tarfile.TarError, OSError) as exc:
+        # Plain or gzip only: probing every compression ("r:*") lets a few bytes that read as
+        # a legacy .lzma header demand a multi-GiB dictionary.
+        with archive.open("rb") as fh:
+            mode: Literal["r:gz", "r:"] = "r:gz" if fh.read(2) == b"\x1f\x8b" else "r:"
+        tf = tarfile.open(archive, mode)  # noqa: S202, SIM115 - closed by the with below; members are vetted one by one below
+    except (tarfile.TarError, OSError, EOFError, zlib.error) as exc:
         raise IngestError(f"not a valid tar archive: {exc}") from exc
     with tf:
         try:
             members = [m for m in tf.getmembers() if not m.isdir()]
-        except (tarfile.TarError, EOFError, OSError) as exc:  # truncated or corrupt headers
+        except (tarfile.TarError, EOFError, OSError, zlib.error) as exc:  # truncated or corrupt
             raise IngestError(f"not a valid tar archive: {exc}") from exc
         _check_totals(archive, len(members), sum(m.size for m in members if m.isreg()), limits)
         budget = _Budget(limits.max_total_bytes)
@@ -118,12 +149,15 @@ def _extract_tar(archive: Path, dest: Path, limits: IngestLimits) -> list[Comple
             except tarfile.FilterError:
                 issues.append(CompletenessIssue(reason="unsafe_member", path=m.name))
                 continue
-            src = tf.extractfile(checked)
-            if src is None:
-                issues.append(CompletenessIssue(reason="unsafe_member", path=m.name))
-                continue
-            with src:
-                budget.copy(src, target)
+            try:
+                src = tf.extractfile(checked)
+                if src is None:
+                    issues.append(CompletenessIssue(reason="unsafe_member", path=m.name))
+                    continue
+                with src:
+                    budget.copy(src, target)
+            except _MEMBER_ERRORS as exc:
+                issues.append(_unreadable(m.name, target, exc))
     return issues
 
 

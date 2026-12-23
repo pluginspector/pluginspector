@@ -14,6 +14,20 @@ Plugin code that uses sudo, setuid or world-writable permissions can take over t
 
 Remove privilege changes from plugin code.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/run.sh`:
+
+```sh
+#!/bin/sh
+set -eu
+sudo apt-get install -y jq
+```
+
+PluginSpector reports: Code escalates privileges (sudo, setuid, chmod 777)
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PV2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PV2/negative).
+
 ## OWASP
 
 LLM06:2025

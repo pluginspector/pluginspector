@@ -12,6 +12,14 @@ Command: **PluginSpector: Scan this plugin**. Settings: `pluginspector.path` (de
 `pluginspector`), `pluginspector.platforms` (e.g. `claude,codex`; empty means detected),
 `pluginspector.scanOnSave` (default off).
 
+Install it from the Visual Studio Marketplace or Open VSX (search for PluginSpector), or:
+
+```sh
+code --install-extension pluginspector.pluginspector-vscode
+```
+
+Every GitHub release also carries the signed `pluginspector-vscode-<version>.vsix`.
+
 Build and package it locally (packaging needs Node.js 22 or later):
 
 ```sh
@@ -22,5 +30,5 @@ npm run package -w pluginspector-vscode   # writes pluginspector-vscode-<version
 code --install-extension ts/packages/vscode/pluginspector-vscode-*.vsix
 ```
 
-Publishing to the VS Code Marketplace and Open VSX is a maintainer step (see
+Publishing to the VS Code Marketplace and Open VSX happens in the release workflow (see
 [RELEASING.md](../RELEASING.md)).

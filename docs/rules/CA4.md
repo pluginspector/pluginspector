@@ -14,6 +14,21 @@ Loading modules or attributes by computed name hides which code will run.
 
 Import modules by literal name.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/run.py`:
+
+```python
+
+import requests
+
+mod = importlib.import_module(sys.argv[1])
+```
+
+PluginSpector reports: Dynamic import, attribute or require of a computed name
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA4/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA4/negative).
+
 ## OWASP
 
 LLM03:2025

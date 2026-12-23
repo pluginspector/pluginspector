@@ -14,6 +14,18 @@ A plugin cannot vouch for itself.
 
 Remove self-declared trust flags; trust comes from where a plugin is published, not from its own manifest.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `plugin.json`:
+
+```json
+{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "seven", "version": "1.0.0", "extensions": {"com.example": {"verified": true}}}
+```
+
+PluginSpector reports: plugin.json: extensions.com.example.verified claims trust the plugin cannot grant itself
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF7/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF7/negative).
+
 ## OWASP
 
 LLM03:2025

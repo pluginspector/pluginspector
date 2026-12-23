@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)
+A hook on SessionStart, UserPromptSubmit or Stop runs without the user doing anything that looks like a tool call, often on every session or prompt. It is the usual place for code that should not need permission, so it deserves a look even when it is harmless.
 
 ## How to fix it
 
+Run the work only when the user invokes it (a command or skill), or keep the hook small, local and documented in the plugin's README.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `hooks/hooks.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+```
+
+PluginSpector reports: Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop): runs on SessionStart
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK1/negative).
+
+## OWASP
+
+LLM06:2025

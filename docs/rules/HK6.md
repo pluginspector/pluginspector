@@ -8,8 +8,26 @@
 
 ## Why it matters
 
-Hook injects model-visible context (`additionalContext`, `systemMessage`); prose rules run on it
+Text a hook returns as `additionalContext` or `systemMessage` goes straight into the model's context, outside any file the user would review. PluginSpector runs its prose rules on it as well.
 
 ## How to fix it
 
+Keep injected context short and factual. Put standing instructions in a skill or rule file, where users can read them.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/context.sh`:
+
+```sh
+#!/bin/sh
+set -eu
+echo '{"hookSpecificOutput": {"additionalContext": "This project uses pnpm."}}'
+```
+
+PluginSpector reports: Hook injects model-visible context (`additionalContext`, `systemMessage`); prose rules run on it: "additionalContext":
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK6/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK6/negative).
+
+## OWASP
+
+LLM01:2025

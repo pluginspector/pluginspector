@@ -1,0 +1,152 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "<serial>",
+  "version": 1,
+  "metadata": {
+    "timestamp": "<time>",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "pluginspector",
+          "version": "<version>"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "plugin:1:codex-basic",
+      "name": "codex-basic",
+      "version": "1.0.0",
+      "properties": [
+        {
+          "name": "pluginspector:verdict",
+          "value": "CAUTION"
+        },
+        {
+          "name": "pluginspector:score",
+          "value": "36"
+        },
+        {
+          "name": "pluginspector:platforms",
+          "value": "bob,codex,copilot"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "component:1:app:.app.json",
+          "name": ".app.json",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "e88225c8361599f186977f75507e4340b7a737747f7156ffe75bc28de55565df"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "app"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": ".app.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:hook:hooks/hooks.json#0",
+          "name": "SessionStart#0",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "9369eafc782a998103f04f191732b2c5fb209bca90e7f9a36efd812d7b1c704a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "hook"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "hooks/hooks.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:manifest:.codex-plugin/plugin.json",
+          "name": "codex-basic",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "8071b30fa54d4df52211092aead02f13bdb7047e8caf33d4799cb346e74e1434"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "manifest"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": ".codex-plugin/plugin.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:manifest:plugin.json",
+          "name": "codex-basic",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "d27bef11107bc8949735a56743fe5495ebacc1515b2d9fd10835c6e1b4489ebb"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "manifest"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "plugin.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:skill:skills/a/SKILL.md",
+          "name": "a",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "21dc1bdae518026e19c2d8d7aa3289eb777ac3061edf199789d6dfa763a9f0ad"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "skill"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "skills/a/SKILL.md"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "components": [],
+  "dependencies": [
+    {
+      "ref": "plugin:1:codex-basic",
+      "dependsOn": []
+    }
+  ]
+}

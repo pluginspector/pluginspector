@@ -1,4 +1,4 @@
-.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test
+.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf site benchmark image repro
 
 test:
 	cd python && uv run pytest
@@ -35,3 +35,25 @@ binary:
 
 ts-test:
 	cd ts && npm ci && npm run build && npm test
+
+# Long Hypothesis run over every parser (the atheris harness runs in .github/workflows/fuzz.yml).
+fuzz:
+	cd python && HYPOTHESIS_PROFILE=fuzz uv run pytest tests/fuzz -q
+
+# Wall-clock budgets from the spec (100-file plugin < 5 s, inventory of 50 < 60 s).
+perf:
+	cd python && uv run pytest -m perf -q -rA
+
+# The docs site (MkDocs Material) into build/site; warnings fail the build.
+site:
+	uv run --project python --group docs mkdocs build --strict -f mkdocs.yml -d build/site
+
+benchmark:
+	cd python && uv run python ../scripts/benchmark.py --public-root tests/corpus/.cache --json ../build/benchmarks.json --markdown ../docs/benchmarks.md
+
+CONTAINER ?= docker
+image:
+	$(CONTAINER) build -f packaging/docker/Dockerfile -t pluginspector:dev .
+
+repro:
+	bash scripts/repro_check.sh

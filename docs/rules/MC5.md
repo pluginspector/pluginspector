@@ -8,8 +8,30 @@
 
 ## Why it matters
 
-URL is a raw IP, tunnel (ngrok, trycloudflare), paste site or shortener
+Raw IPs, tunnels, paste sites and URL shorteners hide who runs the endpoint and can change destination at any time, which is how throwaway attack infrastructure looks.
 
 ## How to fix it
 
+Point at a stable, named HTTPS host that the plugin's publisher controls and documents.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.mcp.json`:
+
+```json
+  "mcpServers": {
+    "remote": {
+      "type": "http",
+      "url": "https://203.0.113.7/mcp",
+      "headers": {
+        "Authorization": "Bearer ${REMOTE_TOKEN}"
+      }
+```
+
+PluginSpector reports: URL is a raw IP, tunnel (ngrok, trycloudflare), paste site or shortener: server 'remote' connects to 203.0.113.7 (ip)
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC5/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC5/negative).
+
+## OWASP
+
+LLM03:2025

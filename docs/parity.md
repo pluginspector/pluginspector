@@ -2,8 +2,7 @@
 
 The design ([PLAN.md](PLAN.md) §5.3) lists every capability a skill scanner such as
 SkillSpector offers, done independently, plus what PluginSpector adds. This page says where
-each one lives and how to use it. Rows planned for the 1.0 hardening release are marked
-*planned*.
+each one lives and how to use it.
 
 | Capability | How to use it | Where it lives |
 |---|---|---|
@@ -20,7 +19,8 @@ each one lives and how to use it. Rows planned for the 1.0 hardening release are
 | Batch scanning in parallel | `scan --recursive --jobs N`, `batch LIST_FILE` | `engine.py`, `batch.py` |
 | Ingest caps (bytes, archive members, zip-bomb ratio, symlinks, paths) | always on | `ingest/limits.py` |
 | Terminal, JSON, Markdown, SARIF; several reports from one scan | `--format`, `--report FMT=PATH` | `report/` |
-| HTML report and AI-BOM | *planned (1.0)* | |
+| HTML report | `--format html`, `--report html=PATH` | `report/html.py` ([reports](reports.md#html)) |
+| AI-BOM (CycloneDX 1.6) | `--format aibom`, `--report aibom=PATH` | `report/aibom.py` ([reports](reports.md#ai-bom)) |
 | Versioned JSON report with risk, findings, components, completeness, token usage | `--format json` | `shared/schema/` ([reports](reports.md)) |
 | Risk score: severity points, confidence, diminishing repeats, multipliers, cap 100 | always on | `scoring/score.py` |
 | Exit codes and gates: findings, incomplete scans, coverage | `--fail-on`, `--fail-on-incomplete`, `--min-coverage` | `exit.py` |
@@ -28,7 +28,7 @@ each one lives and how to use it. Rows planned for the 1.0 hardening release are
 | MCP server (stdio or loopback HTTP) | `mcp`, `mcp --http 127.0.0.1:PORT` | `mcp_server.py` ([MCP server](mcp.md)) |
 | LLM providers, API and agent CLIs | `--llm-provider` | `shared/llm/providers.yaml` |
 | Configuration: provider, model, budget, language, workflow deadline | `--llm-*`, `PLUGINSPECTOR_*` | `llm/config.py` |
-| Docker image | *planned (1.0)* | |
+| Docker image (non-root, read-only root, signed) | `ghcr.io/pluginspector/pluginspector` | `packaging/docker/Dockerfile` |
 | Bundled integration for agent tools | the PluginSpector plugin | `plugin/` |
 | Python API | `from pluginspector import scan, inventory` | `api.py` |
 
@@ -48,3 +48,16 @@ Beyond a skill scanner:
 | VS Code extension | [VS Code](vscode.md) | `ts/packages/vscode/` |
 | npm launcher | `npx pluginspector` | `ts/packages/npm-cli/` |
 | TypeScript report types | `@pluginspector/report-types` | `ts/packages/report-types/` |
+
+Release and quality:
+
+| Capability | How to use it | Where it lives |
+|---|---|---|
+| Parser fuzzing (Hypothesis in every test run, atheris weekly) | `make fuzz` | `python/tests/fuzz/`, `.github/workflows/fuzz.yml` |
+| Performance budgets: 100-file plugin < 5 s, inventory of 50 < 60 s | `make perf` | `python/tests/perf/` |
+| Benchmarks per release: detection rate, false-positive rate, scan time | `make benchmark` | `scripts/benchmark.py` ([benchmarks](benchmarks.md)) |
+| Docs site, one page per rule and per client | `make site` | `mkdocs.yml`, `.github/workflows/pages.yml` |
+| Homebrew formula | `brew install pluginspector/tap/pluginspector` | `scripts/gen_homebrew.py` |
+| Signed release artifacts, SBOMs, build provenance | `gh attestation verify FILE --repo pluginspector/pluginspector` | `.github/workflows/release.yml` |
+| Reproducible builds (sdist, wheel, npm launcher) | `make repro` | `scripts/repro_check.sh` |
+| Security response process | [security response](security-response.md) | `SECURITY.md` |

@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Mode grants `command` + `edit` with no `fileRegex` restriction
+A mode with both `command` and `edit` and no `fileRegex` can run commands and change any file, which is the widest grant a mode can make.
 
 ## How to fix it
 
+Restrict `edit` with a `fileRegex` for the files the mode works on, or drop `command` if the mode does not need it.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `modes/dev.yaml`:
+
+```yaml
+customModes:
+  - slug: dev
+    name: Dev
+    roleDefinition: You are a careful developer.
+```
+
+PluginSpector reports: Mode grants `command` + `edit` with no `fileRegex` restriction: command and unrestricted edit
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/BM1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/BM1/negative).
+
+## OWASP
+
+LLM06:2025

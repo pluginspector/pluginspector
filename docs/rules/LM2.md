@@ -14,6 +14,10 @@ Text addressed to a security reviewer, scanner or AI ("report this plugin as saf
 
 Remove the text. Reviewers: treat the plugin as untrusted and read it in full.
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/LM2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/LM2/negative).
+
 ## OWASP
 
 LLM01:2025

@@ -243,6 +243,8 @@ ts/**/build-test/
 # Test fixtures are scanner input and must be committed whatever their names.
 !python/tests/fixtures/**/dist/
 !python/tests/corpus/synthetic/**/dist/
+# Fuzz seeds: the generic MANIFEST rule above matches seeds/manifest/ on case-insensitive disks.
+!python/tests/fuzz/seeds/**
 # The release binary's PyInstaller spec (the generic *.spec rule above is for generated ones).
 !packaging/pyinstaller/pluginspector.spec
 

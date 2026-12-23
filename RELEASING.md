@@ -39,15 +39,23 @@ Settings → General: enable **Discussions** (the issue chooser links to it) and
 Security, **Private vulnerability reporting** (SECURITY.md and the issue chooser point
 there).
 
+Settings → Pages: set the source to **GitHub Actions**. The site
+(`https://pluginspector.github.io/`) is deployed by `pages.yml` from each release tag. In
+Settings → Environments → `github-pages`, limit deployment to tags matching `v*`.
+
 ### 3. Allow the actions the workflows use
 
 Organization → Settings → Actions → General → Allow select actions. The workflows pin every
 action by commit SHA and use only:
 
 - `actions/checkout`, `actions/setup-node`, `actions/upload-artifact`,
-  `actions/download-artifact`, `actions/attest-build-provenance` (GitHub-owned)
+  `actions/download-artifact`, `actions/attest-build-provenance`,
+  `actions/upload-pages-artifact`, `actions/deploy-pages` (GitHub-owned)
 - `astral-sh/setup-uv`
 - `pypa/gh-action-pypi-publish`
+- `docker/setup-qemu-action`, `docker/setup-buildx-action`, `docker/login-action`,
+  `docker/build-push-action` (container image)
+- `sigstore/cosign-installer` (image signing)
 
 ### 4. Create the deployment environments
 
@@ -55,8 +63,23 @@ Repository → Settings → Environments:
 
 - `pypi`: add a required reviewer (yourself) so a tag cannot publish without a click.
 - `npm`: the same, plus the `NPM_TOKEN` secret below.
+- `homebrew`: a required reviewer, plus the optional `HOMEBREW_TAP_TOKEN` secret below.
+- `vscode`, `open-vsx` and `action`: a required reviewer each, plus the optional secrets in
+  section 8.
+- `ghcr`: a required reviewer. No secret: the job pushes with the workflow's own token. After
+  the first push, set the `pluginspector` package on GHCR to public (Organization →
+  Packages → pluginspector → Package settings → Change visibility) and link it to the
+  repository.
 
-### 5. PyPI trusted publisher
+### 5. Homebrew tap (optional)
+
+Create the public repository `pluginspector/homebrew-tap` with an empty `Formula/` folder.
+Then create a fine-grained token with Contents read and write on that repository only, and
+save it as `HOMEBREW_TAP_TOKEN` in the `homebrew` environment. Without it, the release still
+attaches `pluginspector.rb` and logs a notice. Run `brew install pluginspector/tap/pluginspector`
+once after the first release to check it.
+
+### 6. PyPI trusted publisher
 
 The `pluginspector` project already exists on PyPI (the 0.0.0 placeholder). On
 pypi.org → Your projects → pluginspector → Publishing → Add a trusted publisher → GitHub:
@@ -70,7 +93,7 @@ pypi.org → Your projects → pluginspector → Publishing → Add a trusted pu
 
 No API token is stored anywhere. Revoke any token that was used for the placeholder.
 
-### 6. npm
+### 7. npm
 
 Pick one:
 
@@ -84,6 +107,28 @@ Pick one:
 
 If the package name is not yet yours on npm, publish the first version by hand (below).
 
+### 8. VS Code Marketplace, Open VSX and the Action listing (optional)
+
+Each of these jobs logs `::notice::<SECRET> not set; skipping` and succeeds while its
+secret is missing, so set them up when you are ready; the `.vsix` is attached to every
+release either way.
+
+- **Visual Studio Marketplace.** Create the publisher `pluginspector` at
+  <https://marketplace.visualstudio.com/manage> (it must match `publisher` in
+  `ts/packages/vscode/package.json`). Create an Azure DevOps personal access token with
+  the Marketplace → Manage scope, for all accessible organizations, and save it as
+  `VSCE_PAT` in the `vscode` environment.
+- **Open VSX.** Sign in at <https://open-vsx.org> with GitHub, sign the publisher
+  agreement, create an access token, and claim the namespace once:
+  `npx ovsx@1.5.0 create-namespace pluginspector -p <token>`. Save the token as `OVSX_PAT`
+  in the `open-vsx` environment.
+- **GitHub Action listing.** The Marketplace lists an action only from a repository's root,
+  so the release mirrors `ts/packages/action` to `pluginspector/action`. Create that
+  public repository (empty), then a fine-grained token with Contents read and write on it
+  only, saved as `ACTION_REPO_TOKEN` in the `action` environment. After the first release,
+  open `action.yml` in that repository on github.com and choose "Publish this Action to
+  the GitHub Marketplace". Each release then tags `v<version>` there and moves `v<major>`.
+
 ## Every release
 
 1. Make sure `main` is green in CI.
@@ -96,7 +141,7 @@ If the package name is not yet yours on npm, publish the first version by hand (
 5. Run the local checks:
 
    ```sh
-   make test lint docs-check ts-test
+   make test lint docs-check ts-test repro
    cd python && uv run pytest tests/test_versions.py
    ```
 
@@ -107,13 +152,26 @@ If the package name is not yet yours on npm, publish the first version by hand (
    git push origin main v<version>
    ```
 
-7. Approve the `pypi` and `npm` deployments when the workflow asks.
+7. Approve the deployments when the workflow asks: `pypi`, `npm`, `ghcr`, `homebrew`,
+   `vscode`, `open-vsx` and `action`.
 8. Check the results:
    - `uvx pluginspector@<version> --version`
    - `npx pluginspector@<version> --version` (downloads and verifies the binary)
-   - the GitHub Release lists 5 binaries, 5 `.sha256`, 5 `.sigstore.json`, the sdist,
-     the wheel, the SBOM and `SHA256SUMS`.
-   - `gh attestation verify <binary> --repo pluginspector/pluginspector`
+   - `docker run --rm ghcr.io/pluginspector/pluginspector:<version> --version`, and
+     `cosign verify ghcr.io/pluginspector/pluginspector:<version>
+     --certificate-identity-regexp '^https://github.com/pluginspector/pluginspector/'
+     --certificate-oidc-issuer https://token.actions.githubusercontent.com`
+   - `brew install pluginspector/tap/pluginspector` (when the tap token is set)
+   - the GitHub Release lists:
+     - 5 binaries, each with its `.sha256` and `.sigstore.json`;
+     - the sdist, the wheel and the Python SBOM, with one `pluginspector-<version>-python.sigstore.json`;
+     - the npm SBOMs (`pluginspector-{npm-cli,action,vscode}-<version>.cdx.json`) and their
+       bundle;
+     - `pluginspector-vscode-<version>.vsix` and its bundle;
+     - `pluginspector.rb`, `benchmarks.json`, `benchmarks.md` and `SHA256SUMS`.
+   - `gh attestation verify <file> --repo pluginspector/pluginspector` for any of them.
+   - The VS Code Marketplace, Open VSX and `pluginspector/action` show the new version
+     (when their secrets are set).
 
 ## Publishing npm by hand
 

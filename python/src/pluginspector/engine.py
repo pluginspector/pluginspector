@@ -123,7 +123,11 @@ class WorkItem:
 
 
 def cache_dir() -> Path:
-    """``$XDG_CACHE_HOME/pluginspector``, or ``~/.cache/pluginspector``."""
+    """``$PLUGINSPECTOR_CACHE_DIR``, else ``$XDG_CACHE_HOME/pluginspector`` or
+    ``~/.cache/pluginspector``. Created only when something is cached; failing to create
+    it never fails a scan."""
+    if override := os.environ.get("PLUGINSPECTOR_CACHE_DIR"):
+        return Path(override)
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
     return Path(base) / "pluginspector"
 

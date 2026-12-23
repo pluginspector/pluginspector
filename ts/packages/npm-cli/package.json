@@ -1,6 +1,6 @@
 {
   "name": "pluginspector",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "Security scanner for AI agent plugins (Claude Code, Bob, Codex, Copilot CLI, Gemini CLI). Installs the standalone PluginSpector binary.",
   "license": "Apache-2.0",
   "author": "PluginSpector contributors",
@@ -36,7 +36,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"require('node:fs').chmodSync('dist/index.js', 0o755)\"",
     "test": "tsc -p tsconfig.test.json && node --test build-test/test/*.test.js",
     "prepack": "npm run build"
   },

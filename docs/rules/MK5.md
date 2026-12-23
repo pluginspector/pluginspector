@@ -8,8 +8,16 @@
 
 ## Why it matters
 
-Marketplace source differs from the plugin's declared `repository`
+When the marketplace installs from a different place than the plugin's declared repository, users get code that may not be what the project publishes.
 
 ## How to fix it
 
+Point the marketplace entry at the plugin's own repository, or update `repository` to the real source.
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK5/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK5/negative).
+
+## OWASP
+
+LLM03:2025

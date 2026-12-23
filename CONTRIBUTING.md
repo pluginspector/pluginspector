@@ -39,13 +39,18 @@ From the repository root:
 |---|---|
 | `make test` | Python test suite (fast; no network). |
 | `make lint` | `ruff check`, `ruff format --check`, `mypy --strict`. |
-| `make docs` | Regenerate `docs/clients/` and `docs/rules/` from `shared/`. |
+| `make perf` | Wall-clock performance budgets (100-file plugin < 5 s, inventory of 50 < 60 s). |
+| `make fuzz` | Long Hypothesis run over every parser (atheris runs weekly in CI). |
+| `make docs` | Regenerate `docs/clients/` and `docs/rules/` from `shared/` (rule examples come from each rule's positive fixture). |
 | `make docs-check` | Fail if the generated docs are stale. |
+| `make site` | Build the documentation site into `build/site/` (strict). Preview it with `uv run --project python --group docs mkdocs serve`. The site is published to GitHub Pages from release tags. |
 | `make schema` | Regenerate the JSON report schema after changing `models.py`. |
 | `make corpus` | Fetch the public plugin corpus (pinned commits) into `python/tests/corpus/.cache/`. |
 | `make corpus-test` | Scan the whole corpus: build checks, false-positive budget, Bob ⊇ Claude. |
+| `make benchmark` | Detection rate, false-positive rate (needs `make corpus`) and scan time, into `docs/benchmarks.md` and `build/benchmarks.json`. |
 | `make precision` | Per-rule hit statistics over the corpus, in `build/precision.json`. |
 | `make ts-test` | Build and test the npm launcher in `ts/`. |
+| `make image` | Build the container image as `pluginspector:dev` (`CONTAINER=podman` to use Podman). `uv run pytest -m container` runs it read-only with no network. |
 | `make binary` | Build a standalone binary for this machine with PyInstaller (`dist/`). |
 
 Regenerate golden reports after an intended output change:

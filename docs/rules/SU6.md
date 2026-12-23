@@ -14,6 +14,21 @@ Install scripts of dependencies run code on the installing machine.
 
 Review those packages, or install with scripts disabled where they are not needed.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `server/package-lock.json`:
+
+```json
+{
+  "name": "server",
+  "lockfileVersion": 3,
+  "packages": {
+```
+
+PluginSpector reports: 1 locked dependencies run install scripts: esbuild@0.20.0
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU6/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU6/negative).
+
 ## OWASP
 
 LLM03:2025

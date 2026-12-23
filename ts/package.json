@@ -1,5 +1,6 @@
 {
   "name": "pluginspector-workspace",
+  "version": "0.0.0",
   "private": true,
   "description": "npm workspaces root for PluginSpector's JavaScript packages",
   "license": "Apache-2.0",

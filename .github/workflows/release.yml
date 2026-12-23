@@ -3,9 +3,17 @@ name: release
 # Tag-triggered release. Tag, Python, npm and changelog versions must all match.
 #   versions -> python (build, test the wheel, SBOM) -> github-release (sdist, wheel, SBOM)
 #     -> pypi (trusted publishing; does not wait for binaries)
+#          -> homebrew (formula on the release; the tap when HOMEBREW_TAP_TOKEN is set)
 #          -> npm (the launcher fetches its binary at run time and falls back to the PyPI
 #             package through uvx while a platform's binary is missing)
 #     -> binaries (each build signs and attaches itself to the release)
+#     -> benchmarks (benchmarks.json and benchmarks.md, docs/benchmarks.md)
+#   python -> image (GHCR, smoke-tested read-only, signed with cosign)
+#   github-release -> sign-python (Sigstore bundle over the sdist, wheel and SBOM)
+#                  -> npm-sbom (CycloneDX SBOMs for the npm packages, signed)
+#                  -> vsix (signed) -> vscode-marketplace (VSCE_PAT), open-vsx (OVSX_PAT)
+#                  -> action-repo (pluginspector/action mirror, ACTION_REPO_TOKEN)
+# A publish job whose secret is unset logs a notice and succeeds without publishing.
 #          -> checksums (SHA256SUMS over whatever is attached)
 # A cancelled build is re-run on its own later.
 # Maintainer setup (trusted publisher, environments, NPM_TOKEN): see RELEASING.md.
@@ -53,9 +61,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - name: Build the sdist and wheel
+      - name: Build the sdist and wheel (reproducible, file times = commit time)
         working-directory: python
-        run: uv build --out-dir ../dist
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          export SOURCE_DATE_EPOCH
+          uv build --out-dir ../dist
       - name: Test against the built wheel
         working-directory: python
         run: >
@@ -114,10 +125,276 @@ jobs:
       id-token: write
       attestations: write
 
+  benchmarks:
+    # Detection rate, false-positive rate and scan time for this release (docs/benchmarks.md).
+    needs: [versions, github-release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Fetch the public corpus (pinned commits)
+        run: make corpus
+      - name: Run the benchmarks
+        run: make benchmark
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          cp docs/benchmarks.md build/benchmarks.md
+          gh release upload "$TAG" --repo "$REPO" --clobber build/benchmarks.json build/benchmarks.md
+
+  sign-python:
+    # One Sigstore attestation over the sdist, the wheel and the SBOM; the bundle is attached.
+    needs: [versions, github-release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-dist
+          path: dist
+      - name: Sign (Sigstore, GitHub OIDC)
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.whl
+            dist/*.tar.gz
+            dist/*.cdx.json
+      - name: Attach the bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.versions.outputs.version }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" "pluginspector-${VERSION}-python.sigstore.json"
+          gh release upload "$TAG" --repo "$REPO" --clobber "pluginspector-${VERSION}-python.sigstore.json"
+
+  npm-sbom:
+    # CycloneDX SBOMs for the npm launcher, the Action and the VS Code extension. None has
+    # runtime dependencies, so each lists its build toolchain (marked as development).
+    needs: [versions, github-release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Install
+        working-directory: ts
+        run: npm ci
+      - name: SBOMs (CycloneDX)
+        working-directory: ts
+        env:
+          VERSION: ${{ needs.versions.outputs.version }}
+        run: |
+          mkdir -p ../npm-sbom
+          for pkg in npm-cli action vscode; do
+            npm sbom --sbom-format cyclonedx --workspace "packages/$pkg" \
+              > "../npm-sbom/pluginspector-${pkg}-${VERSION}.cdx.json"
+          done
+      - name: Sign (Sigstore, GitHub OIDC)
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: npm-sbom/*.cdx.json
+      - name: Attach them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.versions.outputs.version }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" "npm-sbom/pluginspector-${VERSION}-npm-sbom.sigstore.json"
+          gh release upload "$TAG" --repo "$REPO" --clobber npm-sbom/*
+
+  vsix:
+    # The VS Code extension package, signed and attached; the marketplace jobs publish it.
+    needs: [versions, github-release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Install
+        working-directory: ts
+        run: npm ci
+      - name: Package
+        working-directory: ts/packages/vscode
+        env:
+          VERSION: ${{ needs.versions.outputs.version }}
+        run: |
+          npm run build
+          npx --yes @vscode/vsce@4.1.1 package --no-dependencies \
+            -o "$GITHUB_WORKSPACE/pluginspector-vscode-${VERSION}.vsix"
+      - name: Sign (Sigstore, GitHub OIDC)
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: pluginspector-vscode-*.vsix
+      - name: Attach it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.versions.outputs.version }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" "pluginspector-vscode-${VERSION}.vsix.sigstore.json"
+          gh release upload "$TAG" --repo "$REPO" --clobber \
+            "pluginspector-vscode-${VERSION}.vsix" "pluginspector-vscode-${VERSION}.vsix.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vsix
+          path: pluginspector-vscode-*.vsix
+          if-no-files-found: error
+
+  vscode-marketplace:
+    needs: [versions, vsix]
+    runs-on: ubuntu-24.04
+    environment: vscode
+    permissions:
+      contents: read
+    steps:
+      - name: Skip unless VSCE_PAT is set
+        id: gate
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: |
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::notice::VSCE_PAT not set; skipping"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.gate.outputs.run == 'true'
+        with:
+          name: vsix
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: "22"
+      - name: Publish to the Visual Studio Marketplace
+        if: steps.gate.outputs.run == 'true'
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        run: npx --yes @vscode/vsce@4.1.1 publish --packagePath pluginspector-vscode-*.vsix --skip-duplicate
+
+  open-vsx:
+    needs: [versions, vsix]
+    runs-on: ubuntu-24.04
+    environment: open-vsx
+    permissions:
+      contents: read
+    steps:
+      - name: Skip unless OVSX_PAT is set
+        id: gate
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::notice::OVSX_PAT not set; skipping"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.gate.outputs.run == 'true'
+        with:
+          name: vsix
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: "22"
+      - name: Publish to Open VSX
+        if: steps.gate.outputs.run == 'true'
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes ovsx@1.5.0 publish pluginspector-vscode-*.vsix --skip-duplicate
+
+  action-repo:
+    # Mirrors ts/packages/action to the root of pluginspector/action (the Marketplace listing),
+    # tagged v<version> and, for a final release, the moving v<major>.
+    needs: [versions, github-release]
+    runs-on: ubuntu-24.04
+    environment: action
+    permissions:
+      contents: read
+    steps:
+      - name: Skip unless ACTION_REPO_TOKEN is set
+        id: gate
+        env:
+          ACTION_REPO_TOKEN: ${{ secrets.ACTION_REPO_TOKEN }}
+        run: |
+          if [ -z "$ACTION_REPO_TOKEN" ]; then
+            echo "::notice::ACTION_REPO_TOKEN not set; skipping"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        if: steps.gate.outputs.run == 'true'
+        with:
+          persist-credentials: false
+      - name: Sync and tag
+        if: steps.gate.outputs.run == 'true'
+        env:
+          TOKEN: ${{ secrets.ACTION_REPO_TOKEN }}
+          VERSION: ${{ needs.versions.outputs.version }}
+        run: |
+          git clone "https://x-access-token:${TOKEN}@github.com/pluginspector/action.git" mirror
+          rm -rf mirror/dist
+          cp -R ts/packages/action/dist mirror/dist
+          cp ts/packages/action/action.yml ts/packages/action/README.md LICENSE mirror/
+          sed -i 's#pluginspector/pluginspector/ts/packages/action@#pluginspector/action@#g' mirror/README.md
+          cd mirror
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "PluginSpector Action ${VERSION}"
+            git push origin HEAD
+          fi
+          if ! git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null; then
+            git tag "v${VERSION}"
+            git push origin "refs/tags/v${VERSION}"
+          fi
+          if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            git tag -f "v${VERSION%%.*}"
+            git push -f origin "refs/tags/v${VERSION%%.*}"
+          fi
+
   checksums:
-    # Rebuilt from whatever the release holds, after every binary build has finished (also
+    # Rebuilt from whatever the release holds, after every binary build, the benchmarks, the npm
+    # SBOMs and the vsix have finished (also
     # when one failed: re-running that build re-runs this job too).
-    needs: [github-release, binaries]
+    needs: [github-release, binaries, benchmarks, npm-sbom, vsix]
     if: always() && needs.github-release.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
@@ -136,6 +413,83 @@ jobs:
           cat SHA256SUMS
           gh release upload "$TAG" --repo "$REPO" --clobber SHA256SUMS
 
+  image:
+    # Multi-arch image on GHCR. The amd64 build is smoke-tested on a read-only root with no
+    # network before anything is pushed; the pushed index is signed (cosign, keyless) and
+    # carries an SBOM and build provenance.
+    needs: [versions, python]
+    runs-on: ubuntu-24.04
+    environment: ghcr
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/pluginspector/pluginspector
+      VERSION: ${{ needs.versions.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build amd64 for the smoke test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: packaging/docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: pluginspector:smoke
+          build-args: VERSION=${{ env.VERSION }}
+      - name: Smoke test (read-only root, no network, non-root)
+        run: |
+          docker run --rm --read-only --network none --tmpfs /tmp -v "$PWD/plugin:/scan:ro" \
+            pluginspector:smoke scan /scan --format json > smoke.json
+          python3 -c 'import json, sys
+          v = {p["risk_assessment"]["verdict"] for p in json.load(open("smoke.json"))["plugins"]}
+          print(v)
+          sys.exit(v != {"SAFE"})'
+          test "$(docker run --rm --read-only --network none --entrypoint id pluginspector:smoke -u)" != 0
+      - name: Tags (latest only for a final release)
+        id: tags
+        run: |
+          {
+            echo "list<<EOF"
+            echo "${IMAGE}:${VERSION}"
+            if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "${IMAGE}:latest"; fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and push (amd64, arm64)
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: packaging/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          sbom: true
+          provenance: mode=max
+          tags: ${{ steps.tags.outputs.list }}
+          build-args: VERSION=${{ env.VERSION }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign (cosign keyless, GitHub OIDC)
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - name: Build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
   pypi:
     needs: [versions, github-release]
     runs-on: ubuntu-24.04
@@ -152,6 +506,66 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true
+
+  homebrew:
+    # Formula from the lockfile and the sdist PyPI serves for this version: attached to the
+    # release, and committed to pluginspector/homebrew-tap when HOMEBREW_TAP_TOKEN is set.
+    needs: [versions, pypi]
+    runs-on: ubuntu-24.04
+    environment: homebrew
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.versions.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Generate the formula
+        run: |
+          for _ in $(seq 30); do
+            curl -fsSL "https://pypi.org/pypi/pluginspector/${VERSION}/json" -o pypi.json && break
+            sleep 10
+          done
+          read -r url sha < <(python3 -c 'import json
+          f = [u for u in json.load(open("pypi.json"))["urls"] if u["packagetype"] == "sdist"][0]
+          print(f["url"], f["digests"]["sha256"])')
+          cd python
+          uv run --frozen python ../scripts/gen_homebrew.py --version "$VERSION" \
+            --sdist-url "$url" --sdist-sha256 "$sha" --lock uv.lock --out ../pluginspector.rb
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" --repo "$REPO" --clobber pluginspector.rb
+      - name: Skip unless HOMEBREW_TAP_TOKEN is set
+        id: gate
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "::notice::HOMEBREW_TAP_TOKEN not set; skipping"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - name: Commit it to the tap
+        if: steps.gate.outputs.run == 'true'
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/pluginspector/homebrew-tap.git" tap
+          mkdir -p tap/Formula
+          cp pluginspector.rb tap/Formula/pluginspector.rb
+          cd tap
+          git add Formula/pluginspector.rb
+          if git diff --cached --quiet; then echo "formula unchanged"; exit 0; fi
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "pluginspector ${VERSION}"
+          git push origin HEAD
 
   npm:
     # After PyPI, not after the binaries: the launcher downloads its binary when it runs, and

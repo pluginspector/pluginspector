@@ -60,6 +60,11 @@ dev = [
     # The optional extras, so tests and mypy cover the Anthropic provider and the MCP server.
     "anthropic>=2.25.0",
     "mcp>=2.4",
+    "hypothesis>=6.150",
+    "cyclonedx-python-lib[json-validation]>=11",
+]
+docs = [
+    "mkdocs-material>=9.6,<10",
 ]
 
 [build-system]
@@ -74,6 +79,28 @@ packages = ["src/pluginspector"]
 
 [tool.hatch.build.targets.wheel.hooks.custom]
 # hatch_build.py: adds ../shared as pluginspector/_shared when building from the repository.
+
+[tool.hatch.build.targets.sdist]
+# Explicit, not the repository's .gitignore: hatchling matches that file against paths
+# relative to python/, so its python/-anchored lines (fixture dist/ folders, the fetched
+# corpus) do not apply. tests/test_packaging.py checks the sdist holds exactly git's files.
+ignore-vcs = true
+exclude = [
+    "/.venv",
+    "/build",
+    "/dist",
+    "/.pytest_cache",
+    "/.mypy_cache",
+    "/.ruff_cache",
+    "/.hypothesis",
+    "/.coverage*",
+    "/htmlcov",
+    "**/__pycache__",
+    "**/*.py[cod]",
+    "**/.DS_Store",
+    # The fetched public corpus: third-party code, never shipped.
+    "tests/corpus/.cache/**",
+]
 
 [tool.hatch.build.targets.sdist.force-include]
 "../shared" = "src/pluginspector/_shared"
@@ -103,11 +130,13 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]  # shared test helpers (fakes.py)
-addopts = "-m 'not network and not corpus and not live' --import-mode=importlib"
+addopts = "-m 'not network and not corpus and not live and not perf and not container' --import-mode=importlib"
 markers = [
     "network: needs network access",
     "corpus: runs against the downloaded real-plugin corpus",
     "live: calls a real LLM provider (manual runs only)",
+    "perf: wall-clock performance budgets (make perf)",
+    "container: builds and runs the container image (needs docker or podman)",
 ]
 
 [tool.ruff.lint.flake8-bugbear]

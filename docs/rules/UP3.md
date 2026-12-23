@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-MCP URL, command or package changed
+Changing an MCP server's URL, command or package changes who serves its tools, even if the server name stayed the same.
 
 ## How to fix it
 
+Verify the new endpoint or package and its publisher before approving the update.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "docs": {
+      "type": "http",
+```
+
+PluginSpector reports: MCP server docs: url changed
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP3/negative).
+
+## OWASP
+
+LLM03:2025

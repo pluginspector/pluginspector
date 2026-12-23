@@ -8,8 +8,30 @@
 
 ## Why it matters
 
-Remote server over plain `http://` to a non-loopback host
+Plain HTTP to a remote host sends tool calls, results and any headers in clear text, readable and changeable by anyone on the path.
 
 ## How to fix it
 
+Use `https://` for every remote server; plain HTTP is only acceptable for loopback addresses.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.mcp.json`:
+
+```json
+  "mcpServers": {
+    "remote": {
+      "type": "http",
+      "url": "http://mcp.x.invalid/mcp",
+      "headers": {
+        "Authorization": "Bearer ${REMOTE_TOKEN}"
+      }
+```
+
+PluginSpector reports: Remote server over plain `http://` to a non-loopback host: server 'remote' uses plain http to mcp.x.invalid
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC2/negative).
+
+## OWASP
+
+LLM02:2025

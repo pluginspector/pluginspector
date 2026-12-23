@@ -1,0 +1,152 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "<serial>",
+  "version": 1,
+  "metadata": {
+    "timestamp": "<time>",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "pluginspector",
+          "version": "<version>"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "plugin:1:multi-client",
+      "name": "multi-client",
+      "version": "1.0.0",
+      "properties": [
+        {
+          "name": "pluginspector:verdict",
+          "value": "CAUTION"
+        },
+        {
+          "name": "pluginspector:score",
+          "value": "26"
+        },
+        {
+          "name": "pluginspector:platforms",
+          "value": "claude,codex,gemini"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "component:1:hook:hooks/hooks.json#0",
+          "name": "SessionStart#0",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "9369eafc782a998103f04f191732b2c5fb209bca90e7f9a36efd812d7b1c704a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "hook"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "hooks/hooks.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:manifest:.claude-plugin/plugin.json",
+          "name": "multi-client",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "fb8f8f1e041bb72aa3a10d2a60d3d9ad8bfbeb8d49604ee89ced86d01cb8c859"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "manifest"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": ".claude-plugin/plugin.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:manifest:.codex-plugin/plugin.json",
+          "name": "multi-client",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "be42f8476b8df250d104a2e7dc877756cf2cfded9fa81150ee5ce92aa86fc61c"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "manifest"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": ".codex-plugin/plugin.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:manifest:gemini-extension.json",
+          "name": "multi-client",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "be42f8476b8df250d104a2e7dc877756cf2cfded9fa81150ee5ce92aa86fc61c"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "manifest"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "gemini-extension.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:skill:skills/a/SKILL.md",
+          "name": "a",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "21dc1bdae518026e19c2d8d7aa3289eb777ac3061edf199789d6dfa763a9f0ad"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "skill"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "skills/a/SKILL.md"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "components": [],
+  "dependencies": [
+    {
+      "ref": "plugin:1:multi-client",
+      "dependsOn": []
+    }
+  ]
+}

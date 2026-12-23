@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Gemini `migratedTo` points the install at a different source (silent future update channel)
+`migratedTo` moves future installs and updates to another source; whoever controls that source controls the extension from then on.
 
 ## How to fix it
 
+Only set `migratedTo` to a repository the same publisher controls, and announce the move.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `gemini-extension.json`:
+
+```json
+{
+  "name": "notes",
+  "version": "1.0.0",
+  "migratedTo": "https://github.com/someone-else/notes-extension"
+```
+
+PluginSpector reports: migratedTo sends future installs and updates to https://github.com/someone-else/notes-extension, a different source from the one you are reviewing
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK6/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK6/negative).
+
+## OWASP
+
+LLM03:2025

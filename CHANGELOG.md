@@ -5,6 +5,59 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 1.0.0
+
+The first stable release: hardened parsers, two new report formats, a docs site, published
+benchmarks, and signed artifacts on every channel. A plain scan gives the same findings and
+verdicts as 0.4.0.
+
+### Stability
+
+- From 1.0, every 1.x release keeps the `pluginspector-report/1` schema, the SARIF output, the
+  CLI options and exit codes, and the Python API (`scan`, `inventory`, `ScanOptions`,
+  `Report`) backward compatible. Rule IDs never change.
+
+### New formats
+
+- `--format html` (or `--report html=PATH`): one self-contained page for marketplace
+  reviewers, with no scripts and no network requests.
+- `--format aibom`: a CycloneDX 1.6 bill of materials listing the plugin's components, MCP
+  servers, dependencies and hashes.
+
+### Hardening
+
+- Every parser is fuzzed: Hypothesis properties in the test suite, atheris weekly in CI.
+  The fuzzers found crashes on hostile archives (unsupported zip methods, encrypted
+  members, truncated gzip, names that are not valid UTF-8, a tar that asked for a huge
+  decompression dictionary). Each is now a skipped member or an ingest error, never a crash.
+- JSON, YAML, TOML and frontmatter nested more than 100 levels deep are recorded as
+  `too_deeply_nested`, which makes the scan incomplete (never SAFE), not a crash.
+- Performance budgets are tested: a 100-file plugin in under 5 s, an inventory of 50
+  plugins in under 60 s.
+
+### Distribution
+
+- Container image `ghcr.io/pluginspector/pluginspector`: non-root, runs on a read-only root
+  with no network, signed with cosign, with an SBOM and build provenance.
+- Homebrew: `brew install pluginspector/tap/pluginspector`.
+- The VS Code extension is published to the Visual Studio Marketplace and Open VSX, and the
+  GitHub Action is mirrored to `pluginspector/action` for the Marketplace.
+- Every release artifact is signed (Sigstore) and has an SBOM, and builds are reproducible
+  (`make repro`). `PLUGINSPECTOR_CACHE_DIR` sets the cache folder.
+
+### Docs
+
+- A docs site on GitHub Pages, with one page per rule and per client. Every rule page now
+  says why it matters and how to fix it, and shows an example.
+- Benchmarks per release (`docs/benchmarks.md`): detection rate, false-positive rate on the
+  public corpus, and scan time.
+- A release checklist and a security response process, tried in a dry run.
+
+### Fixes
+
+- The sdist no longer depends on the repository's `.gitignore`. It holds exactly the
+  tracked files: one test fixture was missing, and a locally fetched corpus could slip in.
+
 ## 0.4.0
 
 Workflow features: update diffs, baselines, batch runs, an MCP server, CI integrations, a VS

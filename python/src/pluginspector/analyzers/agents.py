@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import tomllib
 from collections.abc import Iterable, Iterator
 from functools import cache
 from typing import Any
@@ -14,6 +13,7 @@ from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.analyzers.prose import ProseAnalyzer, _patterns
 from pluginspector.code.shell import summarize_shell
 from pluginspector.models import Component, ComponentKind, Finding, Location, Plugin, TextBlock
+from pluginspector.parse.safe_toml import load_toml
 from pluginspector.parse.safe_yaml import load_yaml
 
 # Findings of a command's shell expansion that CM2 attaches (the shell summarizer's rules).
@@ -202,8 +202,8 @@ class AgentsAnalyzer:
         data: Any = fm
         if path.endswith(".toml"):
             try:
-                data = tomllib.loads(ctx.read_text(path) or "")
-            except tomllib.TOMLDecodeError:
+                data = load_toml(ctx.read_text(path) or "")
+            except ValueError:
                 data = {}
         else:
             tools = fm.get("tools")

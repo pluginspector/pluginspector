@@ -8,8 +8,18 @@
 
 ## Why it matters
 
-`policy.installation: INSTALLED_BY_DEFAULT`
+`INSTALLED_BY_DEFAULT` adds the plugin for every user of the marketplace without them choosing it.
 
 ## How to fix it
 
+Let users opt in, unless the marketplace is an internal one where default installation was agreed.
 
+## Example
+
+PluginSpector reports: fmt is installed by default for everyone who adds the marketplace acme-tools
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK3/negative).
+
+## OWASP
+
+LLM03:2025

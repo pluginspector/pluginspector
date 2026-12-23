@@ -14,6 +14,18 @@ A manifest the client cannot read means the plugin loads differently than it loo
 
 Fix the manifest so it validates against the client's schema.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `plugin.json`:
+
+```json
+{"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", "name": "Bad Name!", "version": "1.0.0"}
+```
+
+PluginSpector reports: plugin.json fails its schema at $.name: 'Bad Name!' does not match '^(?!.*(?:--|\\.\\.))[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$'
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF1/negative).
+
 ## OWASP
 
 LLM03:2025

@@ -1,0 +1,110 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "<serial>",
+  "version": 1,
+  "metadata": {
+    "timestamp": "<time>",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "pluginspector",
+          "version": "<version>"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "plugin:1:copilot-legacy",
+      "name": "copilot-legacy",
+      "version": "1.0.0",
+      "properties": [
+        {
+          "name": "pluginspector:verdict",
+          "value": "CAUTION"
+        },
+        {
+          "name": "pluginspector:score",
+          "value": "21"
+        },
+        {
+          "name": "pluginspector:platforms",
+          "value": "copilot"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "component:1:agent:agents/r.agent.md",
+          "name": "reviewer",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "9dd1546b480af23d5240c0c35651edd541bb8cab9d56a9457c4a616985aa7b36"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "agent"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "agents/r.agent.md"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:hook:hooks.json#0",
+          "name": "SessionStart#0",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "9369eafc782a998103f04f191732b2c5fb209bca90e7f9a36efd812d7b1c704a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "hook"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "hooks.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:manifest:plugin.json",
+          "name": "copilot-legacy",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "47aa6e03fd6d8484fc37009189db728dcd020a8078667d060e2d72e608f7df82"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "manifest"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "plugin.json"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "components": [],
+  "dependencies": [
+    {
+      "ref": "plugin:1:copilot-legacy",
+      "dependsOn": []
+    }
+  ]
+}

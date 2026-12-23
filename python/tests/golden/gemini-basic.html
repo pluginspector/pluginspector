@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>PluginSpector report: <root></title><style>
+:root {
+  --ink: #1f2933; --muted: #52606d; --rule: #d9dee5; --paper: #ffffff; --wash: #f3f5f8;
+  --safe: #1e7a4f; --caution: #9a5b00; --dni: #b42318;
+  --critical: #8a1c14; --high: #b42318; --medium: #9a5b00; --low: #3e5c76; --info: #52606d;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e4e7eb; --muted: #9aa5b1; --rule: #3e4c59; --paper: #14191f; --wash: #1d242c;
+    --safe: #5fc694; --caution: #f0b35b; --dni: #f2877e;
+    --critical: #ff9b92; --high: #f2877e; --medium: #f0b35b; --low: #9ec5e8; --info: #9aa5b1;
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); }
+body {
+  margin: 0 auto; padding: 2.5rem 1.5rem 4rem; max-width: 60rem;
+  font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+code, .path { font: 0.9em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere; }
+h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
+h1 { font-size: 1.6rem; font-weight: 650; overflow-wrap: anywhere; }
+h2 { font-size: 1.35rem; font-weight: 650; overflow-wrap: anywhere; }
+h3 { font-size: 1.05rem; font-weight: 650; margin: 2rem 0 0.75rem; }
+h4 { font-size: 0.95rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+p { margin: 0.4rem 0; }
+.report-head { border-bottom: 2px solid var(--ink); padding-bottom: 1rem; margin-bottom: 2rem; }
+.report-head .tool, .muted { color: var(--muted); }
+.index { padding: 0; list-style: none; margin: 0 0 2.5rem; border-top: 1px solid var(--rule); }
+.index li { display: flex; gap: 1rem; justify-content: space-between; align-items: baseline;
+  padding: 0.45rem 0; border-bottom: 1px solid var(--rule); }
+.index a { color: inherit; }
+.tag { font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.tag.safe { color: var(--safe); }
+.tag.caution { color: var(--caution); }
+.tag.dni { color: var(--dni); }
+.plugin { padding-top: 1rem; margin-bottom: 4rem; }
+.plugin + .plugin { border-top: 1px solid var(--rule); padding-top: 2.5rem; }
+.plugin-head { display: flex; gap: 1.5rem; justify-content: space-between;
+  align-items: flex-start; }
+.version { font-weight: 400; color: var(--muted); }
+.stamp {
+  flex: none; min-width: 11rem; text-align: center; padding: 0.6rem 1rem 0.7rem;
+  border: 3px solid currentColor; border-radius: 6px; transform: rotate(-1.5deg);
+}
+.stamp .verdict { display: block; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.04em; }
+.stamp .score { display: block; font-size: 0.85rem; }
+.stamp .score b { font-size: 1.6rem; font-weight: 800; }
+.stamp.safe { color: var(--safe); } .stamp.caution { color: var(--caution); }
+.stamp.dni { color: var(--dni); }
+.reasons { margin: 1rem 0 0; padding-left: 1.2rem; }
+.card { display: grid; grid-template-columns: minmax(10rem, 14rem) 1fr; gap: 0;
+  margin: 0; border-top: 1px solid var(--rule); }
+.card dt, .card dd { margin: 0; padding: 0.55rem 0; border-bottom: 1px solid var(--rule); }
+.card dt { font-weight: 600; padding-right: 1rem; }
+.card ul { margin: 0; padding-left: 1.1rem; }
+.card .none { color: var(--muted); }
+.note { background: var(--wash); border-left: 4px solid var(--caution); padding: 0.6rem 0.9rem;
+  margin: 1rem 0; }
+.findings { list-style: none; padding: 0; margin: 0; }
+.finding { border-left: 4px solid var(--sev); padding: 0.45rem 0 0.55rem 0.9rem;
+  margin: 0 0 0.6rem; }
+.finding .head { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
+.finding .sev { color: var(--sev); font-weight: 700; font-size: 0.85rem; min-width: 4.5rem; }
+.finding .rule { font-weight: 600; }
+.finding .where { color: var(--muted); font-size: 0.88rem; }
+.finding .extra { color: var(--muted); font-size: 0.88rem; font-style: italic; }
+.sev-critical { --sev: var(--critical); } .sev-high { --sev: var(--high); }
+.sev-medium { --sev: var(--medium); } .sev-low { --sev: var(--low); }
+.sev-info { --sev: var(--info); }
+details { margin: 1rem 0; border: 1px solid var(--rule); border-radius: 6px;
+  padding: 0.5rem 0.9rem; }
+summary { cursor: pointer; font-weight: 600; }
+.errors li { overflow-wrap: anywhere; }
+footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule);
+  color: var(--muted); font-size: 0.88rem; }
+@media (max-width: 40rem) {
+  .plugin-head { flex-direction: column; }
+  .card { grid-template-columns: 1fr; }
+  .card dt { border-bottom: 0; padding-bottom: 0; }
+}
+@media print {
+  :root { --paper: #fff; --ink: #000; --wash: #fff; }
+  body { padding: 0; max-width: none; font-size: 11pt; }
+  .stamp { transform: none; }
+  .finding, .card dt, .card dd { break-inside: avoid; }
+  details { border: 0; padding: 0; }
+  details > summary { list-style: none; }
+}
+</style></head><body><header class="report-head"><p class="tool">PluginSpector <version> report</p><h1><root></h1><p>1 plugin: 1 SAFE.</p></header><main><section class="plugin" id="plugin-1" aria-labelledby="plugin-1-name"><header class="plugin-head"><div><h2 id="plugin-1-name">gemini-basic <span class="version">1.0.0</span></h2><p class="muted">Judged for Gemini CLI.</p></div><p class="stamp safe"><span class="verdict">SAFE</span><span class="score"><b>0</b> / 100</span></p></header><h3>What it can do</h3><dl class="card"><dt>Runs without asking</dt><dd><ul><li><code>MCP server srv at startup</code></li><li><code>loaded into every session: GEMINI.md</code></li></ul></dd><dt>Launches processes</dt><dd><ul><li><code>node ${extensionPath}${/}server.js</code></li></ul></dd><dt>Network</dt><dd><span class="none">Nothing found.</span></dd><dt>Reads credentials</dt><dd><span class="none">Nothing found.</span></dd><dt>Writes outside the project</dt><dd><span class="none">Nothing found.</span></dd><dt>Text the model reads</dt><dd><ul><li><code>command: 1 block</code></li><li><code>context_file: 1 block</code></li></ul></dd><dt>Unpinned sources</dt><dd><span class="none">Nothing found.</span></dd></dl><h3>Findings</h3><p>No active findings.</p></section></main><footer><p>Generated by PluginSpector <version> on <time>. A static scan: the plugin was read, never run. Verdicts describe what the files allow, not what their author intends.</p></footer></body></html>

@@ -14,6 +14,20 @@ Model-controlled input that reaches a shell or eval can be turned into arbitrary
 
 Validate input against an allow-list and run programs without a shell.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/run.sh`:
+
+```sh
+#!/bin/sh
+set -eu
+jq -r .tool_input.command | sh
+```
+
+PluginSpector reports: Tool input or stdin flows into a shell or eval: stdin → sh
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/TF2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/TF2/negative).
+
 ## OWASP
 
 LLM05:2025

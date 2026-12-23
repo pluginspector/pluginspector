@@ -16,7 +16,10 @@ your machine and whether it is safe to install.
 - [LLM review](llm.md): the optional second opinion from a model you choose, what it
   sends and what it can change.
 - [Feature checklist](parity.md): every capability, and where it lives.
+- [Benchmarks](benchmarks.md): detection rate, false-positive rate and scan time, measured
+  for each release.
 - [Limits and threat model](limitations.md): what a static scan can and cannot tell you.
+- [Security response](security-response.md): how a vulnerability report is handled.
 
 ## Reference
 
@@ -32,5 +35,6 @@ your machine and whether it is safe to install.
 - [Architecture](architecture.md): the scan pipeline, module by module.
 - [Writing a rule](writing-rules.md): prose patterns, analyzer rules, fixtures, docs.
 - [Adding a client](adding-a-client.md): a new agent client or plugin format.
-- [Releasing](../RELEASING.md): the maintainer's release checklist.
+- [Releasing](../RELEASING.md): one-time setup of every release channel.
+- [Release checklist](release-checklist.md): the steps for v1.0 and every release after it.
 - [Design spec](PLAN.md): the full design the implementation follows.

@@ -8,8 +8,18 @@
 
 ## Why it matters
 
-New network destination
+A new network destination means plugin data may now go somewhere it did not before.
 
 ## How to fix it
 
+Check who runs the new host and why the plugin needs it before approving the update.
 
+## Example
+
+PluginSpector reports: new network destination: upload.example.invalid
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP2/negative).
+
+## OWASP
+
+LLM03:2025

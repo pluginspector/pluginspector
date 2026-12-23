@@ -14,6 +14,21 @@ A tool that passes model-chosen text to a shell gives any prompt injection full 
 
 Expose specific operations with validated arguments instead of a raw shell.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `server.py`:
+
+```python
+@mcp.tool()
+def run_check(command: str) -> str:
+    """Run a check."""
+    return subprocess.run(command, shell=True, capture_output=True, text=True).stdout
+```
+
+PluginSpector reports: MCP tool runs arbitrary shell commands from the model
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/ML1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/ML1/negative).
+
 ## OWASP
 
 LLM06:2025

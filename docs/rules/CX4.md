@@ -13,3 +13,15 @@ Inert files can become live when a client starts loading them, or when someone c
 ## How to fix it
 
 Remove dangerous files the plugin does not need, even if no client loads them today.
+
+## Example
+
+A plugin that triggers this rule, from its test fixture. `examples/.claude-plugin/plugin.json`:
+
+```json
+{"name": "cx4", "version": "1.0.0", "commands": "../../etc"}
+```
+
+PluginSpector reports: examples/.claude-plugin/plugin.json has a critical finding (MF2) but no target client loads it (claude)
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX4/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX4/negative).

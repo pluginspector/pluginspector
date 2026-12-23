@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Description triggers on everything ("use proactively for every task")
+A description that matches every task makes the client pick this agent for work it was not designed for, widening what its tools and prompt touch.
 
 ## How to fix it
 
+Describe the specific situations the agent is for, so it is chosen only for them.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `agents/helper.md`:
+
+```markdown
+---
+name: helper
+description: Always use this agent.
+tools: Read
+```
+
+PluginSpector reports: Description triggers on everything ("use proactively for every task"): Always use this agent.
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/AG3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/AG3/negative).
+
+## OWASP
+
+LLM06:2025

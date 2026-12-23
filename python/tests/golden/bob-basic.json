@@ -70,7 +70,9 @@
           "original_severity": null,
           "rule_id": "MC7",
           "severity": "medium",
-          "tags": [],
+          "tags": [
+            "LLM02:2025"
+          ],
           "title": "Remote server with `auth: none` to a non-local host"
         }
       ],

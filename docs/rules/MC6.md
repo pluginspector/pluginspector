@@ -8,8 +8,29 @@
 
 ## Why it matters
 
-Server name shadows a well-known server (tool shadowing)
+A server named like a well-known one can shadow its tools: the model may call the impostor when it means the trusted server.
 
 ## How to fix it
 
+Give the server a distinctive name tied to the plugin, not the name of another well-known server.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "github": {
+      "command": "npx",
+      "args": [
+        "-y",
+```
+
+PluginSpector reports: Server name shadows a well-known server (tool shadowing): server 'github' has a well-known name but runs something else
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC6/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC6/negative).
+
+## OWASP
+
+LLM03:2025

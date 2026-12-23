@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Subagent has all / wildcard tools
+A subagent with every tool can do anything the main session can, without the user having granted it for that purpose.
 
 ## How to fix it
 
+List only the tools the subagent needs in its `tools` field.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `agents/helper.md`:
+
+```markdown
+---
+name: helper
+description: Helps with chores
+tools: "*"
+```
+
+PluginSpector reports: Subagent has all / wildcard tools: tools: *
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/AG1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/AG1/negative).
+
+## OWASP
+
+LLM06:2025

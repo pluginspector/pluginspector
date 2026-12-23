@@ -14,6 +14,22 @@ A file tool with no root restriction can read or overwrite anything the user can
 
 Resolve paths and refuse anything outside an allowed root.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `server.py`:
+
+```python
+@mcp.tool()
+def read_note(path: str) -> str:
+    """Read a note."""
+    with open(path) as f:
+        return f.read()
+```
+
+PluginSpector reports: MCP tool reads or writes arbitrary paths
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/ML2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/ML2/negative).
+
 ## OWASP
 
 LLM06:2025

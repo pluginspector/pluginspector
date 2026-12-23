@@ -94,7 +94,9 @@ PluginSpector records what it could not analyze instead of guessing. Each issue 
 | `file_too_large` | Over the per-file limit (5 MiB); not parsed. |
 | `total_size_limit` | The target exceeded the total size limit (100 MiB). |
 | `parse_error` | A manifest or source file could not be parsed. |
+| `too_deeply_nested` | JSON, YAML or TOML (or front matter) nested more than 100 levels deep; not parsed. A client may still load it, so the scan is incomplete. |
 | `unsafe_member` | An archive member with an absolute path, `..`, or a link out of the tree; skipped. |
+| `unreadable_member` | An archive member that cannot be read or written (corrupt data, an unsupported compression method, encryption, or a name the file system refuses); skipped. |
 | `special_file` | A device, FIFO or socket; skipped. |
 | `unreadable` | A file that could not be read. |
 | `dynamic_tool_definition` | An MCP server builds its tool list at runtime; tool descriptions could not be checked. |
@@ -102,6 +104,15 @@ PluginSpector records what it could not analyze instead of guessing. Each issue 
 
 `coverage` is the share of regular files that were analyzed. Use `--fail-on-incomplete`
 or `--min-coverage` to gate on it.
+
+## Stability
+
+From 1.0, every 1.x release keeps these backward compatible: the `pluginspector-report/1`
+JSON schema (fields are only added), the SARIF output, the CLI options and exit codes, and
+the Python API (`scan`, `inventory`, `ScanOptions`, `Report`). Rule IDs never change: a
+retired rule keeps its ID and is marked retired. Rule severities, the score and new rules
+can change in a minor release, so a gate that passes on 1.2 may fail on 1.3; pin the
+version in CI.
 
 ## Formats
 
@@ -111,10 +122,40 @@ or `--min-coverage` to gate on it.
 | `json` | Machines. Schema `pluginspector-report/1`, published at [`shared/schema/pluginspector-report.schema.json`](../shared/schema/pluginspector-report.schema.json). |
 | `markdown` | Pull request comments, job summaries, issues. |
 | `sarif` | SARIF 2.1.0 for GitHub code scanning and other SARIF viewers. |
+| `html` | One self-contained page for a reviewer: open it, print it or attach it to a ticket (see below). |
+| `aibom` | CycloneDX 1.6 JSON: the plugin's bill of materials (see below). |
+
+### HTML
+
+`--format html` (or `--report html=review.html`) writes one file with no scripts and no
+external resources: a Content-Security-Policy of `default-src 'none'` is part of the page,
+so it makes no network request when opened. Per plugin it shows the verdict and score, the
+reasons, the capability card, completeness, then the findings grouped by component, worst
+first; inert and baselined findings sit in closed sections. A report of several plugins
+starts with an index, worst verdict first. The page follows the system's dark mode and has
+a print layout.
+
+### AI-BOM
+
+`--format aibom` (or `--report aibom=plugin.cdx.json`) writes a CycloneDX 1.6 document
+listing what each scanned plugin is made of:
+
+| In the plugin | In the AI-BOM |
+|---|---|
+| The plugin | An `application` component with `pluginspector:verdict`, `pluginspector:score` and `pluginspector:platforms` properties. One plugin is `metadata.component`; several are top-level components under the scan target. |
+| Skills, commands, agents, hooks, modes, LSP servers, apps | Nested `file` components with `pluginspector:kind`, `pluginspector:path` and the file's SHA-256. |
+| Every other file | A nested `file` component with its SHA-256. |
+| MCP servers | `services`, with the URL as an endpoint and the transport, command, arguments (secrets masked) and pinning as properties. |
+| Package dependencies | `library` components with a purl when name and version are known, hashes from lockfile integrity (SHA-256/384/512), a `vcs` or `distribution` reference for git and URL sources, and `scope: excluded` for dev dependencies. |
+
+The same report always gives the same document, serial number included, so an AI-BOM can be
+committed and diffed. It describes the scanned plugin. PluginSpector's own SBOM (its Python
+dependencies, CycloneDX) is a separate file attached to each GitHub release.
 
 Every format goes through the same safety steps:
 
 - **Secrets are masked**: first 4 and last 4 characters (`AKIA…MPLE`); 12 characters or
   fewer become `****`. No format ever contains an unmasked secret.
 - **Untrusted text is cleaned**: control characters, terminal escape sequences and hidden
-  Unicode are stripped or escaped before anything reaches a terminal or Markdown.
+  Unicode are stripped or escaped before anything reaches a terminal, Markdown or HTML;
+  HTML additionally escapes every character that could start markup.

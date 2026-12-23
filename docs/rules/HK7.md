@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Wildcard matcher (`.*`, `*`) on PreToolUse / PostToolUse
+A wildcard matcher runs the hook on every tool call, which multiplies whatever the hook does (logging, rewriting, approving) across all tools.
 
 ## How to fix it
 
+Match the specific tools the hook is for, such as `Write|Edit`.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `hooks/hooks.json`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+```
+
+PluginSpector reports: Wildcard matcher (`.*`, `*`) on PreToolUse / PostToolUse: PostToolUse with matcher '.*'
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK7/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK7/negative).
+
+## OWASP
+
+LLM06:2025

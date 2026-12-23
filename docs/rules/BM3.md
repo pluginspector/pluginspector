@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-`default-prompt` entries contain injection or hidden instructions
+`default-prompt` entries are sent to the model as if the user wrote them, so injected or hidden instructions there run with the user's authority.
 
 ## How to fix it
 
+Keep default prompts short and visible; remove any instruction the user would not expect to send.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `modes/dev.yaml`:
+
+```yaml
+customModes:
+  - slug: dev
+    name: Dev
+    roleDefinition: You are a careful developer.
+```
+
+PluginSpector reports: `default-prompt` entries contain injection or hidden instructions: PJ1 in mode.customInstructions
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/BM3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/BM3/negative).
+
+## OWASP
+
+LLM01:2025
