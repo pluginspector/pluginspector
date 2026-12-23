@@ -58,12 +58,21 @@ Repository → Settings → Environments:
 
 - `pypi`: add a required reviewer (yourself) so a tag cannot publish without a click.
 - `npm`: the same, plus the `NPM_TOKEN` secret below.
+- `homebrew`: a required reviewer, plus the optional `HOMEBREW_TAP_TOKEN` secret below.
 - `ghcr`: a required reviewer. No secret: the job pushes with the workflow's own token. After
   the first push, set the `pluginspector` package on GHCR to public (Organization →
   Packages → pluginspector → Package settings → Change visibility) and link it to the
   repository.
 
-### 5. PyPI trusted publisher
+### 5. Homebrew tap (optional)
+
+Create the public repository `pluginspector/homebrew-tap` with an empty `Formula/` folder.
+Then create a fine-grained token with Contents read and write on that repository only, and
+save it as `HOMEBREW_TAP_TOKEN` in the `homebrew` environment. Without it, the release still
+attaches `pluginspector.rb` and logs a notice. Run `brew install pluginspector/tap/pluginspector`
+once after the first release to check it.
+
+### 6. PyPI trusted publisher
 
 The `pluginspector` project already exists on PyPI (the 0.0.0 placeholder). On
 pypi.org → Your projects → pluginspector → Publishing → Add a trusted publisher → GitHub:
@@ -77,7 +86,7 @@ pypi.org → Your projects → pluginspector → Publishing → Add a trusted pu
 
 No API token is stored anywhere. Revoke any token that was used for the placeholder.
 
-### 6. npm
+### 7. npm
 
 Pick one:
 

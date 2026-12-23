@@ -3,6 +3,7 @@ name: release
 # Tag-triggered release. Tag, Python, npm and changelog versions must all match.
 #   versions -> python (build, test the wheel, SBOM) -> github-release (sdist, wheel, SBOM)
 #     -> pypi (trusted publishing; does not wait for binaries)
+#          -> homebrew (formula on the release; the tap when HOMEBREW_TAP_TOKEN is set)
 #          -> npm (the launcher fetches its binary at run time and falls back to the PyPI
 #             package through uvx while a platform's binary is missing)
 #     -> binaries (each build signs and attaches itself to the release)
@@ -255,6 +256,58 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true
+
+  homebrew:
+    # Formula from the lockfile and the sdist PyPI serves for this version: attached to the
+    # release, and committed to pluginspector/homebrew-tap when HOMEBREW_TAP_TOKEN is set.
+    needs: [versions, pypi]
+    runs-on: ubuntu-24.04
+    environment: homebrew
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.versions.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Generate the formula
+        run: |
+          for i in $(seq 30); do
+            curl -fsSL "https://pypi.org/pypi/pluginspector/${VERSION}/json" -o pypi.json && break
+            sleep 10
+          done
+          read -r url sha < <(python3 -c 'import json
+          f = [u for u in json.load(open("pypi.json"))["urls"] if u["packagetype"] == "sdist"][0]
+          print(f["url"], f["digests"]["sha256"])')
+          cd python
+          uv run --frozen python ../scripts/gen_homebrew.py --version "$VERSION" \
+            --sdist-url "$url" --sdist-sha256 "$sha" --lock uv.lock --out ../pluginspector.rb
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" --repo "$REPO" --clobber pluginspector.rb
+      - name: Commit it to the tap
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::notice::HOMEBREW_TAP_TOKEN not set; formula attached to the release only"
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/pluginspector/homebrew-tap.git" tap
+          mkdir -p tap/Formula
+          cp pluginspector.rb tap/Formula/pluginspector.rb
+          cd tap
+          git add Formula/pluginspector.rb
+          if git diff --cached --quiet; then echo "formula unchanged"; exit 0; fi
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "pluginspector ${VERSION}"
+          git push origin HEAD
 
   npm:
     # After PyPI, not after the binaries: the launcher downloads its binary when it runs, and
