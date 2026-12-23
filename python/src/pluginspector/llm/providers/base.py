@@ -57,4 +57,8 @@ def make_provider(options: LlmOptions) -> Provider:
         from pluginspector.llm.providers.http_api import HttpProvider
 
         return HttpProvider(spec, options)
+    if spec.kind == "sdk":
+        from pluginspector.llm.providers.anthropic_sdk import AnthropicProvider
+
+        return AnthropicProvider(options)
     raise NotImplementedError(f"{spec.kind} providers are not available yet")

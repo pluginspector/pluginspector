@@ -25,7 +25,7 @@ precision:
 	cd python && uv run python ../scripts/precision_report.py
 
 binary:
-	cd python && uv run --with 'pyinstaller>=6.10' pyinstaller ../packaging/pyinstaller/pluginspector.spec --distpath ../dist --workpath ../build/pyinstaller --noconfirm
+	cd python && uv run --extra anthropic --with 'pyinstaller>=6.10' pyinstaller ../packaging/pyinstaller/pluginspector.spec --distpath ../dist --workpath ../build/pyinstaller --noconfirm
 
 ts-test:
 	cd ts && npm ci && npm run build && npm test

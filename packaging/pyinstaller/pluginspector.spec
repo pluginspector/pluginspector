@@ -9,6 +9,8 @@
 # The tree-sitter grammars are compiled extension modules: collect_all picks up their
 # shared libraries so the frozen parser loads the same grammars as the wheel.
 # yara (yara-python) is one compiled extension module; the signature pack ships in shared/.
+# anthropic (the optional extra, imported lazily by the LLM stage) is bundled when installed:
+# build with `uv run --extra anthropic` so the binary's anthropic provider works.
 # ruff: noqa
 from pathlib import Path
 
@@ -24,6 +26,13 @@ for pkg in ("tree_sitter", "tree_sitter_bash", "tree_sitter_javascript", "tree_s
     datas += d
     binaries += b
     hiddenimports += h
+try:
+    d, b, h = collect_all("anthropic")
+    datas += d
+    binaries += b
+    hiddenimports += h
+except Exception:  # the extra is not installed: the binary's anthropic provider explains how
+    pass
 
 a = Analysis(  # noqa: F821
     [str(Path(SPECPATH) / "entry.py")],  # noqa: F821
