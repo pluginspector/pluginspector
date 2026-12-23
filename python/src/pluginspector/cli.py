@@ -20,7 +20,6 @@ from pluginspector.llm.config import options_from_cli
 from pluginspector.models import Platform, Report, Severity
 from pluginspector.report.json_report import to_json
 from pluginspector.report.markdown import to_markdown
-from pluginspector.report.redact import redact
 from pluginspector.report.sanitize import clean
 from pluginspector.report.sarif import to_sarif
 from pluginspector.report.terminal import render_terminal
@@ -285,22 +284,10 @@ def inventory(
     home: Path | None,
 ) -> None:
     """Scan every plugin installed for each client on this machine."""
-    from pluginspector.ingest.inventory import discover_installed
-    from pluginspector.reach.profiles import load_profiles
-    from pluginspector.report.build import build_report
+    from pluginspector.api import inventory as installed
 
-    found = discover_installed(load_profiles(), home or Path.home(), project, clients)
-    plugins, errors = [], []
-    for item in found:
-        try:
-            r = scan_target(str(item.path), ScanOptions(platforms={item.platform}))
-        except IngestError as exc:
-            errors.append(f"{item.platform}/{item.name}: {exc}")
-            continue
-        plugins += r.plugins
-        errors += r.errors
     emit(
-        redact(build_report("installed", plugins, errors)),
+        installed(clients, project=project, home=home),
         fmt,
         output,
         reports,
@@ -444,6 +431,43 @@ def batch(
         err=True,
     )
     sys.exit(code)
+
+
+_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+@main.command()
+@click.option(
+    "--http",
+    "http",
+    metavar="HOST:PORT",
+    help="Serve Streamable HTTP on a loopback address (e.g. 127.0.0.1:8765) instead of stdio.",
+)
+def mcp(http: str | None) -> None:
+    """Run PluginSpector as an MCP server (tools: scan_plugin, inventory, explain_rule)."""
+    host, port = None, 0
+    if http is not None:
+        raw_host, sep, raw_port = http.rpartition(":")
+        host = raw_host.strip("[]")
+        if not sep or not raw_port.isdigit() or not 0 < int(raw_port) < 65536:
+            raise click.BadParameter("expected HOST:PORT", param_hint="--http")
+        if host not in _LOOPBACK:
+            raise click.BadParameter(
+                f"{host!r} is not a loopback address; the server only listens on "
+                "127.0.0.1, ::1 or localhost",
+                param_hint="--http",
+            )
+        port = int(raw_port)
+    try:
+        from pluginspector.mcp_server import build_server
+    except ImportError:
+        fail("the MCP server needs the mcp extra: pip install 'pluginspector[mcp]'")
+        return
+    server = build_server()
+    if host is None:
+        server.run("stdio")
+    else:
+        server.run("streamable-http", host=host, port=port)
 
 
 @main.command("_inspect-worker", hidden=True)
