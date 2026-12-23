@@ -20,7 +20,8 @@ each one lives and how to use it. Rows planned for the 1.0 hardening release are
 | Batch scanning in parallel | `scan --recursive --jobs N`, `batch LIST_FILE` | `engine.py`, `batch.py` |
 | Ingest caps (bytes, archive members, zip-bomb ratio, symlinks, paths) | always on | `ingest/limits.py` |
 | Terminal, JSON, Markdown, SARIF; several reports from one scan | `--format`, `--report FMT=PATH` | `report/` |
-| HTML report and AI-BOM | *planned (1.0)* | |
+| HTML report | `--format html`, `--report html=PATH` | `report/html.py` ([reports](reports.md#html)) |
+| AI-BOM | *planned (1.0)* | |
 | Versioned JSON report with risk, findings, components, completeness, token usage | `--format json` | `shared/schema/` ([reports](reports.md)) |
 | Risk score: severity points, confidence, diminishing repeats, multipliers, cap 100 | always on | `scoring/score.py` |
 | Exit codes and gates: findings, incomplete scans, coverage | `--fail-on`, `--fail-on-incomplete`, `--min-coverage` | `exit.py` |

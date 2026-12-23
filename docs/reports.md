@@ -113,10 +113,22 @@ or `--min-coverage` to gate on it.
 | `json` | Machines. Schema `pluginspector-report/1`, published at [`shared/schema/pluginspector-report.schema.json`](../shared/schema/pluginspector-report.schema.json). |
 | `markdown` | Pull request comments, job summaries, issues. |
 | `sarif` | SARIF 2.1.0 for GitHub code scanning and other SARIF viewers. |
+| `html` | One self-contained page for a reviewer: open it, print it or attach it to a ticket (see below). |
+
+### HTML
+
+`--format html` (or `--report html=review.html`) writes one file with no scripts and no
+external resources: a Content-Security-Policy of `default-src 'none'` is part of the page,
+so it makes no network request when opened. Per plugin it shows the verdict and score, the
+reasons, the capability card, completeness, then the findings grouped by component, worst
+first; inert and baselined findings sit in closed sections. A report of several plugins
+starts with an index, worst verdict first. The page follows the system's dark mode and has
+a print layout.
 
 Every format goes through the same safety steps:
 
 - **Secrets are masked**: first 4 and last 4 characters (`AKIA…MPLE`); 12 characters or
   fewer become `****`. No format ever contains an unmasked secret.
 - **Untrusted text is cleaned**: control characters, terminal escape sequences and hidden
-  Unicode are stripped or escaped before anything reaches a terminal or Markdown.
+  Unicode are stripped or escaped before anything reaches a terminal, Markdown or HTML;
+  HTML additionally escapes every character that could start markup.

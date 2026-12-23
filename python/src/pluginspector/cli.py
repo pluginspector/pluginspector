@@ -18,14 +18,15 @@ from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.llm.config import options_from_cli
 from pluginspector.models import Platform, Report, Severity
+from pluginspector.report.html import to_html
 from pluginspector.report.json_report import to_json
 from pluginspector.report.markdown import to_markdown
 from pluginspector.report.sanitize import clean
 from pluginspector.report.sarif import to_sarif
 from pluginspector.report.terminal import render_terminal
 
-FORMATS = ("terminal", "json", "markdown", "sarif")
-_TEXT_FORMATS = {"json": to_json, "markdown": to_markdown, "sarif": to_sarif}
+FORMATS = ("terminal", "json", "markdown", "sarif", "html")
+_TEXT_FORMATS = {"json": to_json, "markdown": to_markdown, "sarif": to_sarif, "html": to_html}
 
 
 def parse_platforms(value: str | None) -> set[Platform] | None:
