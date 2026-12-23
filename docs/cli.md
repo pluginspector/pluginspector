@@ -85,14 +85,16 @@ The exit code is the highest over all targets (2 if any could not be scanned).
 ## baseline
 
 ```text
-pluginspector baseline [--platform LIST] [--output FILE] --reason TEXT [--expires YYYY-MM-DD] TARGET
+pluginspector baseline [--platform LIST] [--output FILE] [--previous TARGET_OR_REPORT]
+                       --reason TEXT [--expires YYYY-MM-DD] TARGET
 ```
 
 Scans `TARGET` and writes every active finding to `FILE` (default
 `.pluginspector-baseline.yaml`) with your reason, so later scans with `--baseline FILE` stop
 counting them. Each entry names the plugin, rule, file, fingerprint and a hash of the evidence:
 a finding still matches after lines move, but not after its evidence changes. Review the file
-before committing it; delete entries to un-accept them.
+before committing it; delete entries to un-accept them. With `--previous`, the update-risk
+findings against that approved version are accepted too.
 
 ```yaml
 version: 1

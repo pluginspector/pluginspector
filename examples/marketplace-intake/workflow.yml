@@ -1,0 +1,38 @@
+# Marketplace intake gate: copy to .github/workflows/pluginspector-intake.yml in a marketplace
+# repository. Every pull request is scanned against the approved report in
+# approved/pluginspector.json (committed by the maintainers, see README.md).
+name: pluginspector-intake
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  intake:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # SARIF upload
+      pull-requests: write # one comment per PR, kept up to date
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: PluginSpector gate
+        uses: pluginspector/pluginspector/ts/packages/action@v0.3.0
+        with:
+          target: .
+          fail-on: high
+          fail-on-incomplete: true
+          previous: approved/pluginspector.json
+          baseline: .pluginspector-baseline.yaml
+      - name: Keep this run's report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pluginspector-report
+          path: pluginspector.json

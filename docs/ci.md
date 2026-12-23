@@ -154,3 +154,9 @@ Run the scan for every client you publish to, and fix or explain each finding. A
 page (`pluginspector rules explain <ID>`) says how to fix what it flags. If you believe a
 finding is wrong, [open a false-positive issue](https://github.com/pluginspector/pluginspector/issues/new?template=false_positive.yml)
 with a minimal plugin that reproduces it.
+
+## Marketplace intake
+
+To gate every plugin pull request to a marketplace (scan, compare with the approved version,
+accept reviewed findings in a baseline), follow the
+[marketplace intake recipe](../examples/marketplace-intake/README.md).

@@ -338,6 +338,11 @@ def diff(
     default=Path(".pluginspector-baseline.yaml"),
     show_default=True,
 )
+@click.option(
+    "--previous",
+    metavar="TARGET_OR_REPORT",
+    help="Also accept the update-risk findings against this approved version.",
+)
 @click.option("--reason", required=True, help="Why these findings are accepted.")
 @click.option(
     "--expires",
@@ -348,6 +353,7 @@ def baseline(
     target: str,
     platforms: set[Platform] | None,
     output: Path,
+    previous: str | None,
     reason: str,
     expires: datetime | None,
 ) -> None:
@@ -355,7 +361,7 @@ def baseline(
     from pluginspector.baseline import write_baseline
 
     try:
-        report = scan_target(target, ScanOptions(platforms=platforms))
+        report = scan_target(target, ScanOptions(platforms=platforms, previous=previous))
     except IngestError as exc:
         fail(str(exc))
         return
