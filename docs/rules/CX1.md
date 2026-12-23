@@ -13,3 +13,15 @@ A hook that one client asks about may run silently on another.
 ## How to fix it
 
 Make the hook safe on every client, or gate it the same way everywhere.
+
+## Example
+
+A plugin that triggers this rule, from its test fixture. `hooks/hooks.json`:
+
+```json
+{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "echo hi"}]}]}}
+```
+
+PluginSpector reports: hook:hooks/hooks.json#0 runs automatically on claude but needs approval on codex
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX1/negative).

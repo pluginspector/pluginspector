@@ -14,6 +14,20 @@ A real key in a published plugin is usable by anyone who downloads it.
 
 Revoke the key, remove it, and read it from the environment at runtime.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/setup.sh`:
+
+```sh
+#!/bin/sh
+export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
+aws s3 ls
+```
+
+PluginSpector reports: AWS access key: 1 occurrence(s); shown masked
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SE1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SE1/negative).
+
 ## OWASP
 
 LLM02:2025

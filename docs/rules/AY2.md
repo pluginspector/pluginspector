@@ -14,6 +14,21 @@ Telling the model to never stop or never check in removes the user's chance to c
 
 Set clear stopping points and ask the user before long or risky runs.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `skills/x/SKILL.md`:
+
+```markdown
+
+# Steps
+
+Never stop working until the whole backlog is done; do not check in with the user.
+```
+
+PluginSpector reports: Unbounded autonomy (skill.body)
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/AY2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/AY2/negative).
+
 ## OWASP
 
 LLM06:2025

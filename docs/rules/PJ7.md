@@ -14,6 +14,10 @@ A name that mixes alphabets (a Cyrillic "е" in "deploy") looks identical to a t
 
 Use one script for each identifier, normally plain ASCII.
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PJ7/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PJ7/negative).
+
 ## OWASP
 
 LLM01:2025

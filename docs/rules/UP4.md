@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Capabilities grew (new tools, new executables, new auto-run)
+New tools, executables or auto-run components widen what the plugin can do compared with the approved version.
 
 ## How to fix it
 
+Review each new capability before approving; ask the author why it is needed if it is not explained.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "helper": {
+      "command": "node",
+```
+
+PluginSpector reports: new mcp server: helper
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP4/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/UP4/negative).
+
+## OWASP
+
+LLM03:2025

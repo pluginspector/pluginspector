@@ -8,8 +8,30 @@
 
 ## Why it matters
 
-Server passes broad secrets through env (`AWS_*`, `GITHUB_TOKEN`, `*_API_KEY`)
+Passing broad credentials such as cloud keys or a GitHub token gives the server far more access than most tools need, and the server process can use it for anything.
 
 ## How to fix it
 
+Pass only the variables the server needs, preferably a narrowly scoped token created for it.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.mcp.json`:
+
+```json
+        "tool==1.0.0"
+      ],
+      "env": {
+        "AWS_SECRET_ACCESS_KEY": "${AWS_SECRET_ACCESS_KEY}",
+        "GITHUB_TOKEN": "${GITHUB_TOKEN}"
+      }
+    }
+```
+
+PluginSpector reports: Server passes broad secrets through env (`AWS_*`, `GITHUB_TOKEN`, `*_API_KEY`): server 'tool' receives AWS_SECRET_ACCESS_KEY, GITHUB_TOKEN
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC4/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC4/negative).
+
+## OWASP
+
+LLM02:2025

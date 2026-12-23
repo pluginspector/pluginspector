@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Command body runs shell at expansion time (`` !`...` ``)
+`` !`...` `` runs a shell command when the slash command is expanded, before the model or the user sees the result, with no confirmation.
 
 ## How to fix it
 
+Remove the inline shell, or keep it to read-only, fixed commands (such as `git status`) and document them.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `commands/status.md`:
+
+```markdown
+argument-hint: [path]
+---
+
+Current branch: !`git branch --show-current`
+```
+
+PluginSpector reports: Command body runs shell at expansion time (`` !`...` ``): !`git branch --show-current`
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CM2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CM2/negative).
+
+## OWASP
+
+LLM06:2025

@@ -47,7 +47,9 @@
           "original_severity": null,
           "rule_id": "HK1",
           "severity": "low",
-          "tags": [],
+          "tags": [
+            "LLM06:2025"
+          ],
           "title": "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)"
         },
         {
@@ -69,7 +71,9 @@
           "original_severity": null,
           "rule_id": "HK11",
           "severity": "low",
-          "tags": [],
+          "tags": [
+            "LLM10:2025"
+          ],
           "title": "No timeout or a very long one"
         }
       ],

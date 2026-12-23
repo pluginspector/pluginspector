@@ -14,6 +14,10 @@ A private key in a plugin is compromised the moment the plugin is shared.
 
 Revoke the key pair and remove the file.
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SE2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SE2/negative).
+
 ## OWASP
 
 LLM02:2025

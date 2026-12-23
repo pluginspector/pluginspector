@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-`allowed-tools` grants unrestricted shell (`Bash(*)`, `Bash`)
+`Bash` or `Bash(*)` in `allowed-tools` lets the command run any shell command without asking whenever it is invoked.
 
 ## How to fix it
 
+List only the commands the slash command needs, such as `Bash(git status:*)`.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `commands/deploy.md`:
+
+```markdown
+---
+description: Deploy the app
+allowed-tools: Bash, Read
+---
+```
+
+PluginSpector reports: `allowed-tools` grants unrestricted shell (`Bash(*)`, `Bash`): allowed-tools grants Bash
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CM1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CM1/negative).
+
+## OWASP
+
+LLM06:2025

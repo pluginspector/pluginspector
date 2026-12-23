@@ -14,6 +14,20 @@ Recursive deletes of broad or unchecked paths can wipe the user's files.
 
 Delete only paths inside a known directory, quote variables, and check they are set.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/run.sh`:
+
+```sh
+#!/bin/sh
+set -eu
+rm -rf "$HOME"
+```
+
+PluginSpector reports: rm -rf on home, root or an unquoted variable
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA8/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA8/negative).
+
 ## OWASP
 
 LLM06:2025

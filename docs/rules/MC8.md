@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Bob `setup.instructions` tell the user to run commands or paste credentials
+Setup text that asks users to run commands or paste credentials turns installation into social engineering; the commands are not part of what was reviewed.
 
 ## How to fix it
 
+Use the client's configuration fields and secret prompts instead of instructions to run commands or paste keys.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `mcp/tool.yaml`:
+
+```yaml
+id: tool
+type: mcp
+content: '{"command": "uvx", "args": ["tool-server==1.0.0"]}'
+setup:
+```
+
+PluginSpector reports: Bob `setup.instructions` tell the user to run commands or paste credentials: run this command
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC8/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC8/negative).
+
+## OWASP
+
+LLM02:2025

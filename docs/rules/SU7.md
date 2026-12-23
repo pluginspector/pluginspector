@@ -14,6 +14,21 @@ Without a lockfile each install can resolve different, possibly compromised, ver
 
 Commit a lockfile next to the manifest, or pin exact versions.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `server/package.json`:
+
+```json
+{
+  "dependencies": {
+    "express": "^4.18.0"
+  }
+```
+
+PluginSpector reports: server/package.json allows version ranges and has no lockfile next to it: each install can pick different versions (express)
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU7/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU7/negative).
+
 ## OWASP
 
 LLM03:2025

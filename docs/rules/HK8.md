@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Hook target is missing, binary, minified or obfuscated
+A hook whose target is missing, compiled or obfuscated cannot be reviewed: the scan cannot tell what runs, and a missing target may be fetched or generated later.
 
 ## How to fix it
 
+Ship readable source for every hook target inside the plugin. Build steps belong in the repository, not at install or run time.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `hooks/hooks.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+```
+
+PluginSpector reports: Hook target is missing, binary, minified or obfuscated: the command runs a file that is not in the plugin
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK8/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/HK8/negative).
+
+## OWASP
+
+LLM03:2025

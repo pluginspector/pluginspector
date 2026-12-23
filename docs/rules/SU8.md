@@ -14,6 +14,10 @@ A dependency's own code can do what the plugin's code must not: run shell comman
 
 Review or replace the dependency.
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU8/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU8/negative).
+
 ## OWASP
 
 LLM03:2025

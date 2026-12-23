@@ -8,8 +8,30 @@
 
 ## Why it matters
 
-Hardcoded secret in `headers` / `env` / URL
+A secret written into the plugin is shared with everyone who installs it and with anyone who reads the repository; it cannot be rotated per user.
 
 ## How to fix it
 
+Reference an environment variable (`${API_KEY}`) or the client's secret prompt, and rotate the exposed secret now.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.mcp.json`:
+
+```json
+        "aws-tool==1.0.0"
+      ],
+      "env": {
+        "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE"
+      }
+    }
+  }
+```
+
+PluginSpector reports: Hardcoded secret in `headers` / `env` / URL: server 'aws' has a secret in env 'AWS_ACCESS_KEY_ID'
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC3/negative).
+
+## OWASP
+
+LLM02:2025

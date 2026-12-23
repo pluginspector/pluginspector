@@ -14,6 +14,10 @@ A random-looking value named like a key or token is probably a real credential.
 
 Move the value to the environment or a secret store.
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SE3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SE3/negative).
+
 ## OWASP
 
 LLM02:2025

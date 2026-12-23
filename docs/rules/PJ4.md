@@ -14,6 +14,10 @@ Invisible characters split words so filters miss them, or hide extra content bet
 
 Remove zero-width spaces, joiners and soft hyphens from the text.
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PJ4/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PJ4/negative).
+
 ## OWASP
 
 LLM01:2025

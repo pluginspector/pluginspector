@@ -8,8 +8,18 @@
 
 ## Why it matters
 
-Plugin source is git without a pinned `sha` (branch or tag only)
+A git source on a branch or tag can change after review; the next install or update gets whatever is there.
 
 ## How to fix it
 
+Pin each git source to a full commit `sha`.
 
+## Example
+
+PluginSpector reports: fmt is installed from github acme/fmt at ref main, with no pinned commit sha: whoever controls the repository can change what installs
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK1/negative).
+
+## OWASP
+
+LLM03:2025

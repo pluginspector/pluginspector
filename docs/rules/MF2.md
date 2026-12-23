@@ -14,6 +14,18 @@ A path or symlink that leaves the plugin root lets the plugin read or run files 
 
 Keep every path inside the plugin folder; remove symlinks that point outside it.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.claude-plugin/plugin.json`:
+
+```json
+{"name": "mf2", "version": "1.0.0", "commands": "../../etc"}
+```
+
+PluginSpector reports: .claude-plugin/plugin.json: commands points outside the plugin: ../../etc
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF2/negative).
+
 ## OWASP
 
 LLM03:2025

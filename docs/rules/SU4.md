@@ -14,6 +14,18 @@ Installs from another registry, or an extra index next to the public one, can sw
 
 Use the public registry, or a scoped private registry with names you own.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `server/.npmrc`:
+
+```
+registry=https://npm.example.invalid/
+```
+
+PluginSpector reports: server/.npmrc sends npm installs to https://npm.example.invalid/
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU4/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU4/negative).
+
 ## OWASP
 
 LLM03:2025

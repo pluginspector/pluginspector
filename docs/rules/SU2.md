@@ -14,6 +14,21 @@ Attackers publish packages one typo away from popular ones; a plugin that depend
 
 Check the name against the package you meant and fix it.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `server/package-lock.json`:
+
+```json
+{
+  "name": "server",
+  "lockfileVersion": 3,
+  "packages": {
+```
+
+PluginSpector reports: npm package expresss looks like the popular package express
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU2/negative).
+
 ## OWASP
 
 LLM03:2025

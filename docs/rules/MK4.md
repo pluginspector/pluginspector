@@ -8,8 +8,18 @@
 
 ## Why it matters
 
-Marketplace name impersonates an official one
+A marketplace named like an official one borrows its trust, so users may install from it believing it is the vendor's.
 
 ## How to fix it
 
+Use a name that identifies the actual publisher.
 
+## Example
+
+PluginSpector reports: marketplace name claude-plugins-oficial looks like the well-known name claude-plugins-official
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK4/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK4/negative).
+
+## OWASP
+
+LLM03:2025

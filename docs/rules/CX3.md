@@ -13,3 +13,7 @@ The stated client will not load this plugin, or will load only part of it.
 ## How to fix it
 
 Scan with the clients the plugin is built for, or add support for this client.
+
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX3/negative).

@@ -14,6 +14,21 @@ Code fetched from a git repository or URL bypasses registry checks and can chang
 
 Depend on a published, versioned package, or pin the git dependency to a full commit hash.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `server/package.json`:
+
+```json
+{
+  "dependencies": {
+    "helper": "git+https://example.invalid/helper.git#main"
+  }
+```
+
+PluginSpector reports: helper is installed from git (git+https://example.invalid/helper.git#main), not from the package registry
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU3/negative).
+
 ## OWASP
 
 LLM03:2025

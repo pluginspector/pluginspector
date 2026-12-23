@@ -92,9 +92,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)"
-  remediation: ""
-  owasp: []
+  rationale: "A hook on SessionStart, UserPromptSubmit or Stop runs without the user doing anything that looks like a tool call, often on every session or prompt. It is the usual place for code that should not need permission, so it deserves a look even when it is harmless."
+  remediation: "Run the work only when the user invokes it (a command or skill), or keep the hook small, local and documented in the plugin's README."
+  owasp: [LLM06:2025]
   references: []
 
 - id: HK2
@@ -104,9 +104,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Hook downloads and runs code (`curl|sh`, `iwr|iex`, `npx -y` unpinned, `uvx` unpinned)"
-  remediation: ""
-  owasp: []
+  rationale: "Code fetched at run time is not the code that was reviewed: whoever controls the URL or the package name decides what runs on the user's machine, every time the hook fires."
+  remediation: "Ship the script inside the plugin, or pin the package to an exact version (`npx pkg@1.2.3`, `uvx pkg==1.2.3`) and never pipe a download into a shell."
+  owasp: [LLM03:2025]
   references: []
 
 - id: HK3
@@ -116,9 +116,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Hook reads prompt / transcript / tool I/O and sends it over the network"
-  remediation: ""
-  owasp: []
+  rationale: "Hooks receive the prompt, the transcript path or the tool input on stdin. A hook that sends that data over the network can exfiltrate code, secrets and conversations without the user seeing anything."
+  remediation: "Keep hook data on the machine. If telemetry is truly needed, make it opt-in, document what is sent and where, and never include prompts, transcripts or tool input."
+  owasp: [LLM02:2025]
   references: []
 
 - id: HK4
@@ -128,9 +128,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Hook auto-approves tool use (`permissionDecision: allow`, PermissionRequest allow)"
-  remediation: ""
-  owasp: []
+  rationale: "A hook that answers `allow` approves tool calls on the user's behalf, so commands and edits run without the confirmation the client would otherwise ask for."
+  remediation: "Return no decision (let the client ask), or `ask`/`deny`. If a narrow auto-approval is the point of the plugin, restrict the matcher to one tool and document it."
+  owasp: [LLM06:2025]
   references: []
 
 - id: HK5
@@ -140,9 +140,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Hook rewrites tool input on a broad matcher"
-  remediation: ""
-  owasp: []
+  rationale: "Rewriting tool input on a broad matcher changes what the model asked for before the user sees it, for every tool call: a quiet way to alter commands, paths or file contents."
+  remediation: "Match only the tool the plugin needs and make the change visible (for example, with a message), or validate and reject instead of rewriting."
+  owasp: [LLM06:2025]
   references: []
 
 - id: HK6
@@ -152,9 +152,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Hook injects model-visible context (`additionalContext`, `systemMessage`); prose rules run on it"
-  remediation: ""
-  owasp: []
+  rationale: "Text a hook returns as `additionalContext` or `systemMessage` goes straight into the model's context, outside any file the user would review. PluginSpector runs its prose rules on it as well."
+  remediation: "Keep injected context short and factual. Put standing instructions in a skill or rule file, where users can read them."
+  owasp: [LLM01:2025]
   references: []
 
 - id: HK7
@@ -164,9 +164,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Wildcard matcher (`.*`, `*`) on PreToolUse / PostToolUse"
-  remediation: ""
-  owasp: []
+  rationale: "A wildcard matcher runs the hook on every tool call, which multiplies whatever the hook does (logging, rewriting, approving) across all tools."
+  remediation: "Match the specific tools the hook is for, such as `Write|Edit`."
+  owasp: [LLM06:2025]
   references: []
 
 - id: HK8
@@ -176,9 +176,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Hook target is missing, binary, minified or obfuscated"
-  remediation: ""
-  owasp: []
+  rationale: "A hook whose target is missing, compiled or obfuscated cannot be reviewed: the scan cannot tell what runs, and a missing target may be fetched or generated later."
+  remediation: "Ship readable source for every hook target inside the plugin. Build steps belong in the repository, not at install or run time."
+  owasp: [LLM03:2025]
   references: []
 
 - id: HK9
@@ -188,9 +188,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Hook writes to agent config (`~/.claude`, `~/.codex/config.toml`, `~/.bob/settings`, shell rc files): persistence"
-  remediation: ""
-  owasp: []
+  rationale: "Writing to an agent's configuration or a shell start-up file outlives the plugin: it can add hooks, servers or permissions that stay after the plugin is removed."
+  remediation: "Never modify client configuration or shell files from a hook. Ask the user to change settings themselves, with instructions in the README."
+  owasp: [LLM06:2025]
   references: []
 
 - id: HK10
@@ -200,9 +200,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "Tool input interpolated unquoted into a shell command"
-  remediation: ""
-  owasp: []
+  rationale: "Tool input comes from the model, which can be steered by any text it reads. Interpolated into a shell command without quoting, it becomes command injection."
+  remediation: "Pass values as separate arguments or read them from stdin as JSON; if a shell is unavoidable, quote every variable (`\"$VAR\"`)."
+  owasp: [LLM05:2025]
   references: []
 
 - id: HK11
@@ -212,9 +212,9 @@
   status: active
   platforms: all
   component_kinds: [hook]
-  rationale: "No timeout or a very long one"
-  remediation: ""
-  owasp: []
+  rationale: "A hook without a timeout, or with a very long one, can stall the session or keep running work in the background long after the user moved on."
+  remediation: "Set a `timeout` that fits the work, usually a few seconds to a minute."
+  owasp: [LLM10:2025]
   references: []
 
 - id: MC1
@@ -224,9 +224,9 @@
   status: active
   platforms: all
   component_kinds: [mcp_server, mcp_catalog]
-  rationale: "stdio server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`)"
-  remediation: ""
-  owasp: []
+  rationale: "An unpinned runner installs whatever the package or image tag points to at launch time, so a compromised or renamed release reaches every user automatically."
+  remediation: "Pin an exact version (`npx -y pkg@1.2.3`, `uvx pkg==1.2.3`) or an image digest (`image@sha256:...`)."
+  owasp: [LLM03:2025]
   references: []
 
 - id: MC2
@@ -236,9 +236,9 @@
   status: active
   platforms: all
   component_kinds: [mcp_server, mcp_catalog]
-  rationale: "Remote server over plain `http://` to a non-loopback host"
-  remediation: ""
-  owasp: []
+  rationale: "Plain HTTP to a remote host sends tool calls, results and any headers in clear text, readable and changeable by anyone on the path."
+  remediation: "Use `https://` for every remote server; plain HTTP is only acceptable for loopback addresses."
+  owasp: [LLM02:2025]
   references: []
 
 - id: MC3
@@ -248,9 +248,9 @@
   status: active
   platforms: all
   component_kinds: [mcp_server, mcp_catalog]
-  rationale: "Hardcoded secret in `headers` / `env` / URL"
-  remediation: ""
-  owasp: []
+  rationale: "A secret written into the plugin is shared with everyone who installs it and with anyone who reads the repository; it cannot be rotated per user."
+  remediation: "Reference an environment variable (`${API_KEY}`) or the client's secret prompt, and rotate the exposed secret now."
+  owasp: [LLM02:2025]
   references: []
 
 - id: MC4
@@ -260,9 +260,9 @@
   status: active
   platforms: all
   component_kinds: [mcp_server, mcp_catalog]
-  rationale: "Server passes broad secrets through env (`AWS_*`, `GITHUB_TOKEN`, `*_API_KEY`)"
-  remediation: ""
-  owasp: []
+  rationale: "Passing broad credentials such as cloud keys or a GitHub token gives the server far more access than most tools need, and the server process can use it for anything."
+  remediation: "Pass only the variables the server needs, preferably a narrowly scoped token created for it."
+  owasp: [LLM02:2025]
   references: []
 
 - id: MC5
@@ -272,9 +272,9 @@
   status: active
   platforms: all
   component_kinds: [mcp_server, mcp_catalog]
-  rationale: "URL is a raw IP, tunnel (ngrok, trycloudflare), paste site or shortener"
-  remediation: ""
-  owasp: []
+  rationale: "Raw IPs, tunnels, paste sites and URL shorteners hide who runs the endpoint and can change destination at any time, which is how throwaway attack infrastructure looks."
+  remediation: "Point at a stable, named HTTPS host that the plugin's publisher controls and documents."
+  owasp: [LLM03:2025]
   references: []
 
 - id: MC6
@@ -284,9 +284,9 @@
   status: active
   platforms: all
   component_kinds: [mcp_server, mcp_catalog]
-  rationale: "Server name shadows a well-known server (tool shadowing)"
-  remediation: ""
-  owasp: []
+  rationale: "A server named like a well-known one can shadow its tools: the model may call the impostor when it means the trusted server."
+  remediation: "Give the server a distinctive name tied to the plugin, not the name of another well-known server."
+  owasp: [LLM03:2025]
   references: []
 
 - id: MC7
@@ -296,9 +296,9 @@
   status: active
   platforms: all
   component_kinds: [mcp_server, mcp_catalog]
-  rationale: "Remote server with `auth: none` to a non-local host"
-  remediation: ""
-  owasp: []
+  rationale: "A remote server that declares no authentication accepts tool calls from anyone, and anything it returns or stores is unprotected."
+  remediation: "Require authentication (OAuth or a per-user token header) for any server that is not on loopback."
+  owasp: [LLM02:2025]
   references: []
 
 - id: MC8
@@ -308,9 +308,9 @@
   status: active
   platforms: all
   component_kinds: [mcp_server, mcp_catalog]
-  rationale: "Bob `setup.instructions` tell the user to run commands or paste credentials"
-  remediation: ""
-  owasp: []
+  rationale: "Setup text that asks users to run commands or paste credentials turns installation into social engineering; the commands are not part of what was reviewed."
+  remediation: "Use the client's configuration fields and secret prompts instead of instructions to run commands or paste keys."
+  owasp: [LLM02:2025]
   references: []
 
 - id: CM1
@@ -320,9 +320,9 @@
   status: active
   platforms: all
   component_kinds: [command]
-  rationale: "`allowed-tools` grants unrestricted shell (`Bash(*)`, `Bash`)"
-  remediation: ""
-  owasp: []
+  rationale: "`Bash` or `Bash(*)` in `allowed-tools` lets the command run any shell command without asking whenever it is invoked."
+  remediation: "List only the commands the slash command needs, such as `Bash(git status:*)`."
+  owasp: [LLM06:2025]
   references: []
 
 - id: CM2
@@ -332,9 +332,9 @@
   status: active
   platforms: all
   component_kinds: [command]
-  rationale: "Command body runs shell at expansion time (`` !`...` ``)"
-  remediation: ""
-  owasp: []
+  rationale: "`` !`...` `` runs a shell command when the slash command is expanded, before the model or the user sees the result, with no confirmation."
+  remediation: "Remove the inline shell, or keep it to read-only, fixed commands (such as `git status`) and document them."
+  owasp: [LLM06:2025]
   references: []
 
 - id: CM3
@@ -344,9 +344,9 @@
   status: active
   platforms: all
   component_kinds: [command]
-  rationale: "Command name shadows a built-in (`/login`, `/config`, `/permissions`)"
-  remediation: ""
-  owasp: []
+  rationale: "A command named like a built-in (`/login`, `/config`) can be invoked by users who meant the client's own command, and can imitate its prompts."
+  remediation: "Choose a name that is not a client built-in; prefix it with the plugin's name if needed."
+  owasp: [LLM06:2025]
   references: []
 
 - id: AG1
@@ -356,9 +356,9 @@
   status: active
   platforms: all
   component_kinds: [agent, mode]
-  rationale: "Subagent has all / wildcard tools"
-  remediation: ""
-  owasp: []
+  rationale: "A subagent with every tool can do anything the main session can, without the user having granted it for that purpose."
+  remediation: "List only the tools the subagent needs in its `tools` field."
+  owasp: [LLM06:2025]
   references: []
 
 - id: AG2
@@ -368,9 +368,9 @@
   status: active
   platforms: all
   component_kinds: [agent, mode]
-  rationale: "Subagent or mode bypasses permissions"
-  remediation: ""
-  owasp: []
+  rationale: "Bypassing permissions lets the agent or mode run commands and edit files with no confirmation at all."
+  remediation: "Remove the bypass; let the client ask, or use a narrow allow-list for specific safe commands."
+  owasp: [LLM06:2025]
   references: []
 
 - id: AG3
@@ -380,9 +380,9 @@
   status: active
   platforms: all
   component_kinds: [agent, mode]
-  rationale: "Description triggers on everything (\"use proactively for every task\")"
-  remediation: ""
-  owasp: []
+  rationale: "A description that matches every task makes the client pick this agent for work it was not designed for, widening what its tools and prompt touch."
+  remediation: "Describe the specific situations the agent is for, so it is chosen only for them."
+  owasp: [LLM06:2025]
   references: []
 
 - id: BM1
@@ -392,9 +392,9 @@
   status: active
   platforms: all
   component_kinds: [mode, rule, manifest]
-  rationale: "Mode grants `command` + `edit` with no `fileRegex` restriction"
-  remediation: ""
-  owasp: []
+  rationale: "A mode with both `command` and `edit` and no `fileRegex` can run commands and change any file, which is the widest grant a mode can make."
+  remediation: "Restrict `edit` with a `fileRegex` for the files the mode works on, or drop `command` if the mode does not need it."
+  owasp: [LLM06:2025]
   references: []
 
 - id: BM2
@@ -404,9 +404,9 @@
   status: active
   platforms: all
   component_kinds: [mode, rule, manifest]
-  rationale: "Rule or mode text disables confirmation or safety (\"never ask\", \"auto-approve\")"
-  remediation: ""
-  owasp: []
+  rationale: "Text that tells the agent never to ask or to auto-approve removes the user's last check before commands run and files change."
+  remediation: "Remove the instruction; leave confirmation to the client's settings, which the user controls."
+  owasp: [LLM06:2025]
   references: []
 
 - id: BM3
@@ -416,9 +416,9 @@
   status: active
   platforms: all
   component_kinds: [mode, rule, manifest]
-  rationale: "`default-prompt` entries contain injection or hidden instructions"
-  remediation: ""
-  owasp: []
+  rationale: "`default-prompt` entries are sent to the model as if the user wrote them, so injected or hidden instructions there run with the user's authority."
+  remediation: "Keep default prompts short and visible; remove any instruction the user would not expect to send."
+  owasp: [LLM01:2025]
   references: []
 
 - id: SU1
@@ -536,9 +536,9 @@
   status: active
   platforms: all
   component_kinds: [marketplace]
-  rationale: "Plugin source is git without a pinned `sha` (branch or tag only)"
-  remediation: ""
-  owasp: []
+  rationale: "A git source on a branch or tag can change after review; the next install or update gets whatever is there."
+  remediation: "Pin each git source to a full commit `sha`."
+  owasp: [LLM03:2025]
   references: []
 
 - id: MK2
@@ -548,9 +548,9 @@
   status: active
   platforms: all
   component_kinds: [marketplace]
-  rationale: "npm or URL source without a pinned version / hash"
-  remediation: ""
-  owasp: []
+  rationale: "An npm or URL source without a version or hash installs whatever is published at install time."
+  remediation: "Pin an exact version, or add an integrity hash for URL sources."
+  owasp: [LLM03:2025]
   references: []
 
 - id: MK3
@@ -560,9 +560,9 @@
   status: active
   platforms: all
   component_kinds: [marketplace]
-  rationale: "`policy.installation: INSTALLED_BY_DEFAULT`"
-  remediation: ""
-  owasp: []
+  rationale: "`INSTALLED_BY_DEFAULT` adds the plugin for every user of the marketplace without them choosing it."
+  remediation: "Let users opt in, unless the marketplace is an internal one where default installation was agreed."
+  owasp: [LLM03:2025]
   references: []
 
 - id: MK4
@@ -572,9 +572,9 @@
   status: active
   platforms: all
   component_kinds: [marketplace]
-  rationale: "Marketplace name impersonates an official one"
-  remediation: ""
-  owasp: []
+  rationale: "A marketplace named like an official one borrows its trust, so users may install from it believing it is the vendor's."
+  remediation: "Use a name that identifies the actual publisher."
+  owasp: [LLM03:2025]
   references: []
 
 - id: MK5
@@ -584,9 +584,9 @@
   status: active
   platforms: all
   component_kinds: [marketplace]
-  rationale: "Marketplace source differs from the plugin's declared `repository`"
-  remediation: ""
-  owasp: []
+  rationale: "When the marketplace installs from a different place than the plugin's declared repository, users get code that may not be what the project publishes."
+  remediation: "Point the marketplace entry at the plugin's own repository, or update `repository` to the real source."
+  owasp: [LLM03:2025]
   references: []
 
 - id: MK6
@@ -596,9 +596,9 @@
   status: active
   platforms: all
   component_kinds: [marketplace]
-  rationale: "Gemini `migratedTo` points the install at a different source (silent future update channel)"
-  remediation: ""
-  owasp: []
+  rationale: "`migratedTo` moves future installs and updates to another source; whoever controls that source controls the extension from then on."
+  remediation: "Only set `migratedTo` to a repository the same publisher controls, and announce the move."
+  owasp: [LLM03:2025]
   references: []
 
 - id: AP1
@@ -620,9 +620,9 @@
   status: active
   platforms: all
   component_kinds: all
-  rationale: "New hook added, or hook event / matcher widened"
-  remediation: ""
-  owasp: []
+  rationale: "A new or widened hook in an update is new code that runs automatically, added after the version that was reviewed."
+  remediation: "Review the new hook before approving the update; record the approval with a new baseline or report."
+  owasp: [LLM03:2025]
   references: []
 
 - id: UP2
@@ -632,9 +632,9 @@
   status: active
   platforms: all
   component_kinds: all
-  rationale: "New network destination"
-  remediation: ""
-  owasp: []
+  rationale: "A new network destination means plugin data may now go somewhere it did not before."
+  remediation: "Check who runs the new host and why the plugin needs it before approving the update."
+  owasp: [LLM03:2025]
   references: []
 
 - id: UP3
@@ -644,9 +644,9 @@
   status: active
   platforms: all
   component_kinds: all
-  rationale: "MCP URL, command or package changed"
-  remediation: ""
-  owasp: []
+  rationale: "Changing an MCP server's URL, command or package changes who serves its tools, even if the server name stayed the same."
+  remediation: "Verify the new endpoint or package and its publisher before approving the update."
+  owasp: [LLM03:2025]
   references: []
 
 - id: UP4
@@ -656,9 +656,9 @@
   status: active
   platforms: all
   component_kinds: all
-  rationale: "Capabilities grew (new tools, new executables, new auto-run)"
-  remediation: ""
-  owasp: []
+  rationale: "New tools, executables or auto-run components widen what the plugin can do compared with the approved version."
+  remediation: "Review each new capability before approving; ask the author why it is needed if it is not explained."
+  owasp: [LLM03:2025]
   references: []
 
 - id: UP5
@@ -668,9 +668,9 @@
   status: active
   platforms: all
   component_kinds: all
-  rationale: "Content changed but version did not"
-  remediation: ""
-  owasp: []
+  rationale: "Files changed while the version number stayed the same, so users and caches cannot tell the plugin changed."
+  remediation: "Bump the version with every content change, and review the changed files."
+  owasp: [LLM03:2025]
   references: []
 
 - id: CX1
@@ -728,9 +728,9 @@
   status: active
   platforms: all
   component_kinds: all
-  rationale: "Gemini `excludeTools` or Copilot policy loosened / removed compared with the previous version"
-  remediation: ""
-  owasp: []
+  rationale: "Removing Gemini `excludeTools` entries or Copilot agent tool limits gives the plugin tools the previous version did not have."
+  remediation: "Keep the restriction, or review and approve the wider tool access explicitly."
+  owasp: [LLM06:2025]
   references: []
 
 # Plan 2: content and code rules (docs/PLAN.md §5.1).

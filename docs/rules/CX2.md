@@ -13,3 +13,15 @@ An unset variable breaks the command on that client, or makes it behave differen
 ## How to fix it
 
 Use the variables every target client sets, or branch explicitly per client.
+
+## Example
+
+A plugin that triggers this rule, from its test fixture. `hooks/hooks.json`:
+
+```json
+{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "${PLUGIN_ROOT}/x.sh"}]}]}}
+```
+
+PluginSpector reports: hook:hooks/hooks.json#0: PLUGIN_ROOT is not set by claude
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX2/negative).

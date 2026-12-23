@@ -63,6 +63,9 @@ dev = [
     "hypothesis>=6.150",
     "cyclonedx-python-lib[json-validation]>=11",
 ]
+docs = [
+    "mkdocs-material>=9.6,<10",
+]
 
 [build-system]
 requires = ["hatchling"]

@@ -14,6 +14,20 @@ Evaluating a string built at runtime runs code that cannot be reviewed in advanc
 
 Replace eval/exec with explicit code paths.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/run.sh`:
+
+```sh
+#!/bin/sh
+set -eu
+eval "$CMD"
+```
+
+PluginSpector reports: eval / exec of a dynamic string
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA1/negative).
+
 ## OWASP
 
 LLM03:2025

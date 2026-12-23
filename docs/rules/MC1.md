@@ -8,8 +8,30 @@
 
 ## Why it matters
 
-stdio server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`)
+An unpinned runner installs whatever the package or image tag points to at launch time, so a compromised or renamed release reaches every user automatically.
 
 ## How to fix it
 
+Pin an exact version (`npx -y pkg@1.2.3`, `uvx pkg==1.2.3`) or an image digest (`image@sha256:...`).
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.mcp.json`:
+
+```json
+    "tool": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "some-mcp-tool"
+      ]
+    }
+```
+
+PluginSpector reports: stdio server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`): server 'tool' runs an unpinned package
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC1/negative).
+
+## OWASP
+
+LLM03:2025

@@ -14,6 +14,10 @@ A published advisory says this exact version can be exploited; the plugin ships 
 
 Upgrade to a fixed version (see the advisory) and refresh the lockfile.
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU1/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/SU1/negative).
+
 ## OWASP
 
 LLM03:2025

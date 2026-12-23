@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Gemini `excludeTools` or Copilot policy loosened / removed compared with the previous version
+Removing Gemini `excludeTools` entries or Copilot agent tool limits gives the plugin tools the previous version did not have.
 
 ## How to fix it
 
+Keep the restriction, or review and approve the wider tool access explicitly.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `gemini-extension.json`:
+
+```json
+{
+  "name": "cx5-demo",
+  "version": "1.0.0",
+  "excludeTools": []
+```
+
+PluginSpector reports: Gemini excludeTools no longer excludes: run_shell_command
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX5/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CX5/negative).
+
+## OWASP
+
+LLM06:2025

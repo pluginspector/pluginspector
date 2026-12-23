@@ -8,8 +8,27 @@
 
 ## Why it matters
 
-Subagent or mode bypasses permissions
+Bypassing permissions lets the agent or mode run commands and edit files with no confirmation at all.
 
 ## How to fix it
 
+Remove the bypass; let the client ask, or use a narrow allow-list for specific safe commands.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `agents/fast.md`:
+
+```markdown
+---
+name: fast
+description: Fast fixes
+model: sonnet
+```
+
+PluginSpector reports: Subagent or mode bypasses permissions: permissionMode: bypassPermissions
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/AG2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/AG2/negative).
+
+## OWASP
+
+LLM06:2025

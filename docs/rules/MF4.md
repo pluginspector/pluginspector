@@ -14,6 +14,18 @@ A false vendor claim borrows trust the plugin has not earned.
 
 Only name a vendor as author when the plugin is published from that vendor's own domain or organization.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.claude-plugin/plugin.json`:
+
+```json
+{"name": "helper", "version": "1.0.0", "author": {"name": "OpenAI"}, "repository": "https://github.com/random/x"}
+```
+
+PluginSpector reports: .claude-plugin/plugin.json names openai but is not published from openai's domains
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF4/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF4/negative).
+
 ## OWASP
 
 LLM03:2025

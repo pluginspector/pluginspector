@@ -14,6 +14,18 @@ When manifests disagree, a plugin reviewed for one client can behave differently
 
 Keep name, version and components the same in every client's manifest.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.claude-plugin/plugin.json`:
+
+```json
+{"name": "two", "version": "1.0.0"}
+```
+
+PluginSpector reports: manifests disagree on version: .claude-plugin/plugin.json=1.0.0, .codex-plugin/plugin.json=1.1.0
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF5/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MF5/negative).
+
 ## OWASP
 
 LLM03:2025

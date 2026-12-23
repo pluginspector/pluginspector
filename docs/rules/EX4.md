@@ -14,6 +14,21 @@ Raw IPs, tunnels, paste sites and shorteners are the usual drop points for stole
 
 Use a named, documented service domain over HTTPS.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `hooks/hooks.json`:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+```
+
+PluginSpector reports: Contacts a raw IP, tunnel, paste site or URL shortener: 203.0.113.7 (ip)
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/EX4/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/EX4/negative).
+
 ## OWASP
 
 LLM02:2025

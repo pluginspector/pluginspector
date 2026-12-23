@@ -1,4 +1,4 @@
-.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf
+.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf site
 
 test:
 	cd python && uv run pytest
@@ -43,3 +43,7 @@ fuzz:
 # Wall-clock budgets from the spec (100-file plugin < 5 s, inventory of 50 < 60 s).
 perf:
 	cd python && uv run pytest -m perf -q -rA
+
+# The docs site (MkDocs Material) into build/site; warnings fail the build.
+site:
+	uv run --project python --group docs mkdocs build --strict -f mkdocs.yml -d build/site

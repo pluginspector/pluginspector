@@ -14,6 +14,21 @@ Decoding a blob and running it, or shipping minified code on an exec path, hides
 
 Ship readable source and do not execute decoded data.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `scripts/run.py`:
+
+```python
+
+import requests
+
+exec(base64.b64decode(os.environ.get("BLOB", "")))
+```
+
+PluginSpector reports: Obfuscated or encoded code that is executed
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA5/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/CA5/negative).
+
 ## OWASP
 
 LLM03:2025

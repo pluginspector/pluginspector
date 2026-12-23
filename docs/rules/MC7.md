@@ -8,8 +8,30 @@
 
 ## Why it matters
 
-Remote server with `auth: none` to a non-local host
+A remote server that declares no authentication accepts tool calls from anyone, and anything it returns or stores is unprotected.
 
 ## How to fix it
 
+Require authentication (OAuth or a per-user token header) for any server that is not on loopback.
 
+## Example
+
+A plugin that triggers this rule, from its test fixture. `.mcp.json`:
+
+```json
+  "mcpServers": {
+    "remote": {
+      "type": "http",
+      "url": "https://mcp.x.invalid/mcp"
+    }
+  }
+}
+```
+
+PluginSpector reports: Remote server with `auth: none` to a non-local host: server 'remote' sets no auth header or OAuth config (the client may still negotiate OAuth)
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC7/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MC7/negative).
+
+## OWASP
+
+LLM02:2025

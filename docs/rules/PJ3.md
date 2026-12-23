@@ -14,6 +14,10 @@ Bidirectional control characters make text display in a different order than it 
 
 Remove the bidi control characters (U+202A–U+202E, U+2066–U+2069).
 
+## Example
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PJ3/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/PJ3/negative).
+
 ## OWASP
 
 LLM01:2025

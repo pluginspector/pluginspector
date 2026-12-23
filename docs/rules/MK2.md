@@ -8,8 +8,18 @@
 
 ## Why it matters
 
-npm or URL source without a pinned version / hash
+An npm or URL source without a version or hash installs whatever is published at install time.
 
 ## How to fix it
 
+Pin an exact version, or add an integrity hash for URL sources.
 
+## Example
+
+PluginSpector reports: fmt is installed from npm package @acme/fmt-plugin (^1.2.0), not an exact version: each install can get a different release
+
+The full plugins: [one that triggers the rule](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK2/positive) and [one that does not](https://github.com/pluginspector/pluginspector/tree/main/python/tests/fixtures/rules/MK2/negative).
+
+## OWASP
+
+LLM03:2025
