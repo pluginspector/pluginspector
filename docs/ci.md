@@ -87,15 +87,35 @@ download the Linux binary from the release.
 
 ## GitLab CI
 
+Include the template; it installs the pinned PluginSpector, scans the repository and keeps the
+Markdown, JSON and SARIF reports as job artifacts:
+
 ```yaml
+include:
+  - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v0.3.0/ci/gitlab/pluginspector.gitlab-ci.yml
+
 pluginspector:
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
-  script:
-    - uvx pluginspector@0.3.0 scan . --fail-on high --report json=pluginspector.json
-  artifacts:
-    when: always
-    paths: [pluginspector.json]
+  variables:
+    PLUGINSPECTOR_TARGET: "."
+    PLUGINSPECTOR_ARGS: "--platform claude,codex --fail-on high"
 ```
+
+The template is [`ci/gitlab/pluginspector.gitlab-ci.yml`](../ci/gitlab/pluginspector.gitlab-ci.yml).
+
+## pre-commit
+
+```yaml
+repos:
+  - repo: https://github.com/pluginspector/pluginspector
+    rev: v0.3.0
+    hooks:
+      - id: pluginspector
+        args: [".", "--platform", "claude,codex", "--fail-on", "high"]
+```
+
+The hook runs `pluginspector scan` on the whole repository at every commit (it does not take
+the staged file names). pre-commit installs it from the repository's root `pyproject.toml`, a
+shim that depends on the released `pluginspector` of the same version.
 
 ## Travis CI
 
