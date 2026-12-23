@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from pluginspector.llm.config import LlmOptions
-from pluginspector.llm.providers.base import Completion, ProviderError, digest
+from pluginspector.llm.providers.base import Completion, ProviderError, digest, wire_schema
 
 INSTALL_HINT = "the anthropic provider needs: pip install 'pluginspector[anthropic]'"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -73,7 +73,7 @@ class AnthropicProvider:
             "messages": [{"role": "user", "content": user}],
             "output_config": {
                 "effort": EFFORT,
-                "format": {"type": "json_schema", "schema": schema},
+                "format": {"type": "json_schema", "schema": wire_schema(schema)},
             },
         }
         fallback = self.model in FALLBACK_MODELS

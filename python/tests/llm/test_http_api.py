@@ -83,7 +83,9 @@ def test_openai_request_shape(monkeypatch: pytest.MonkeyPatch) -> None:
     body = op.body()
     assert body["response_format"]["type"] == "json_schema"
     assert body["response_format"]["json_schema"]["schema"] == SCHEMA
-    assert body["temperature"] == 0.0 and body["seed"] == 7
+    # OpenAI's reasoning models (the default gpt-5-mini) reject any temperature but the
+    # default with HTTP 400, so none is sent.
+    assert "temperature" not in body and body["seed"] == 7
     assert body["max_completion_tokens"] == 500
     assert body["messages"][0] == {"role": "system", "content": "sys"}
     assert op.requests[0].get_header("Authorization") == "Bearer sk-test"
@@ -102,6 +104,7 @@ def test_openai_compatible_key_optional(monkeypatch: pytest.MonkeyPatch) -> None
     )
     assert op.requests[0].full_url == "http://127.0.0.1:8000/v1/chat/completions"
     assert op.requests[0].get_header("Authorization") is None
+    assert op.body()["temperature"] == 0.0
 
 
 def test_gemini_request_shape(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -206,3 +209,36 @@ def test_missing_credential(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ProviderError, match="OPENAI_API_KEY") as exc:
         provider("openai", FakeOpener(lambda r: b"{}")).complete_json("s", "u", SCHEMA, 10)
     assert exc.value.reason == "auth"
+
+
+def _keywords(schema: Any) -> set[str]:
+    if isinstance(schema, dict):
+        return set(schema) | {k for v in schema.values() for k in _keywords(v)}
+    if isinstance(schema, list):
+        return {k for v in schema for k in _keywords(v)}
+    return set()
+
+
+LIMITS = {"maxLength", "minLength", "maxItems", "minItems"}
+
+
+def test_openai_schema_has_no_unsupported_constraints(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pluginspector.llm.jobs import INTENT_SCHEMA
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    op = FakeOpener(lambda r: openai_reply('{"mismatches": []}'))
+    provider("openai", op).complete_json("s", "u", INTENT_SCHEMA, 10)
+    sent = op.body()["response_format"]["json_schema"]["schema"]
+    assert not _keywords(sent) & LIMITS
+    assert sent["additionalProperties"] is False
+
+
+def test_gemini_schema_is_the_openapi_subset(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pluginspector.llm.jobs import INTENT_SCHEMA
+
+    monkeypatch.setenv("GEMINI_API_KEY", "g-test")
+    reply = {"candidates": [{"content": {"parts": [{"text": '{"mismatches": []}'}]}}]}
+    op = FakeOpener(lambda r: json.dumps(reply).encode())
+    provider("gemini", op).complete_json("s", "u", INTENT_SCHEMA, 10)
+    sent = op.body()["generationConfig"]["responseSchema"]
+    assert not _keywords(sent) & (LIMITS | {"additionalProperties"})

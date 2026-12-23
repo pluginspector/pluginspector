@@ -137,3 +137,26 @@ def test_missing_sdk_hint(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ProviderError, match=r"pluginspector\[anthropic\]") as exc:
         AnthropicProvider(LlmOptions(provider="anthropic", model="claude-opus-5-5"))
     assert exc.value.reason == "unavailable"
+
+
+def _keywords(schema: Any) -> set[str]:
+    if isinstance(schema, dict):
+        return set(schema) | {k for v in schema.values() for k in _keywords(v)}
+    if isinstance(schema, list):
+        return {k for v in schema for k in _keywords(v)}
+    return set()
+
+
+def test_schema_sent_without_unsupported_constraints() -> None:
+    # Structured outputs reject string-length and array-size limits; the reply is still
+    # validated against the full schema locally.
+    from pluginspector.llm.jobs import INTENT_SCHEMA
+
+    client = FakeClient(message('{"mismatches": []}'))
+    provider(client).complete_json("s", "u", INTENT_SCHEMA, 10)
+    kw = client.beta.messages.kwargs
+    assert kw is not None
+    sent = kw["output_config"]["format"]["schema"]
+    assert not _keywords(sent) & {"maxLength", "minLength", "maxItems", "minItems"}
+    assert sent["additionalProperties"] is False
+    assert "maxItems" in INTENT_SCHEMA["properties"]["mismatches"]  # caller's copy untouched

@@ -11,7 +11,13 @@ from urllib.parse import urlsplit
 
 from pluginspector.llm import http
 from pluginspector.llm.config import LlmOptions, ProviderSpec
-from pluginspector.llm.providers.base import Completion, ProviderError, digest, estimate_tokens
+from pluginspector.llm.providers.base import (
+    Completion,
+    ProviderError,
+    digest,
+    estimate_tokens,
+    wire_schema,
+)
 
 IAM_URL = "https://iam.cloud.ibm.com/identity/token"
 OLLAMA_DEFAULT = "http://127.0.0.1:11434"
@@ -81,12 +87,14 @@ class HttpProvider:
             "max_completion_tokens": max_out,
             "response_format": {
                 "type": "json_schema",
-                "json_schema": {"name": "verdict", "schema": schema, "strict": True},
+                "json_schema": {"name": "verdict", "schema": wire_schema(schema), "strict": True},
             },
         }
         if self.name == "openai":
             url = self.spec.endpoint or ""
             headers = {"Authorization": f"Bearer {_need('OPENAI_API_KEY')}"}
+            # Reasoning models (gpt-5*, o*) accept only the default temperature.
+            del body["temperature"]
         else:
             url = (self.options.base_url or "").rstrip("/") + "/chat/completions"
             key = _env("PLUGINSPECTOR_LLM_API_KEY")
@@ -107,7 +115,7 @@ class HttpProvider:
                 "seed": b.seed,
                 "maxOutputTokens": max_out,
                 "responseMimeType": "application/json",
-                "responseSchema": schema,
+                "responseSchema": wire_schema(schema, drop=frozenset({"additionalProperties"})),
             },
         }
         return url, {"x-goog-api-key": _need("GEMINI_API_KEY", "GOOGLE_API_KEY")}, body
@@ -164,7 +172,7 @@ class HttpProvider:
             "model": self.model,
             "messages": self._messages(system, user),
             "stream": False,
-            "format": schema,
+            "format": wire_schema(schema),
             "options": {"temperature": b.temperature, "seed": b.seed, "num_predict": max_out},
         }
         return url, {}, body

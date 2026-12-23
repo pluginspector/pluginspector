@@ -41,6 +41,21 @@ class Provider(Protocol):
     ) -> Completion: ...
 
 
+# Limits that providers' structured-output modes reject (Anthropic, OpenAI strict) or do not
+# know; replies are still validated against the full schema after they arrive.
+_LIMITS = frozenset({"maxLength", "minLength", "maxItems", "minItems"})
+
+
+def wire_schema(schema: Any, *, drop: frozenset[str] = frozenset()) -> Any:
+    """A copy of ``schema`` for a provider: without size limits and the ``drop`` keywords."""
+    if isinstance(schema, dict):
+        skip = _LIMITS | drop
+        return {k: wire_schema(v, drop=drop) for k, v in schema.items() if k not in skip}
+    if isinstance(schema, list):
+        return [wire_schema(v, drop=drop) for v in schema]
+    return schema
+
+
 def estimate_tokens(text: str) -> int:
     return math.ceil(len(text.encode("utf-8")) / 4)
 

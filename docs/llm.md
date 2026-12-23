@@ -100,9 +100,12 @@ Agent CLIs run in an empty temporary directory (never the plugin), with an envir
 reduced to `PATH`, the user name, home and temp directories, `LANG` and the provider's
 credential variables. The prompt goes on standard input (`bob-cli`: a `prompt.md` file in that
 directory); scanned text never appears on the command line. Tools, MCP servers and settings
-are switched off with the CLI's own flags where it has them. `claude-cli` has been checked
-against a live CLI; `codex-cli`, `gemini-cli`, `copilot-cli` and `bob-cli` follow each
-CLI's documented flags but have not been run end to end yet. Reports are welcome.
+are switched off with the CLI's own flags where it has them.
+
+So far only `claude-cli` has been run end to end against the live service. The API
+providers are tested against their documented request and reply formats, and the other
+CLIs follow each CLI's documented flags; none of them has been run live yet. Reports are
+welcome.
 
 Endpoints, credential variables, default models and CLI arguments are in
 [`shared/llm/providers.yaml`](../shared/llm/providers.yaml).
