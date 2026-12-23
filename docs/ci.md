@@ -7,7 +7,37 @@ stricter, and `--fail-on-incomplete` if a partial scan should fail too.
 Pin the version you run, so a new rule never fails a build by surprise:
 `uvx pluginspector@0.3.0`.
 
-## GitHub Actions
+## GitHub Action
+
+The repository ships a JavaScript action that runs the scan, writes the Markdown report to the
+job summary, uploads SARIF to code scanning and keeps one comment on the pull request up to
+date:
+
+```yaml
+jobs:
+  pluginspector:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # SARIF upload
+      pull-requests: write # PR comment
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pluginspector/pluginspector/ts/packages/action@v0.3.0
+        with:
+          platform: claude,codex
+          fail-on: high
+          # baseline: .pluginspector-baseline.yaml
+          # previous: approved/my-plugin.json
+```
+
+The scan's exit code decides the step; a failed upload or comment (a read-only token on a fork
+PR) is only a warning. Inputs, outputs and Windows notes:
+[`ts/packages/action/README.md`](../ts/packages/action/README.md).
+
+## GitHub Actions without the Action
 
 Scan the plugin in the repository, upload SARIF to code scanning, and put the Markdown
 report in the job summary:

@@ -1,0 +1,39 @@
+name: self-scan
+
+# Runs the repository's own GitHub Action (ts/packages/action) on the PluginSpector plugin,
+# using the PluginSpector built from this commit.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  self-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install PluginSpector from this commit
+        working-directory: python
+        run: uv sync --no-dev
+      - name: Scan with the Action
+        id: scan
+        uses: ./ts/packages/action
+        with:
+          target: python/tests/fixtures/plugins/claude-basic
+          platform: claude
+          fail-on: high
+          binary: python/.venv/bin/pluginspector
+      - name: Require SAFE
+        env:
+          VERDICT: ${{ steps.scan.outputs.verdict }}
+        run: test "$VERDICT" = "SAFE"

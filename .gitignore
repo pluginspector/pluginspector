@@ -245,3 +245,6 @@ ts/**/build-test/
 !python/tests/corpus/synthetic/**/dist/
 # The release binary's PyInstaller spec (the generic *.spec rule above is for generated ones).
 !packaging/pyinstaller/pluginspector.spec
+
+# The GitHub Action runs from its committed build.
+!ts/packages/action/dist/
