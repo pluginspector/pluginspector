@@ -26,6 +26,7 @@ class ProviderSpec(BaseModel):
     default_model: str | None = None
     argv: list[str] = []
     model_flag: list[str] = []
+    prompt_file: str | None = None  # CLIs that cannot read stdin get the prompt in this file
 
 
 @cache

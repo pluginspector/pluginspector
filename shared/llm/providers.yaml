@@ -64,6 +64,9 @@ copilot-cli:
   credentials: [GH_TOKEN, GITHUB_TOKEN, COPILOT_GITHUB_TOKEN]
 
 bob-cli:
+  # bob run takes the prompt only as an argument; the framed prompt is written to prompt.md in
+  # the empty working directory instead, so no scanned text ever appears in argv.
   kind: cli
-  argv: [bob, run]
+  prompt_file: prompt.md
+  argv: [bob, run, --disable-mcp, --disable-subagents, --max-turns, "3", --sandbox, "Read prompt.md in the current directory and follow its instructions. Reply only with the JSON object it asks for."]
   credentials: [BOBSHELL_API_KEY]
