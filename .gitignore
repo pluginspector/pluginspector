@@ -248,3 +248,4 @@ ts/**/build-test/
 
 # The GitHub Action runs from its committed build.
 !ts/packages/action/dist/
+ts/packages/vscode/*.vsix
