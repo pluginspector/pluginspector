@@ -21,7 +21,7 @@ each one lives and how to use it. Rows planned for the 1.0 hardening release are
 | Ingest caps (bytes, archive members, zip-bomb ratio, symlinks, paths) | always on | `ingest/limits.py` |
 | Terminal, JSON, Markdown, SARIF; several reports from one scan | `--format`, `--report FMT=PATH` | `report/` |
 | HTML report | `--format html`, `--report html=PATH` | `report/html.py` ([reports](reports.md#html)) |
-| AI-BOM | *planned (1.0)* | |
+| AI-BOM (CycloneDX 1.6) | `--format aibom`, `--report aibom=PATH` | `report/aibom.py` ([reports](reports.md#ai-bom)) |
 | Versioned JSON report with risk, findings, components, completeness, token usage | `--format json` | `shared/schema/` ([reports](reports.md)) |
 | Risk score: severity points, confidence, diminishing repeats, multipliers, cap 100 | always on | `scoring/score.py` |
 | Exit codes and gates: findings, incomplete scans, coverage | `--fail-on`, `--fail-on-incomplete`, `--min-coverage` | `exit.py` |

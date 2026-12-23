@@ -33,7 +33,7 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | Option | Meaning |
 |---|---|
 | `--platform LIST` | Clients to judge the plugin for, comma-separated: `claude`, `bob`, `codex`, `copilot`, `gemini`, `portable`. Default: detected from the manifests the plugin ships, else `portable`. |
-| `--format FMT` | Main output: `terminal` (default), `json`, `markdown`, `sarif`, `html`. |
+| `--format FMT` | Main output: `terminal` (default), `json`, `markdown`, `sarif`, `html`, `aibom`. |
 | `--output FILE` | Write the main output to a file instead of stdout. |
 | `--report FMT=PATH` | Also write a report in another format. Repeatable: `--report json=r.json --report sarif=r.sarif`. |
 | `--recursive` | Treat each subdirectory of `TARGET` as one plugin. |

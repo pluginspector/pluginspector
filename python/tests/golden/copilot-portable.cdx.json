@@ -1,0 +1,191 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "<serial>",
+  "version": 1,
+  "metadata": {
+    "timestamp": "<time>",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "pluginspector",
+          "version": "<version>"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "plugin:1:copilot-portable",
+      "name": "copilot-portable",
+      "version": "1.0.0",
+      "properties": [
+        {
+          "name": "pluginspector:verdict",
+          "value": "CAUTION"
+        },
+        {
+          "name": "pluginspector:score",
+          "value": "31"
+        },
+        {
+          "name": "pluginspector:platforms",
+          "value": "bob,codex,copilot"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "component:1:agent:com.github.copilot/agents/r.agent.md",
+          "name": "reviewer",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "9dd1546b480af23d5240c0c35651edd541bb8cab9d56a9457c4a616985aa7b36"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "agent"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "com.github.copilot/agents/r.agent.md"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:hook:com.github.copilot/hooks/hooks.json#0",
+          "name": "SessionStart#0",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "9369eafc782a998103f04f191732b2c5fb209bca90e7f9a36efd812d7b1c704a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "hook"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "com.github.copilot/hooks/hooks.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:manifest:plugin.json",
+          "name": "copilot-portable",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "c6ad2857bf5febf0ccb17e250b523608fec11e1e13d8aadcda79ffe4c5a467f7"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "manifest"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "plugin.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:skill:skills/a/SKILL.md",
+          "name": "a",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "21dc1bdae518026e19c2d8d7aa3289eb777ac3061edf199789d6dfa763a9f0ad"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "skill"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "skills/a/SKILL.md"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "file:1:mcp.json",
+          "name": "mcp.json",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "bdaf6dad81ddb7fd94bad199e2e18209244f93f78fbabd9cc4f84ad5c3d41137"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "lib:1:npm:s-server@1.2.3",
+      "name": "s-server",
+      "version": "1.2.3",
+      "purl": "pkg:npm/s-server@1.2.3",
+      "properties": [
+        {
+          "name": "pluginspector:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "pluginspector:declared-in",
+          "value": "mcp.json"
+        },
+        {
+          "name": "pluginspector:requirement",
+          "value": "s-server@1.2.3"
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "bom-ref": "mcp:1:mcp:mcp.json#s",
+      "name": "s",
+      "properties": [
+        {
+          "name": "pluginspector:transport",
+          "value": "stdio"
+        },
+        {
+          "name": "pluginspector:command",
+          "value": "npx"
+        },
+        {
+          "name": "pluginspector:args",
+          "value": "[\"-y\", \"s-server@1.2.3\"]"
+        },
+        {
+          "name": "pluginspector:pinned",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "plugin:1:copilot-portable",
+      "dependsOn": [
+        "lib:1:npm:s-server@1.2.3",
+        "mcp:1:mcp:mcp.json#s"
+      ]
+    }
+  ]
+}

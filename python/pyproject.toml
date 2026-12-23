@@ -61,6 +61,7 @@ dev = [
     "anthropic>=2.25.0",
     "mcp>=2.4",
     "hypothesis>=6.150",
+    "cyclonedx-python-lib[json-validation]>=11",
 ]
 
 [build-system]

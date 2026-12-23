@@ -1,0 +1,182 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "<serial>",
+  "version": 1,
+  "metadata": {
+    "timestamp": "<time>",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "pluginspector",
+          "version": "<version>"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "plugin:1:bob-basic",
+      "name": "bob-basic",
+      "version": "1.0.0",
+      "properties": [
+        {
+          "name": "pluginspector:verdict",
+          "value": "SAFE"
+        },
+        {
+          "name": "pluginspector:score",
+          "value": "5"
+        },
+        {
+          "name": "pluginspector:platforms",
+          "value": "bob,codex,copilot"
+        }
+      ],
+      "components": [
+        {
+          "type": "file",
+          "bom-ref": "component:1:doc:rules/r.md",
+          "name": "r.md",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "32d9823909bf34470214233019ff3fefa77294e70713182a1291d864f4e1cf98"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "rule"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "rules/r.md"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:manifest:plugin.json",
+          "name": "bob-basic",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "bb077439fc30d360c8a4bfdbf76b46dacfc3b3bfd6c0e29a2e50d97a9cbf37a4"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "manifest"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "plugin.json"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:mcp_catalog:mcp/x.yaml",
+          "name": "x.yaml",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "3edfb0dcc930c3d23f285d83b7d3cecfb86803c87c298950782bd9c68880a66a"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "mcp_catalog"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "mcp/x.yaml"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "component:1:skill:skills/a/SKILL.md",
+          "name": "a",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "21dc1bdae518026e19c2d8d7aa3289eb777ac3061edf199789d6dfa763a9f0ad"
+            }
+          ],
+          "properties": [
+            {
+              "name": "pluginspector:kind",
+              "value": "skill"
+            },
+            {
+              "name": "pluginspector:path",
+              "value": "skills/a/SKILL.md"
+            }
+          ]
+        },
+        {
+          "type": "file",
+          "bom-ref": "file:1:mcp.json",
+          "name": "mcp.json",
+          "hashes": [
+            {
+              "alg": "SHA-256",
+              "content": "a02a4ce82065e4ee50d0ed32e791e564ecd025e01240897d6ec908d118520995"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "lib:1:PyPI:x-server@1.0",
+      "name": "x-server",
+      "version": "1.0",
+      "purl": "pkg:pypi/x-server@1.0",
+      "properties": [
+        {
+          "name": "pluginspector:ecosystem",
+          "value": "PyPI"
+        },
+        {
+          "name": "pluginspector:declared-in",
+          "value": "mcp/x.yaml"
+        },
+        {
+          "name": "pluginspector:requirement",
+          "value": "==1.0"
+        }
+      ]
+    }
+  ],
+  "services": [
+    {
+      "bom-ref": "mcp:1:mcp:mcp.json#docs",
+      "name": "docs",
+      "endpoints": [
+        "https://example.com/mcp"
+      ],
+      "properties": [
+        {
+          "name": "pluginspector:transport",
+          "value": "http"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "plugin:1:bob-basic",
+      "dependsOn": [
+        "lib:1:PyPI:x-server@1.0",
+        "mcp:1:mcp:mcp.json#docs"
+      ]
+    }
+  ]
+}

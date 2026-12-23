@@ -114,6 +114,7 @@ or `--min-coverage` to gate on it.
 | `markdown` | Pull request comments, job summaries, issues. |
 | `sarif` | SARIF 2.1.0 for GitHub code scanning and other SARIF viewers. |
 | `html` | One self-contained page for a reviewer: open it, print it or attach it to a ticket (see below). |
+| `aibom` | CycloneDX 1.6 JSON: the plugin's bill of materials (see below). |
 
 ### HTML
 
@@ -124,6 +125,23 @@ reasons, the capability card, completeness, then the findings grouped by compone
 first; inert and baselined findings sit in closed sections. A report of several plugins
 starts with an index, worst verdict first. The page follows the system's dark mode and has
 a print layout.
+
+### AI-BOM
+
+`--format aibom` (or `--report aibom=plugin.cdx.json`) writes a CycloneDX 1.6 document
+listing what each scanned plugin is made of:
+
+| In the plugin | In the AI-BOM |
+|---|---|
+| The plugin | An `application` component with `pluginspector:verdict`, `pluginspector:score` and `pluginspector:platforms` properties. One plugin is `metadata.component`; several are top-level components under the scan target. |
+| Skills, commands, agents, hooks, modes, LSP servers, apps | Nested `file` components with `pluginspector:kind`, `pluginspector:path` and the file's SHA-256. |
+| Every other file | A nested `file` component with its SHA-256. |
+| MCP servers | `services`, with the URL as an endpoint and the transport, command, arguments (secrets masked) and pinning as properties. |
+| Package dependencies | `library` components with a purl when name and version are known, hashes from lockfile integrity (SHA-256/384/512), a `vcs` or `distribution` reference for git and URL sources, and `scope: excluded` for dev dependencies. |
+
+The same report always gives the same document, serial number included, so an AI-BOM can be
+committed and diffed. It describes the scanned plugin. PluginSpector's own SBOM (its Python
+dependencies, CycloneDX) is a separate file attached to each GitHub release.
 
 Every format goes through the same safety steps:
 
