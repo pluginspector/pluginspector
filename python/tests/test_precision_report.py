@@ -48,3 +48,34 @@ def test_script_writes_json(tmp_path: Path) -> None:
     data = json.loads(out.read_text())
     assert data["plugins"] >= 24
     assert "CX1" in data["rules"] or "HK1" in data["rules"]
+
+
+def test_llm_precision_fields() -> None:
+    from llm.fakes import ScriptedProvider
+
+    from pluginspector.llm.config import LlmOptions
+
+    def disputes(system: str, user: str, schema: dict[str, object]) -> dict[str, object]:
+        base = {"injection_attempt": False, "injection_quote": ""}
+        job = user.split("\n", 1)[0].removeprefix("Job: ")
+        if job == "intent":
+            return {"mismatches": [], **base}
+        if job == "summary":
+            return {"summary": "s", **base}
+        return {"verdict": "disputed", "explanation": "x", **base}
+
+    mod = _load()
+    opts = ScanOptions(llm=LlmOptions(provider="ollama", model="m"))
+    plugins = [
+        p
+        for name in ("auto-approve", "agent-bypass")
+        for p in scan_target(
+            str(SYNTHETIC / name), opts, llm_provider=ScriptedProvider(disputes)
+        ).plugins
+    ]
+    stats = mod.llm_stats(plugins)
+    assert stats["plugins"] == 2
+    assert stats["static_dni"] == 2
+    assert 0 <= stats["llm_dni"] <= stats["static_dni"]
+    hk4 = stats["per_rule"]["HK4"]
+    assert hk4 == {"confirmed": 0, "disputed": 1}

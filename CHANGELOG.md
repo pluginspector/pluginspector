@@ -5,6 +5,44 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 0.3.0
+
+LLM review: an optional second opinion from a model you choose. Off by default; a plain scan
+is unchanged and makes no network requests.
+
+### New options
+
+- `--llm-provider NAME` turns the review on: `anthropic` (official SDK, extra
+  `pluginspector[anthropic]`, bundled in the standalone binary), `openai`, `gemini`,
+  `watsonx`, `openai-compatible`, `ollama`, or a local agent CLI (`claude-cli`,
+  `codex-cli`, `gemini-cli`, `copilot-cli`, `bob-cli`). Credentials come only from the
+  environment or the CLI's own login.
+- `--llm-model`, `--llm-base-url`, `--llm-language`, `--llm-max-tokens` and `--llm-log`
+  (every request exactly as sent, as JSONL). `--no-llm` is now the default and an error
+  together with `--llm-provider`.
+
+### New rules
+
+- LM1: the plugin does something its description does not say (intent mismatch).
+- LM2: plugin text tries to instruct an automated reviewer.
+
+Both come only from the LLM review, are at most HIGH, and must quote the plugin word for
+word.
+
+### What the review changes
+
+- Non-critical findings are tagged `llm-confirmed` (confidence +0.2) or `llm-unconfirmed`
+  (half weight in the score), with the model's explanation. CRITICAL findings are never
+  sent, removed or re-weighted.
+- The verdict is never SAFE when the static verdict was not SAFE; it can move DO NOT
+  INSTALL to CAUTION. Reports keep the static score and verdict next to the final ones.
+- Reports gain an optional `llm` section (summary, counts, static result, explanations,
+  provider problems) and `llm_usage.calls`. Terminal, Markdown and SARIF show the tags,
+  explanations and summary. Provider problems never make a scan incomplete.
+- Secrets, emails and home paths are masked before anything is sent; plugin text is
+  framed as data with a random delimiter per request; replies must match a JSON schema.
+- `make precision-llm` compares static and reviewed verdicts over the corpus.
+
 ## 0.2.0
 
 Supply chain: what a plugin depends on, where it comes from, and what is inside it.
