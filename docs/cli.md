@@ -8,6 +8,7 @@ pluginspector [--version] [--help] COMMAND ...
 |---|---|
 | [`scan TARGET`](#scan) | Scan a plugin folder, file, archive, git URL or marketplace. |
 | [`diff OLD NEW`](#diff) | Report only what a new version adds compared with the approved one. |
+| [`batch LIST_FILE`](#batch) | Scan a list of targets, one report each; rerun to resume. |
 | [`baseline TARGET`](#baseline) | Accept a plugin's current findings, with a reason. |
 | [`card TARGET`](#card) | Print only the capability card. |
 | [`inventory`](#inventory) | Scan every plugin installed for each client on this machine. |
@@ -65,6 +66,21 @@ pluginspector diff [--platform LIST] [output and gate options] OLD NEW
 Scans `NEW` and reports only the update-risk findings (UP1–UP5, CX5) against `OLD`, scored on
 their own. `OLD` is a saved JSON report or any target. Use it to review an update; use
 `scan --previous` to gate it, since that also keeps the regular findings.
+
+## batch
+
+```text
+pluginspector batch --output-dir DIR [--platform LIST] [--jobs N] [--recursive] [--follow-sources]
+                    [--online] [--osv-db PATH] [--baseline FILE] [gate options] LIST_FILE
+```
+
+`LIST_FILE` names one target per line (anything `scan` accepts); blank lines and lines starting
+with `#` are skipped. Each target gets `DIR/<line>-<target>.json` (or `.error.txt` when it could
+not be scanned), and `DIR/summary.json` lists every target with its report file, error, exit
+code and verdicts (`"schema": "pluginspector-batch/1"`). Reports are written to a temporary file
+and renamed, so a report that exists is complete: run the same command again after an
+interruption and only the unfinished targets are scanned. `--jobs N` scans N targets at a time.
+The exit code is the highest over all targets (2 if any could not be scanned).
 
 ## baseline
 

@@ -379,6 +379,73 @@ def baseline(
     click.echo(f"pluginspector: {count} finding(s) accepted in {output}", err=True)
 
 
+@main.command()
+@click.argument("list_file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--output-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    required=True,
+    help="One JSON report per target, plus summary.json. Rerunning skips finished targets.",
+)
+@click.option("--platform", "platforms", callback=_platforms_cb, metavar="LIST")
+@click.option("--jobs", type=click.IntRange(1, 32), default=1, show_default=True)
+@click.option(
+    "--recursive", is_flag=True, help="Treat each subdirectory of a target as one plugin."
+)
+@click.option("--follow-sources", is_flag=True, help="Clone remote marketplace sources.")
+@click.option("--online", is_flag=True, help="Look dependencies up in OSV.dev.")
+@click.option(
+    "--osv-db",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    envvar="PLUGINSPECTOR_OSV_DB_PATH",
+)
+@click.option("--baseline", type=click.Path(dir_okay=False, path_type=Path))
+@gate_options
+def batch(
+    list_file: Path,
+    output_dir: Path,
+    platforms: set[Platform] | None,
+    jobs: int,
+    recursive: bool,
+    follow_sources: bool,
+    online: bool,
+    osv_db: Path | None,
+    baseline: Path | None,
+    fail_on: str | None,
+    fail_on_incomplete: bool,
+    min_coverage: float | None,
+) -> None:
+    """Scan every target listed in LIST_FILE (one per line; # starts a comment)."""
+    from pluginspector.baseline import load_baseline
+    from pluginspector.batch import run_batch
+
+    if baseline is not None:
+        try:
+            load_baseline(baseline)  # fail once, up front, rather than once per target
+        except IngestError as exc:
+            fail(str(exc))
+            return
+    options = ScanOptions(
+        platforms=platforms,
+        recursive=recursive,
+        follow_sources=follow_sources,
+        online=online,
+        osv_db=osv_db,
+        baseline=baseline,
+    )
+    gates = Gates(
+        fail_on=Severity(fail_on) if fail_on else None,
+        fail_on_incomplete=fail_on_incomplete,
+        min_coverage=min_coverage,
+    )
+    code, scanned, resumed = run_batch(list_file, output_dir, options, gates, jobs)
+    click.echo(
+        f"pluginspector: {scanned} scanned, {resumed} already done; see {output_dir}/summary.json",
+        err=True,
+    )
+    sys.exit(code)
+
+
 @main.command("_inspect-worker", hidden=True)
 def inspect_worker() -> None:
     """Internal: the isolated process that unpacks and analyzes dependency packages."""
