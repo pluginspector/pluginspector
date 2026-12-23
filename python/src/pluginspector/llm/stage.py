@@ -289,11 +289,18 @@ class LlmStage:
             else:
                 disputed += 1
                 out.append(f.model_copy(update={"tags": [*f.tags, UNCONFIRMED_TAG]}))
-        seen = {f.fingerprint for f in out}
+        # One LLM finding per rule and quote: several jobs can see the same sentence, and one
+        # of them may have seen it only inside a static finding's evidence (no file location).
+        static = {f.fingerprint for f in out}
+        added: dict[tuple[str, str], Finding] = {}
         for f in merged.findings:
-            if f.fingerprint not in seen:
-                seen.add(f.fingerprint)
-                out.append(f)
+            key = (f.rule_id, f.evidence or f.fingerprint)
+            if f.fingerprint in static:
+                continue
+            kept = added.get(key)
+            if kept is None or (kept.location is None and f.location is not None):
+                added[key] = f
+        out.extend(added.values())
         usage = LlmUsage(
             provider=provider,
             model=model,
