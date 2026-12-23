@@ -27,6 +27,7 @@
       },
       "dependencies": null,
       "findings": [],
+      "llm": null,
       "llm_usage": null,
       "plugin": {
         "components": [

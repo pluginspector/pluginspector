@@ -735,11 +735,121 @@
       "title": "HookSpec",
       "type": "object"
     },
+    "LlmCall": {
+      "description": "One request the LLM stage sent: where, how much, and a hash of the exact bytes.",
+      "properties": {
+        "bytes_sent": {
+          "title": "Bytes Sent",
+          "type": "integer"
+        },
+        "duration_ms": {
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "endpoint": {
+          "title": "Endpoint",
+          "type": "string"
+        },
+        "input_tokens": {
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "job": {
+          "enum": [
+            "confirm",
+            "intent",
+            "summary"
+          ],
+          "title": "Job",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "output_tokens": {
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job",
+        "endpoint",
+        "bytes_sent",
+        "sha256",
+        "input_tokens",
+        "output_tokens",
+        "duration_ms",
+        "ok"
+      ],
+      "title": "LlmCall",
+      "type": "object"
+    },
+    "LlmReport": {
+      "description": "What the optional LLM review added; the static result is kept for comparison.",
+      "properties": {
+        "confirmed": {
+          "default": 0,
+          "title": "Confirmed",
+          "type": "integer"
+        },
+        "disputed": {
+          "default": 0,
+          "title": "Disputed",
+          "type": "integer"
+        },
+        "issues": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CompletenessIssue"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "static_score": {
+          "title": "Static Score",
+          "type": "integer"
+        },
+        "static_verdict": {
+          "$ref": "#/$defs/Verdict"
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        }
+      },
+      "required": [
+        "static_score",
+        "static_verdict"
+      ],
+      "title": "LlmReport",
+      "type": "object"
+    },
     "LlmUsage": {
       "properties": {
         "bytes_sent": {
           "title": "Bytes Sent",
           "type": "integer"
+        },
+        "calls": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LlmCall"
+          },
+          "title": "Calls",
+          "type": "array"
         },
         "input_tokens": {
           "title": "Input Tokens",
@@ -1179,6 +1289,17 @@
           },
           "title": "Findings",
           "type": "array"
+        },
+        "llm": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LlmReport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "llm_usage": {
           "anyOf": [

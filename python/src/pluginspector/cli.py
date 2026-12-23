@@ -14,6 +14,7 @@ from pluginspector import __version__
 from pluginspector.exit import EXIT_ERROR, Gates, exit_code
 from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.limits import IngestLimits
+from pluginspector.llm.config import options_from_cli
 from pluginspector.models import Platform, Report, Severity
 from pluginspector.report.json_report import to_json
 from pluginspector.report.markdown import to_markdown
@@ -164,7 +165,24 @@ def main() -> None:
     help="Download pinned dependencies and analyze their code in an isolated process "
     "(implies --online).",
 )
-@click.option("--no-llm", is_flag=True, help="Accepted; the LLM stage is not built yet.")
+@click.option("--no-llm", is_flag=True, help="Skip the LLM stage (the default).")
+@click.option(
+    "--llm-provider",
+    metavar="NAME",
+    help="Review findings with this LLM (off by default): anthropic, openai, gemini, watsonx, "
+    "openai-compatible, ollama, claude-cli, codex-cli, gemini-cli, copilot-cli, bob-cli.",
+)
+@click.option("--llm-model", metavar="NAME", help="Model to use instead of the provider default.")
+@click.option("--llm-base-url", metavar="URL", help="Endpoint for openai-compatible or ollama.")
+@click.option("--llm-language", default="en", show_default=True, metavar="CODE")
+@click.option(
+    "--llm-max-tokens", type=click.IntRange(min=1000), help="Input-token budget for the scan."
+)
+@click.option(
+    "--llm-log",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Write every request sent to the LLM, exactly as sent, to this JSONL file.",
+)
 @click.option("--max-file-bytes", type=click.IntRange(min=1), hidden=True)
 def scan(
     target: str,
@@ -183,9 +201,24 @@ def scan(
     osv_db: Path | None,
     inspect_dependencies: bool,
     no_llm: bool,
+    llm_provider: str | None,
+    llm_model: str | None,
+    llm_base_url: str | None,
+    llm_language: str,
+    llm_max_tokens: int | None,
+    llm_log: Path | None,
     max_file_bytes: int | None,
 ) -> None:
     """Scan a plugin, archive, git URL, marketplace, npm:/pypi: package or registry: entry."""
+    if no_llm and llm_provider:
+        raise click.UsageError("choose --no-llm or --llm-provider, not both")
+    llm = (
+        options_from_cli(
+            llm_provider, llm_model, llm_base_url, llm_language, llm_max_tokens, llm_log
+        )
+        if llm_provider
+        else None
+    )
     limits = IngestLimits(max_file_bytes=max_file_bytes) if max_file_bytes else IngestLimits()
     options = ScanOptions(
         platforms=platforms,
@@ -197,6 +230,7 @@ def scan(
         online=online or inspect_dependencies,
         osv_db=osv_db,
         inspect_dependencies=inspect_dependencies,
+        llm=llm,
     )
     try:
         report = scan_target(target, options)

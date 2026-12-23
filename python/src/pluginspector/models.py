@@ -304,12 +304,37 @@ class CapabilityCard(BaseModel):
     unpinned_sources: list[str]
 
 
+class LlmCall(BaseModel):
+    """One request the LLM stage sent: where, how much, and a hash of the exact bytes."""
+
+    job: Literal["confirm", "intent", "summary"]
+    endpoint: str  # host, or "cli:<provider>"
+    bytes_sent: int
+    sha256: str
+    input_tokens: int
+    output_tokens: int
+    duration_ms: int
+    ok: bool
+
+
 class LlmUsage(BaseModel):
     provider: str
     model: str
     input_tokens: int
     output_tokens: int
     bytes_sent: int
+    calls: list[LlmCall] = []
+
+
+class LlmReport(BaseModel):
+    """What the optional LLM review added; the static result is kept for comparison."""
+
+    summary: str | None = None
+    confirmed: int = 0
+    disputed: int = 0
+    static_score: int
+    static_verdict: Verdict
+    issues: list[CompletenessIssue] = []
 
 
 class PluginReport(BaseModel):
@@ -320,6 +345,7 @@ class PluginReport(BaseModel):
     analysis_completeness: AnalysisCompleteness
     llm_usage: LlmUsage | None = None
     dependencies: DependencyReport | None = None
+    llm: LlmReport | None = None
 
 
 class ToolInfo(BaseModel):

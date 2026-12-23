@@ -44,6 +44,7 @@ from pluginspector.ingest.registry import load_servers, server_to_tree
 from pluginspector.ingest.target import IngestedTarget, ingest_target, list_children
 from pluginspector.ir.build import build_plugin
 from pluginspector.ir.marketplace import Marketplace, expand_marketplace, parse_marketplace
+from pluginspector.llm.config import LlmOptions
 from pluginspector.models import (
     AnalysisCompleteness,
     CompletenessIssue,
@@ -96,6 +97,7 @@ class ScanOptions:
     online: bool = False
     osv_db: Path | None = None
     inspect_dependencies: bool = False
+    llm: LlmOptions | None = None
 
 
 def cache_dir() -> Path:
