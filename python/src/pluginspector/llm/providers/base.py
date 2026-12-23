@@ -53,4 +53,8 @@ def make_provider(options: LlmOptions) -> Provider:
     from pluginspector.llm.config import load_providers
 
     spec = load_providers()[options.provider]
+    if spec.kind == "http":
+        from pluginspector.llm.providers.http_api import HttpProvider
+
+        return HttpProvider(spec, options)
     raise NotImplementedError(f"{spec.kind} providers are not available yet")
