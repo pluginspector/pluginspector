@@ -65,7 +65,8 @@ class _Budget:
 
 # One member that cannot be read or written (corrupt data, a name the filesystem refuses) is
 # skipped and recorded; the rest of the archive is still scanned.
-# NotImplementedError: an unsupported compression method; RuntimeError: an encrypted member.
+# NotImplementedError: an unsupported compression method; RuntimeError: an encrypted member;
+# UnicodeDecodeError: a local header name that is not the UTF-8 it claims to be.
 _MEMBER_ERRORS = (
     OSError,
     EOFError,
@@ -74,6 +75,7 @@ _MEMBER_ERRORS = (
     tarfile.TarError,
     NotImplementedError,
     RuntimeError,
+    UnicodeDecodeError,
 )
 
 

@@ -172,3 +172,19 @@ def test_zip_needing_a_newer_zip_version_is_an_ingest_error(tmp_path: Path) -> N
     archive.write_bytes(bytes(data))
     with pytest.raises(IngestError):
         extract_archive(archive, tmp_path / "out", IngestLimits())
+
+
+def test_zip_member_with_undecodable_local_name_is_skipped(tmp_path: Path) -> None:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        zf.writestr("good.md", b"fine")
+        zf.writestr("né.md", b"data")  # UTF-8 flag set in both headers
+    raw = buf.getvalue()
+    name = "né.md".encode()
+    first = raw.index(name)  # the local header copy comes before the central directory
+    data = raw[:first] + b"n\xfax.md" + raw[first + len(name) :]
+    archive = tmp_path / "p.zip"
+    archive.write_bytes(data)
+    issues = extract_archive(archive, tmp_path / "out", IngestLimits())
+    assert (tmp_path / "out" / "good.md").exists()
+    assert [i.reason for i in issues] == ["unreadable_member"]
