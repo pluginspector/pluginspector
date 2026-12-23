@@ -617,7 +617,7 @@
   title: "New hook added, or hook event / matcher widened"
   category: update
   severity: high
-  status: planned
+  status: active
   platforms: all
   component_kinds: all
   rationale: "New hook added, or hook event / matcher widened"
@@ -629,7 +629,7 @@
   title: "New network destination"
   category: update
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: all
   rationale: "New network destination"
@@ -641,7 +641,7 @@
   title: "MCP URL, command or package changed"
   category: update
   severity: high
-  status: planned
+  status: active
   platforms: all
   component_kinds: all
   rationale: "MCP URL, command or package changed"
@@ -653,7 +653,7 @@
   title: "Capabilities grew (new tools, new executables, new auto-run)"
   category: update
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: all
   rationale: "Capabilities grew (new tools, new executables, new auto-run)"
@@ -665,7 +665,7 @@
   title: "Content changed but version did not"
   category: update
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: all
   rationale: "Content changed but version did not"
@@ -725,7 +725,7 @@
   title: "Gemini `excludeTools` or Copilot policy loosened / removed compared with the previous version"
   category: cross_client
   severity: medium
-  status: planned
+  status: active
   platforms: all
   component_kinds: all
   rationale: "Gemini `excludeTools` or Copilot policy loosened / removed compared with the previous version"
