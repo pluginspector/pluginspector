@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any, Literal
 
@@ -215,6 +215,13 @@ class Plugin(BaseModel):
         return sorted(value, key=lambda p: p.value)
 
 
+class BaselineNote(BaseModel):
+    """Why a reviewer accepted this finding (from ``--baseline``), and until when."""
+
+    reason: str
+    expires: date | None = None
+
+
 class Finding(BaseModel):
     rule_id: str
     title: str
@@ -229,6 +236,7 @@ class Finding(BaseModel):
     original_severity: Severity | None = None
     tags: list[str] = []
     fingerprint: str
+    baseline: BaselineNote | None = None
 
 
 class Dependency(BaseModel):

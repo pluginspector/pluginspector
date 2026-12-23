@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Iterable
+from pathlib import Path
 
 from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.models import Platform, Report
@@ -28,6 +29,7 @@ def scan(
     platforms: Iterable[str | Platform] | None = None,
     recursive: bool = False,
     previous: str | None = None,
+    baseline: str | Path | None = None,
     options: ScanOptions | None = None,
 ) -> Report:
     """Scan a plugin, archive, git URL, marketplace or package and return the report.
@@ -43,4 +45,6 @@ def scan(
         opts.recursive = True
     if previous is not None:
         opts.previous = previous
+    if baseline is not None:
+        opts.baseline = Path(baseline)
     return scan_target(target, opts)

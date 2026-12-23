@@ -53,7 +53,7 @@ def _result(pr: PluginReport, f: Finding, prefix: bool) -> dict[str, Any]:
     explanation = pr.llm.explanations.get(f.fingerprint) if pr.llm else None
     if explanation:
         props["llmExplanation"] = clean(explanation, 1000)
-    return {
+    result: dict[str, Any] = {
         "ruleId": f.rule_id,
         "level": LEVEL[f.severity],
         "message": {"text": clean(f.message, 1000)},
@@ -61,6 +61,11 @@ def _result(pr: PluginReport, f: Finding, prefix: bool) -> dict[str, Any]:
         "partialFingerprints": {"pluginspector/v1": f.fingerprint},
         "properties": props,
     }
+    if f.baseline is not None:
+        result["suppressions"] = [
+            {"kind": "external", "justification": clean(f.baseline.reason, 1000)}
+        ]
+    return result
 
 
 def _rule(rule_id: str, title: str) -> dict[str, Any]:

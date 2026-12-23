@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -188,6 +189,11 @@ def main() -> None:
     metavar="TARGET_OR_REPORT",
     help="The approved version (a JSON report or any target): adds the update-risk rules.",
 )
+@click.option(
+    "--baseline",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Accepted findings (from `pluginspector baseline`): they no longer count.",
+)
 @click.option("--max-file-bytes", type=click.IntRange(min=1), hidden=True)
 def scan(
     target: str,
@@ -213,6 +219,7 @@ def scan(
     llm_max_tokens: int | None,
     llm_log: Path | None,
     previous: str | None,
+    baseline: Path | None,
     max_file_bytes: int | None,
 ) -> None:
     """Scan a plugin, archive, git URL, marketplace, npm:/pypi: package or registry: entry."""
@@ -238,6 +245,7 @@ def scan(
         inspect_dependencies=inspect_dependencies,
         llm=llm,
         previous=previous,
+        baseline=baseline,
     )
     try:
         report = scan_target(target, options)
@@ -320,6 +328,43 @@ def diff(
         return
     result = diff_reports(previous, report, load_rules())
     emit(result, fmt, output, reports, fail_on, fail_on_incomplete, min_coverage)
+
+
+@main.command()
+@click.argument("target")
+@click.option("--platform", "platforms", callback=_platforms_cb, metavar="LIST")
+@click.option(
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=Path(".pluginspector-baseline.yaml"),
+    show_default=True,
+)
+@click.option("--reason", required=True, help="Why these findings are accepted.")
+@click.option(
+    "--expires",
+    type=click.DateTime(formats=["%Y-%m-%d"]),
+    help="Stop accepting them after this date (YYYY-MM-DD).",
+)
+def baseline(
+    target: str,
+    platforms: set[Platform] | None,
+    output: Path,
+    reason: str,
+    expires: datetime | None,
+) -> None:
+    """Accept TARGET's current findings: write them to a baseline file."""
+    from pluginspector.baseline import write_baseline
+
+    try:
+        report = scan_target(target, ScanOptions(platforms=platforms))
+    except IngestError as exc:
+        fail(str(exc))
+        return
+    output.write_text(
+        write_baseline(report, reason, expires.date() if expires else None), encoding="utf-8"
+    )
+    count = sum(1 for pr in report.plugins for f in pr.findings if not f.inert)
+    click.echo(f"pluginspector: {count} finding(s) accepted in {output}", err=True)
 
 
 @main.command("_inspect-worker", hidden=True)

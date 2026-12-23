@@ -49,7 +49,7 @@ def load_previous(spec: str, options: ScanOptions) -> Report:
 
     # The approved version is usually one plugin, even when the new scan is recursive: try
     # it as one plugin first.
-    plain = dataclasses.replace(options, previous=None, llm=None, recursive=False)
+    plain = dataclasses.replace(options, previous=None, baseline=None, llm=None, recursive=False)
     try:
         return scan_target(spec, plain)
     except NoPluginFound:

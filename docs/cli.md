@@ -8,6 +8,7 @@ pluginspector [--version] [--help] COMMAND ...
 |---|---|
 | [`scan TARGET`](#scan) | Scan a plugin folder, file, archive, git URL or marketplace. |
 | [`diff OLD NEW`](#diff) | Report only what a new version adds compared with the approved one. |
+| [`baseline TARGET`](#baseline) | Accept a plugin's current findings, with a reason. |
 | [`card TARGET`](#card) | Print only the capability card. |
 | [`inventory`](#inventory) | Scan every plugin installed for each client on this machine. |
 | [`rules list`](#rules) | List every rule in the catalog. |
@@ -52,6 +53,7 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--llm-log FILE` | Write every request sent to the LLM, exactly as sent, to this JSONL file (mode 0600). |
 | `--no-llm` | Skip the LLM stage. This is the default; the flag is an error together with `--llm-provider`. |
 | `--previous TARGET_OR_REPORT` | The approved version: a JSON report saved earlier (`--format json` or `--report json=…`) or any target. Adds the update-risk rules UP1–UP5 and CX5 (new hooks, new network destinations, changed MCP servers, grown capabilities, content changed without a version bump, loosened tool policies) to the scan and re-scores. Plugins are matched by name; a single plugin on each side always matches. A JSON file that is not a `pluginspector-report/1` report is an error (exit 2). |
+| `--baseline FILE` | Findings accepted earlier with `pluginspector baseline`. They stay in the report (marked `baseline`, and as SARIF suppressions) but count for neither the score nor the exit code. Entries past their `expires` date are not applied and are listed in the report's `errors`. Only this path is read: a baseline file inside a scanned plugin is ignored. An unreadable or malformed file is an error (exit 2). |
 
 ## diff
 
@@ -62,6 +64,30 @@ pluginspector diff [--platform LIST] [output and gate options] OLD NEW
 Scans `NEW` and reports only the update-risk findings (UP1–UP5, CX5) against `OLD`, scored on
 their own. `OLD` is a saved JSON report or any target. Use it to review an update; use
 `scan --previous` to gate it, since that also keeps the regular findings.
+
+## baseline
+
+```text
+pluginspector baseline [--platform LIST] [--output FILE] --reason TEXT [--expires YYYY-MM-DD] TARGET
+```
+
+Scans `TARGET` and writes every active finding to `FILE` (default
+`.pluginspector-baseline.yaml`) with your reason, so later scans with `--baseline FILE` stop
+counting them. Each entry names the plugin, rule, file, fingerprint and a hash of the evidence:
+a finding still matches after lines move, but not after its evidence changes. Review the file
+before committing it; delete entries to un-accept them.
+
+```yaml
+version: 1
+entries:
+  - plugin: my-plugin
+    rule: HK1
+    path: hooks/hooks.json
+    fingerprint: 3f2a9c0d1b7e6a54
+    evidence_sha256: 9c1e…
+    reason: "SessionStart hook only prints a greeting"
+    expires: 2027-06-30
+```
 
 ## card
 

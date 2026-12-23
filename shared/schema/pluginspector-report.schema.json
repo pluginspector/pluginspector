@@ -26,6 +26,33 @@
       "title": "AnalysisCompleteness",
       "type": "object"
     },
+    "BaselineNote": {
+      "description": "Why a reviewer accepted this finding (from ``--baseline``), and until when.",
+      "properties": {
+        "expires": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "title": "BaselineNote",
+      "type": "object"
+    },
     "CapabilityCard": {
       "properties": {
         "launches_processes": {
@@ -574,6 +601,17 @@
     },
     "Finding": {
       "properties": {
+        "baseline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BaselineNote"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "component_id": {
           "anyOf": [
             {

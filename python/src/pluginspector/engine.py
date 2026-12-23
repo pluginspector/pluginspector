@@ -10,7 +10,7 @@ import tempfile
 from collections import Counter
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -104,6 +104,8 @@ class ScanOptions:
     llm: LlmOptions | None = None
     # A stored JSON report or any target: adds the update-risk rules (UP1-UP5, CX5).
     previous: str | None = None
+    # Accepted findings, from the path the user gave (never from the scanned plugin).
+    baseline: Path | None = None
 
 
 def cache_dir() -> Path:
@@ -538,6 +540,10 @@ def scan_target(
         from pluginspector.update.previous import apply_previous, load_previous
 
         report = apply_previous(report, load_previous(options.previous, options), scanner.rules)
+    if options.baseline is not None:
+        from pluginspector.baseline import apply_baseline, load_baseline
+
+        report = apply_baseline(report, load_baseline(options.baseline), date.today())
     return report
 
 
