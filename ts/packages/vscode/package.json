@@ -59,7 +59,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "tsc -p tsconfig.test.json && node --test build-test/test/*.test.js",
-    "package": "npx --yes @vscode/vsce@4 package --no-dependencies"
+    "package": "npx --yes @vscode/vsce@4.1.1 package --no-dependencies"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

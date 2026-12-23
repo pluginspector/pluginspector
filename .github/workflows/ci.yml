@@ -44,6 +44,22 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: make site
 
+  reproducible:
+    # Builds the sdist, wheel and npm launcher twice (here and from a fresh copy) and compares
+    # them byte for byte. Not a required check.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - run: npm ci
+        working-directory: ts
+      - run: make repro
+
   ts:
     strategy:
       fail-fast: false

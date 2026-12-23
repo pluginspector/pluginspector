@@ -1,4 +1,4 @@
-.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf site benchmark image
+.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf site benchmark image repro
 
 test:
 	cd python && uv run pytest
@@ -54,3 +54,6 @@ benchmark:
 CONTAINER ?= docker
 image:
 	$(CONTAINER) build -f packaging/docker/Dockerfile -t pluginspector:dev .
+
+repro:
+	bash scripts/repro_check.sh

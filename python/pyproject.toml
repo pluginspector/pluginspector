@@ -80,6 +80,28 @@ packages = ["src/pluginspector"]
 [tool.hatch.build.targets.wheel.hooks.custom]
 # hatch_build.py: adds ../shared as pluginspector/_shared when building from the repository.
 
+[tool.hatch.build.targets.sdist]
+# Explicit, not the repository's .gitignore: hatchling matches that file against paths
+# relative to python/, so its python/-anchored lines (fixture dist/ folders, the fetched
+# corpus) do not apply. tests/test_packaging.py checks the sdist holds exactly git's files.
+ignore-vcs = true
+exclude = [
+    "/.venv",
+    "/build",
+    "/dist",
+    "/.pytest_cache",
+    "/.mypy_cache",
+    "/.ruff_cache",
+    "/.hypothesis",
+    "/.coverage*",
+    "/htmlcov",
+    "**/__pycache__",
+    "**/*.py[cod]",
+    "**/.DS_Store",
+    # The fetched public corpus: third-party code, never shipped.
+    "tests/corpus/.cache/**",
+]
+
 [tool.hatch.build.targets.sdist.force-include]
 "../shared" = "src/pluginspector/_shared"
 
