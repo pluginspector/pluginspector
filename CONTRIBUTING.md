@@ -47,6 +47,7 @@ From the repository root:
 | `make schema` | Regenerate the JSON report schema after changing `models.py`. |
 | `make corpus` | Fetch the public plugin corpus (pinned commits) into `python/tests/corpus/.cache/`. |
 | `make corpus-test` | Scan the whole corpus: build checks, false-positive budget, Bob ⊇ Claude. |
+| `make benchmark` | Detection rate, false-positive rate (needs `make corpus`) and scan time, into `docs/benchmarks.md` and `build/benchmarks.json`. |
 | `make precision` | Per-rule hit statistics over the corpus, in `build/precision.json`. |
 | `make ts-test` | Build and test the npm launcher in `ts/`. |
 | `make binary` | Build a standalone binary for this machine with PyInstaller (`dist/`). |

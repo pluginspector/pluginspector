@@ -6,6 +6,7 @@ name: release
 #          -> npm (the launcher fetches its binary at run time and falls back to the PyPI
 #             package through uvx while a platform's binary is missing)
 #     -> binaries (each build signs and attaches itself to the release)
+#     -> benchmarks (benchmarks.json and benchmarks.md, docs/benchmarks.md)
 #          -> checksums (SHA256SUMS over whatever is attached)
 # A cancelled build is re-run on its own later.
 # Maintainer setup (trusted publisher, environments, NPM_TOKEN): see RELEASING.md.
@@ -114,10 +115,34 @@ jobs:
       id-token: write
       attestations: write
 
+  benchmarks:
+    # Detection rate, false-positive rate and scan time for this release (docs/benchmarks.md).
+    needs: [versions, github-release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Fetch the public corpus (pinned commits)
+        run: make corpus
+      - name: Run the benchmarks
+        run: make benchmark
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          cp docs/benchmarks.md build/benchmarks.md
+          gh release upload "$TAG" --repo "$REPO" --clobber build/benchmarks.json build/benchmarks.md
+
   checksums:
-    # Rebuilt from whatever the release holds, after every binary build has finished (also
+    # Rebuilt from whatever the release holds, after every binary build and the benchmarks have finished (also
     # when one failed: re-running that build re-runs this job too).
-    needs: [github-release, binaries]
+    needs: [github-release, binaries, benchmarks]
     if: always() && needs.github-release.result == 'success'
     runs-on: ubuntu-24.04
     permissions:

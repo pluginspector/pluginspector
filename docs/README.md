@@ -16,6 +16,8 @@ your machine and whether it is safe to install.
 - [LLM review](llm.md): the optional second opinion from a model you choose, what it
   sends and what it can change.
 - [Feature checklist](parity.md): every capability, and where it lives.
+- [Benchmarks](benchmarks.md): detection rate, false-positive rate and scan time, measured
+  for each release.
 - [Limits and threat model](limitations.md): what a static scan can and cannot tell you.
 
 ## Reference

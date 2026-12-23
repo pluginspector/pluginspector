@@ -60,6 +60,7 @@ nav:
       - MCP server: mcp.md
       - LLM review: llm.md
       - Feature checklist: parity.md
+      - Benchmarks: benchmarks.md
       - Limits and threat model: limitations.md
   - Reference:
       - Clients: clients/README.md

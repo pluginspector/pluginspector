@@ -1,4 +1,4 @@
-.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf site
+.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf site benchmark
 
 test:
 	cd python && uv run pytest
@@ -47,3 +47,6 @@ perf:
 # The docs site (MkDocs Material) into build/site; warnings fail the build.
 site:
 	uv run --project python --group docs mkdocs build --strict -f mkdocs.yml -d build/site
+
+benchmark:
+	cd python && uv run python ../scripts/benchmark.py --public-root tests/corpus/.cache --json ../build/benchmarks.json --markdown ../docs/benchmarks.md
