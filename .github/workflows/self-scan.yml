@@ -1,6 +1,6 @@
 name: self-scan
 
-# Runs the repository's own GitHub Action (ts/packages/action) on the PluginSpector plugin,
+# Runs the repository's own GitHub Action (ts/packages/action) on the PluginSpector plugin (plugin/),
 # using the PluginSpector built from this commit.
 on:
   push:
@@ -29,9 +29,9 @@ jobs:
         id: scan
         uses: ./ts/packages/action
         with:
-          target: python/tests/fixtures/plugins/claude-basic
-          platform: claude
-          fail-on: high
+          target: plugin
+          platform: claude,bob,codex,copilot,gemini
+          fail-on: low
           binary: python/.venv/bin/pluginspector
       - name: Require SAFE
         env:
