@@ -147,6 +147,13 @@ def main() -> None:
 @click.option("--recursive", is_flag=True, help="Treat each subdirectory as one plugin.")
 @click.option("--max-plugins", type=click.IntRange(min=1), default=100, show_default=True)
 @click.option("--exclude", multiple=True, metavar="GLOB")
+@click.option(
+    "--jobs",
+    type=click.IntRange(1, 32),
+    default=1,
+    show_default=True,
+    help="Scan the plugins of a --recursive folder or marketplace in N worker processes.",
+)
 @gate_options
 @click.option("--follow-sources", is_flag=True, help="Clone remote marketplace sources.")
 @click.option(
@@ -204,6 +211,7 @@ def scan(
     recursive: bool,
     max_plugins: int,
     exclude: tuple[str, ...],
+    jobs: int,
     fail_on: str | None,
     fail_on_incomplete: bool,
     min_coverage: float | None,
@@ -225,6 +233,9 @@ def scan(
     """Scan a plugin, archive, git URL, marketplace, npm:/pypi: package or registry: entry."""
     if no_llm and llm_provider:
         raise click.UsageError("choose --no-llm or --llm-provider, not both")
+    if jobs > 1 and llm_provider:
+        # The LLM budget belongs to one scan; worker processes would each spend it.
+        raise click.UsageError("--jobs runs the static scan only; use --jobs 1 with --llm-provider")
     llm = (
         options_from_cli(
             llm_provider, llm_model, llm_base_url, llm_language, llm_max_tokens, llm_log
@@ -246,6 +257,7 @@ def scan(
         llm=llm,
         previous=previous,
         baseline=baseline,
+        jobs=jobs,
     )
     try:
         report = scan_target(target, options)

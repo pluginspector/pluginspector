@@ -38,6 +38,7 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--recursive` | Treat each subdirectory of `TARGET` as one plugin. |
 | `--max-plugins N` | Stop after N plugins (marketplaces, `--recursive`). Default 100. |
 | `--exclude GLOB` | Skip matching paths. Repeatable. |
+| `--jobs N` | Scan the plugins of a `--recursive` folder or a marketplace in N worker processes (1–32, default 1). The report is the same as with `--jobs 1`. The LLM review needs `--jobs 1`. |
 | `--follow-sources` | Clone the remote repositories a marketplace lists (and, with `--online`, download its npm sources). Off by default: remote sources are listed and checked for pinning, not fetched. |
 | `--online` | Look the plugin's pinned dependencies up in [OSV.dev](https://osv.dev) for known vulnerabilities (rule SU1). Sends package names and versions only; advisories are cached for 24 hours. Without it, dependencies are listed in the report but not checked. |
 | `--osv-db PATH` | Use an offline OSV snapshot instead of OSV.dev: a folder with `npm/all.zip` and `PyPI/all.zip` as published at `https://osv-vulnerabilities.storage.googleapis.com/<ecosystem>/all.zip` (or those zips extracted to `<ecosystem>/*.json`). Default: `PLUGINSPECTOR_OSV_DB_PATH`. |

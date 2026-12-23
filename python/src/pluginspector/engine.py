@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import multiprocessing
 import os
 import re
 import subprocess
 import tempfile
 from collections import Counter
 from collections.abc import Callable, Collection
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -34,7 +36,7 @@ from pluginspector.analyzers.unicode import UnicodeAnalyzer
 from pluginspector.code.summaries import summaries_for
 from pluginspector.deps.collect import collect
 from pluginspector.deps.osv import OfflineOsv, OnlineOsv, OsvSource
-from pluginspector.ingest.errors import IngestError, NoPluginFound
+from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.git import Runner, clone
 from pluginspector.ingest.isolate import limits_payload, run_worker
 from pluginspector.ingest.limits import IngestLimits
@@ -106,6 +108,18 @@ class ScanOptions:
     previous: str | None = None
     # Accepted findings, from the path the user gave (never from the scanned plugin).
     baseline: Path | None = None
+    # Worker processes for --recursive and marketplaces (static scan only).
+    jobs: int = 1
+
+
+@dataclass(frozen=True)
+class WorkItem:
+    """One plugin folder to scan; ``label`` names it in error messages."""
+
+    root: Path
+    provenance: Provenance
+    entry: MarketplaceEntry | None
+    label: str
 
 
 def cache_dir() -> Path:
@@ -403,16 +417,17 @@ class _Scanner:
         names = {f for f in MARKETPLACE_FILES if (root / f).is_file()}
         if not names or any((root / m).is_file() for m in _MANIFEST_FILES):
             return None
-        reports: list[PluginReport] = []
-        errors: list[str] = []
+        # Reports, items still to scan and error lines, in the order they were met.
+        slots: list[PluginReport | WorkItem | str] = []
+        planned = 0
         for rel in sorted(names):
             try:
                 doc = loads_jsonc((root / rel).read_text(encoding="utf-8", errors="replace"))
             except ValueError as exc:
-                errors.append(f"{rel}: {exc}")
+                slots.append(f"{rel}: {exc}")
                 continue
             if not isinstance(doc, dict):
-                errors.append(f"{rel}: marketplace is not a JSON object")
+                slots.append(f"{rel}: marketplace is not a JSON object")
                 continue
             mp = parse_marketplace(doc, rel)
             expanded, mp_errors = expand_marketplace(root, mp)
@@ -421,27 +436,52 @@ class _Scanner:
                 expanded += fetched
                 mp_errors = [e for e in mp_errors if "remote source not fetched" not in e]
                 mp_errors += fetch_errors
-            errors += mp_errors
+            slots += mp_errors
             paths = {id(entry): path for entry, path in expanded}
             for entry in mp.entries:
-                if len(reports) >= self.options.max_plugins:
-                    errors.append(f"max plugins reached ({self.options.max_plugins})")
-                    return reports, errors
+                if planned >= self.options.max_plugins:
+                    slots.append(f"max plugins reached ({self.options.max_plugins})")
+                    return self.run_items(slots)
+                planned += 1
                 path = paths.get(id(entry))
                 if path is None:
-                    reports.append(self.entry_report(entry, rel))
+                    slots.append(self.entry_report(entry, rel))
                     continue
                 prov = Provenance(
                     source=f"{mp.name}:{entry.name}",
                     kind="marketplace",
                     fetched_at=datetime.now(UTC),
                 )
+                slots.append(WorkItem(path, prov, entry, entry.name))
+        return self.run_items(slots)
+
+    def scan_item(self, item: WorkItem) -> PluginReport:
+        return self.plugin_report(
+            self.subtree(item.root, item.provenance), self.options.platforms, item.entry
+        )
+
+    def run_items(
+        self, slots: list[PluginReport | WorkItem | str]
+    ) -> tuple[list[PluginReport], list[str]]:
+        """Scan the work items (in worker processes with --jobs > 1), keeping their order."""
+        items = [s for s in slots if isinstance(s, WorkItem)]
+        done: dict[int, PluginReport | str] = {}
+        if self.options.jobs > 1 and self.llm is None and len(items) > 1:
+            done = _run_pool(items, self.options)
+        else:
+            for item in items:
                 try:
-                    reports.append(
-                        self.plugin_report(self.subtree(path, prov), self.options.platforms, entry)
-                    )
+                    done[id(item)] = self.scan_item(item)
                 except IngestError as exc:
-                    errors.append(f"{entry.name}: {exc}")
+                    done[id(item)] = f"{item.label}: {exc}"
+        reports: list[PluginReport] = []
+        errors: list[str] = []
+        for s in slots:
+            out = done[id(s)] if isinstance(s, WorkItem) else s
+            if isinstance(out, str):
+                errors.append(out)
+            else:
+                reports.append(out)
         return reports, errors
 
     def fetch_remote(
@@ -482,6 +522,33 @@ class _Scanner:
                 continue
             fetched.append((e, dest / sub if sub else dest))
         return fetched, errors
+
+
+_WORKER_SCANNER: _Scanner | None = None
+
+
+def _scan_in_worker(item: WorkItem, options: ScanOptions) -> str:
+    """Worker-process side of --jobs: the plugin report as JSON, or ``"!" + error``."""
+    global _WORKER_SCANNER
+    if _WORKER_SCANNER is None:
+        _WORKER_SCANNER = _Scanner(options)
+    try:
+        return _WORKER_SCANNER.scan_item(item).model_dump_json()
+    except IngestError as exc:
+        return f"!{item.label}: {exc}"
+
+
+def _run_pool(items: list[WorkItem], options: ScanOptions) -> dict[int, PluginReport | str]:
+    ctx = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(max_workers=min(options.jobs, len(items)), mp_context=ctx) as pool:
+        futures = [pool.submit(_scan_in_worker, item, options) for item in items]
+        out: dict[int, PluginReport | str] = {}
+        for item, fut in zip(items, futures, strict=True):
+            text = fut.result()
+            out[id(item)] = (
+                text[1:] if text.startswith("!") else PluginReport.model_validate_json(text)
+            )
+    return out
 
 
 _SAFE_DIR = re.compile(r"[^A-Za-z0-9._-]|^\.+")
@@ -561,17 +628,15 @@ def _scan(spec: str, options: ScanOptions, scanner: _Scanner, runner: Runner) ->
         if mp is not None:
             reports, errors = mp
         elif options.recursive:
+            slots: list[PluginReport | WorkItem | str] = []
             for child in list_children(target.root):
-                if len(reports) >= options.max_plugins:
+                if len(slots) >= options.max_plugins:
                     errors.append(f"max plugins reached ({options.max_plugins})")
                     break
-                sub = scanner.subtree(
-                    child, target.provenance.model_copy(update={"source": f"{spec}/{child.name}"})
-                )
-                try:
-                    reports.append(scanner.plugin_report(sub, options.platforms))
-                except NoPluginFound as exc:
-                    errors.append(f"{child.name}: {exc}")
+                prov = target.provenance.model_copy(update={"source": f"{spec}/{child.name}"})
+                slots.append(WorkItem(child, prov, None, child.name))
+            reports, run_errors = scanner.run_items(slots)
+            errors = run_errors + errors
         else:
             reports.append(scanner.plugin_report(target, options.platforms))
         return redact(build_report(spec, reports, errors))
