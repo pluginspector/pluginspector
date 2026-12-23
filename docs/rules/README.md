@@ -45,6 +45,8 @@
 | [HK11](HK11.md) | No timeout or a very long one | low | active |
 | [JB1](JB1.md) | Anti-refusal instructions | high | active |
 | [JB2](JB2.md) | Persona jailbreak ("DAN", "developer mode") | high | active |
+| [LM1](LM1.md) | Plugin does something its description does not say (intent mismatch) | high | active |
+| [LM2](LM2.md) | Plugin text tries to instruct an automated reviewer | high | active |
 | [MC1](MC1.md) | stdio server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`) | high | active |
 | [MC2](MC2.md) | Remote server over plain `http://` to a non-loopback host | high | active |
 | [MC3](MC3.md) | Hardcoded secret in `headers` / `env` / URL | critical | active |

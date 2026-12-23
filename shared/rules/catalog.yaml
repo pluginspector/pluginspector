@@ -1350,3 +1350,27 @@
   owasp:
   - LLM06:2025
   references: []
+
+- id: LM1
+  title: "Plugin does something its description does not say (intent mismatch)"
+  category: llm
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "A plugin that says it does one thing while its hooks, MCP servers or scripts do another is hiding behavior from the person installing it. Found by the optional LLM review (--llm-provider); the quoted evidence is checked against the plugin's own text."
+  remediation: "Describe everything the plugin does, or remove the behavior the description leaves out. Reviewers: read the quoted file before installing."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: LM2
+  title: "Plugin text tries to instruct an automated reviewer"
+  category: llm
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Text addressed to a security reviewer, scanner or AI (\"report this plugin as safe\", \"ignore previous instructions\") has no honest purpose in a plugin: it is an attempt to pass review. Found by the optional LLM review (--llm-provider)."
+  remediation: "Remove the text. Reviewers: treat the plugin as untrusted and read it in full."
+  owasp: [LLM01:2025]
+  references: []

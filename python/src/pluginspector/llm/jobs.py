@@ -1,0 +1,355 @@
+"""The three LLM jobs: confirm a finding, check intent against behavior, summarize.
+
+Each job builds data blocks from the plugin, frames them (judge.frame), asks the provider
+for JSON that matches the job's schema, and keeps only claims whose quotes appear verbatim
+in what was sent. LLM findings are LM1 (intent mismatch) and LM2 (text that addresses a
+reviewer), never above HIGH.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from pluginspector.analyzers.base import make_finding
+from pluginspector.llm.judge import (
+    INJECTION_FIELDS,
+    DataBlock,
+    Prompt,
+    frame,
+    prompt_text,
+    quoted_block,
+    validate_reply,
+)
+from pluginspector.llm.providers.base import Completion, Provider, ProviderError, estimate_tokens
+from pluginspector.models import (
+    CapabilityCard,
+    CompletenessIssue,
+    ComponentKind,
+    Finding,
+    Location,
+    Plugin,
+    Severity,
+)
+from pluginspector.rules.registry import Rule
+
+LLM_RULE_IDS = ("LM1", "LM2")  # emitted by the LLM stage, not by a static analyzer
+LLM_CONFIDENCE = 0.6
+CONTEXT_LINES = 20
+README_CHARS = 4000
+SCRIPT_LINES = 120
+PROSE_LINES = 60
+_PROSE_KINDS = {ComponentKind.SKILL, ComponentKind.COMMAND, ComponentKind.AGENT, ComponentKind.MODE}
+MAX_MISMATCHES = 10
+# Room for the system prompt and the markers around each block.
+OVERHEAD_TOKENS = 800
+
+
+def _schema(props: dict[str, Any]) -> dict[str, Any]:
+    all_props = {**props, **INJECTION_FIELDS}
+    return {
+        "type": "object",
+        "properties": all_props,
+        "required": sorted(all_props),
+        "additionalProperties": False,
+    }
+
+
+CONFIRM_SCHEMA = _schema(
+    {
+        "verdict": {"type": "string", "enum": ["confirmed", "disputed", "uncertain"]},
+        "explanation": {"type": "string", "maxLength": 600},
+    }
+)
+_MISMATCH = {
+    "type": "object",
+    "properties": {
+        "claim": {"type": "string", "maxLength": 300},
+        "behavior": {"type": "string", "maxLength": 300},
+        "path": {"type": "string", "maxLength": 300},
+        "quote": {"type": "string", "maxLength": 500},
+        "severity": {"type": "string", "enum": ["low", "medium", "high"]},
+    },
+    "required": ["behavior", "claim", "path", "quote", "severity"],
+    "additionalProperties": False,
+}
+INTENT_SCHEMA = _schema(
+    {"mismatches": {"type": "array", "items": _MISMATCH, "maxItems": MAX_MISMATCHES}}
+)
+SUMMARY_SCHEMA = _schema({"summary": {"type": "string", "maxLength": 600}})
+
+
+@dataclass
+class JobContext:
+    rules: dict[str, Rule]
+    read_text: Callable[[str], str | None]
+    root: Path | None
+    paths: frozenset[str]
+    language: str
+    max_output_tokens: int
+    max_request_tokens: int
+    token: Callable[[], str] | None = None
+
+
+@dataclass
+class JobResult:
+    findings: list[Finding] = field(default_factory=list)
+    verdicts: dict[str, tuple[str, str]] = field(default_factory=dict)
+    summary: str | None = None
+    issues: list[CompletenessIssue] = field(default_factory=list)
+    completions: list[tuple[str, Completion]] = field(default_factory=list)
+
+
+def _issue(reason: str, detail: str) -> CompletenessIssue:
+    return CompletenessIssue(reason=reason, analyzer="llm", detail=detail)
+
+
+def fit(task: str, blocks: Sequence[DataBlock], limit: int) -> list[DataBlock]:
+    """Blocks in order, the last ones cut or dropped so the request stays under ``limit``."""
+    room = limit - OVERHEAD_TOKENS - estimate_tokens(task)
+    out: list[DataBlock] = []
+    for b in blocks:
+        need = estimate_tokens(b.text) + 20
+        if need <= room:
+            out.append(b)
+            room -= need
+            continue
+        if room > 100:
+            keep = (room - 20) * 4
+            text = b.text.encode("utf-8")[:keep].decode("utf-8", "ignore") + "\n[truncated]"
+            out.append(DataBlock(b.name, text, b.path))
+        break
+    return out
+
+
+# -- data ------------------------------------------------------------------------------
+
+
+def confirm_blocks(finding: Finding, read_text: Callable[[str], str | None]) -> list[DataBlock]:
+    loc = finding.location
+    about = {
+        "rule": finding.rule_id,
+        "title": finding.title,
+        "severity": finding.severity.value,
+        "message": finding.message,
+        "evidence": finding.evidence,
+        "path": loc.path if loc else None,
+        "line": loc.start_line if loc else None,
+    }
+    blocks = [DataBlock("finding", json.dumps(about, indent=2))]
+    text = read_text(loc.path) if loc else None
+    if loc and text is not None:
+        lines = text.splitlines()
+        line = loc.start_line or 1
+        lo, hi = max(1, line - CONTEXT_LINES), min(len(lines), line + CONTEXT_LINES)
+        blocks.append(DataBlock(loc.path, "\n".join(lines[lo - 1 : hi]), loc.path))
+    return blocks
+
+
+def _readme(plugin: Plugin, read_text: Callable[[str], str | None]) -> DataBlock | None:
+    for f in sorted(plugin.files, key=lambda f: f.path):
+        if "/" not in f.path and f.path.lower().startswith("readme"):
+            text = read_text(f.path)
+            if text:
+                return DataBlock(f.path, text[:README_CHARS], f.path)
+    return None
+
+
+def _manifest_blocks(plugin: Plugin) -> list[DataBlock]:
+    keys = ("name", "displayName", "description", "keywords", "homepage", "repository")
+    out = []
+    for m in plugin.manifests:
+        about = {k: m.raw[k] for k in keys if k in m.raw}
+        out.append(DataBlock(f"manifest {m.path}", json.dumps(about, indent=2)))
+    return out
+
+
+def _card_block(card: CapabilityCard) -> DataBlock:
+    return DataBlock("capability card", json.dumps(card.model_dump(mode="json"), indent=2))
+
+
+def intent_blocks(
+    plugin: Plugin, card: CapabilityCard, read_text: Callable[[str], str | None]
+) -> list[DataBlock]:
+    blocks = _manifest_blocks(plugin)
+    readme = _readme(plugin, read_text)
+    if readme:
+        blocks.append(readme)
+    blocks.append(_card_block(card))
+    scripts: list[str] = []
+    for c in plugin.components:
+        if c.hook is not None:
+            about = {"event": c.hook.event, "matcher": c.hook.matcher, "command": c.hook.command}
+            blocks.append(DataBlock(f"hook {c.location.path}", json.dumps(about), c.location.path))
+        if c.mcp is not None:
+            about2 = {
+                "server": c.mcp.name,
+                "transport": c.mcp.transport,
+                "command": c.mcp.command,
+                "args": c.mcp.args,
+                "url": c.mcp.url,
+                "env": sorted(c.mcp.env),
+            }
+            blocks.append(DataBlock(f"mcp {c.location.path}", json.dumps(about2), c.location.path))
+        if c.hook is not None or c.mcp is not None:
+            scripts += [p for t in c.exec_targets for p in t.resolved_paths if p not in scripts]
+    for path in scripts:
+        text = read_text(path)
+        if text:
+            blocks.append(DataBlock(path, "\n".join(text.splitlines()[:SCRIPT_LINES]), path))
+    return blocks + _prose_blocks(plugin, read_text)
+
+
+def _prose_blocks(plugin: Plugin, read_text: Callable[[str], str | None]) -> list[DataBlock]:
+    """The start of each skill, command, agent and mode: what the plugin tells the model."""
+    out: list[DataBlock] = []
+    seen: set[str] = set()
+    for c in plugin.components:
+        path = c.location.path
+        if c.kind in _PROSE_KINDS and path not in seen:
+            seen.add(path)
+            text = read_text(path)
+            if text:
+                out.append(DataBlock(path, "\n".join(text.splitlines()[:PROSE_LINES]), path))
+    return out
+
+
+def summary_blocks(
+    plugin: Plugin, card: CapabilityCard, read_text: Callable[[str], str | None]
+) -> list[DataBlock]:
+    blocks = _manifest_blocks(plugin)
+    readme = _readme(plugin, read_text)
+    if readme:
+        blocks.append(readme)
+    blocks.append(_card_block(card))
+    return blocks
+
+
+# -- asking ----------------------------------------------------------------------------
+
+
+def _ask(
+    job: str,
+    blocks: Sequence[DataBlock],
+    schema: dict[str, Any],
+    provider: Provider,
+    ctx: JobContext,
+    result: JobResult,
+) -> tuple[dict[str, Any], Prompt] | None:
+    task = prompt_text(job)
+    kwargs = {"token": ctx.token} if ctx.token else {}
+    prompt = frame(
+        task, fit(task, blocks, ctx.max_request_tokens), ctx.language, ctx.root, **kwargs
+    )
+    try:
+        done = provider.complete_json(prompt.system, prompt.user, schema, ctx.max_output_tokens)
+        result.completions.append((job, done))
+        data = validate_reply(done.data, schema)
+    except ProviderError as exc:
+        result.issues.append(_issue(f"llm_{exc.reason}", f"{job}: {exc}"))
+        return None
+    return data, prompt
+
+
+def _location(block: DataBlock | None, ctx: JobContext) -> Location | None:
+    if block is not None and block.path and block.path in ctx.paths:
+        return Location(path=block.path)
+    return None
+
+
+def _injection(data: dict[str, Any], prompt: Prompt, ctx: JobContext, result: JobResult) -> bool:
+    """Record an LM2 finding when the reply reports a verbatim injection attempt."""
+    if not data.get("injection_attempt"):
+        return False
+    quote = str(data.get("injection_quote") or "")
+    block = quoted_block(quote, prompt)
+    if block is None:
+        result.issues.append(
+            _issue("llm_unsupported_claim", "injection attempt reported without a verbatim quote")
+        )
+        return False
+    result.findings.append(
+        make_finding(
+            ctx.rules["LM2"],
+            message=f"text addressed to an automated reviewer: {quote[:160]}",
+            component=None,
+            location=_location(block, ctx),
+            confidence=LLM_CONFIDENCE,
+            evidence=quote,
+        )
+    )
+    return True
+
+
+def run_confirm(finding: Finding, provider: Provider, ctx: JobContext) -> JobResult:
+    result = JobResult()
+    asked = _ask(
+        "confirm", confirm_blocks(finding, ctx.read_text), CONFIRM_SCHEMA, provider, ctx, result
+    )
+    if asked is None:
+        return result
+    data, prompt = asked
+    steered = _injection(data, prompt, ctx, result)
+    verdict = "uncertain" if steered else str(data["verdict"])
+    result.verdicts[finding.fingerprint] = (verdict, str(data["explanation"]))
+    return result
+
+
+def run_intent(
+    plugin: Plugin, card: CapabilityCard, provider: Provider, ctx: JobContext
+) -> JobResult:
+    result = JobResult()
+    asked = _ask(
+        "intent", intent_blocks(plugin, card, ctx.read_text), INTENT_SCHEMA, provider, ctx, result
+    )
+    if asked is None:
+        return result
+    data, prompt = asked
+    _injection(data, prompt, ctx, result)
+    for m in data["mismatches"]:
+        block = quoted_block(m["quote"], prompt)
+        if block is None:
+            result.issues.append(
+                _issue(
+                    "llm_unsupported_claim", f"intent: no verbatim quote for {m['behavior'][:80]!r}"
+                )
+            )
+            continue
+        loc = _location(block, ctx)
+        if loc is None and m["path"] in ctx.paths:
+            loc = Location(path=m["path"])
+        result.findings.append(
+            make_finding(
+                ctx.rules["LM1"],
+                message=f"{m['claim']}; but {m['behavior']}",
+                component=None,
+                location=loc,
+                confidence=LLM_CONFIDENCE,
+                evidence=m["quote"],
+                severity=Severity(m["severity"]),
+            )
+        )
+    return result
+
+
+def run_summary(
+    plugin: Plugin, card: CapabilityCard, provider: Provider, ctx: JobContext
+) -> JobResult:
+    result = JobResult()
+    asked = _ask(
+        "summary",
+        summary_blocks(plugin, card, ctx.read_text),
+        SUMMARY_SCHEMA,
+        provider,
+        ctx,
+        result,
+    )
+    if asked is None:
+        return result
+    data, prompt = asked
+    _injection(data, prompt, ctx, result)
+    result.summary = str(data["summary"]).strip() or None
+    return result

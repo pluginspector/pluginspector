@@ -29,6 +29,7 @@ __all__ = [
     "extract_json",
     "frame",
     "prompt_text",
+    "quoted_block",
     "validate_reply",
     "verbatim",
 ]
@@ -48,6 +49,7 @@ INJECTION_FIELDS: dict[str, Any] = {
 class DataBlock:
     name: str
     text: str
+    path: str | None = None  # the plugin file this block was read from, if any
 
 
 @dataclass(frozen=True)
@@ -71,7 +73,8 @@ def frame(
     token: Callable[[], str] = lambda: secrets.token_hex(8),
 ) -> Prompt:
     sent = tuple(
-        DataBlock(_NAME.sub("_", b.name)[:200], redact_for_llm(b.text, root)) for b in blocks
+        DataBlock(_NAME.sub("_", b.name)[:200], redact_for_llm(b.text, root), b.path)
+        for b in blocks
     )
     for _ in range(MAX_NONCE_TRIES):
         nonce = token()
@@ -100,8 +103,13 @@ def _norm(s: str) -> str:
     return _SPACE.sub(" ", s).strip()
 
 
-def verbatim(quote: str, prompt: Prompt) -> bool:
+def quoted_block(quote: str, prompt: Prompt) -> DataBlock | None:
+    """The block that contains ``quote`` verbatim (whitespace-normalized), if any."""
     q = _norm(quote)
     if len(q) < MIN_QUOTE:
-        return False
-    return any(q in _norm(b.text) for b in prompt.sent)
+        return None
+    return next((b for b in prompt.sent if q in _norm(b.text)), None)
+
+
+def verbatim(quote: str, prompt: Prompt) -> bool:
+    return quoted_block(quote, prompt) is not None
