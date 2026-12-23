@@ -57,3 +57,15 @@ def test_root_shim_depends_on_current_version() -> None:
     assert doc["project"]["dependencies"] == [f"pluginspector=={__version__}"]
     # The shim must not turn the repository into a uv workspace around python/.
     assert "uv" not in doc.get("tool", {})
+
+
+def test_action_manifest_is_valid_yaml() -> None:
+    """The runner parses action.yml as YAML: an unquoted `key: value` in a description breaks it."""
+    root = Path(__file__).resolve().parents[2]
+    doc = yaml.safe_load((root / "ts" / "packages" / "action" / "action.yml").read_text())
+    assert isinstance(doc, dict)
+    assert doc["runs"] == {"using": "node24", "main": "dist/main.js"}
+    for name, spec in doc["inputs"].items():
+        assert isinstance(spec["description"], str), name
+    for name, spec in doc["outputs"].items():
+        assert isinstance(spec["description"], str), name

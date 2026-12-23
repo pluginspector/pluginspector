@@ -36,10 +36,10 @@ inputs:
     description: Where to write the SARIF report.
     default: pluginspector.sarif
   upload-sarif:
-    description: Upload the SARIF report to code scanning (needs `security-events: write`).
+    description: "Upload the SARIF report to code scanning (needs `security-events: write`)."
     default: "true"
   comment:
-    description: Create or update one comment on the pull request (needs `pull-requests: write`).
+    description: "Create or update one comment on the pull request (needs `pull-requests: write`)."
     default: "true"
   token:
     description: Token for the code scanning upload and the comment.
