@@ -6,13 +6,17 @@ from typing import Any
 
 import yaml
 
+from pluginspector.parse.depth import TooDeep
 from pluginspector.parse.safe_yaml import load_yaml
 
 MAX_FRONTMATTER = 64 * 1024
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, Any], str, int]:
-    """Return ``(frontmatter, body, body_start_line)``; none or invalid → ``({}, text, 1)``."""
+    """Return ``(frontmatter, body, body_start_line)``; none or invalid → ``({}, text, 1)``.
+
+    Raises TooDeep for a block nested too deeply to read (a client may still read it).
+    """
     lines = text.splitlines(keepends=True)
     if not lines or lines[0].rstrip("\r\n").strip() != "---":
         return {}, text, 1
@@ -23,6 +27,8 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str, int]:
                 return {}, text, 1
             try:
                 data = load_yaml(block)
+            except TooDeep:
+                raise
             except (ValueError, yaml.YAMLError):
                 return {}, text, 1
             if data is None:

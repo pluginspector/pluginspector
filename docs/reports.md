@@ -94,7 +94,9 @@ PluginSpector records what it could not analyze instead of guessing. Each issue 
 | `file_too_large` | Over the per-file limit (5 MiB); not parsed. |
 | `total_size_limit` | The target exceeded the total size limit (100 MiB). |
 | `parse_error` | A manifest or source file could not be parsed. |
+| `too_deeply_nested` | JSON, YAML or TOML (or front matter) nested more than 100 levels deep; not parsed. A client may still load it, so the scan is incomplete. |
 | `unsafe_member` | An archive member with an absolute path, `..`, or a link out of the tree; skipped. |
+| `unreadable_member` | An archive member that cannot be read or written (corrupt data, an unsupported compression method, encryption, or a name the file system refuses); skipped. |
 | `special_file` | A device, FIFO or socket; skipped. |
 | `unreadable` | A file that could not be read. |
 | `dynamic_tool_definition` | An MCP server builds its tool list at runtime; tool descriptions could not be checked. |

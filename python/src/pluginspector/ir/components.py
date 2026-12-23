@@ -25,6 +25,7 @@ from pluginspector.models import (
     McpSpec,
     TextBlock,
 )
+from pluginspector.parse.depth import TOO_DEEP, TooDeep
 from pluginspector.parse.hooks import ParsedHook, parse_hooks
 from pluginspector.parse.issues import ParseIssue
 from pluginspector.parse.jsonc import loads_jsonc
@@ -32,6 +33,7 @@ from pluginspector.parse.manifest import parse_manifest
 from pluginspector.parse.markdown import parse_frontmatter
 from pluginspector.parse.mcp import ParsedMcpServer, parse_mcp
 from pluginspector.parse.modes import parse_modes
+from pluginspector.parse.safe_toml import load_toml
 from pluginspector.parse.safe_yaml import load_yaml
 from pluginspector.parse.toml_cmd import parse_toml_command
 
@@ -196,7 +198,7 @@ class _Builder:
             ]
             self.simple(path, ckind, text_blocks=blocks)
         elif kind == FileKind.AGENT_TOML:
-            doc = tomllib.loads(text)
+            doc = load_toml(text)
             blocks = [
                 _block(path, "agent.instructions", str(doc[k]))
                 for k in ("developer_instructions", "instructions")
@@ -239,7 +241,11 @@ class _Builder:
                 self.components.extend(_mcp_component(path, s, meta) for s in servers)
 
     def markdown(self, path: str, kind: ComponentKind, text: str) -> None:
-        fm, body, line = parse_frontmatter(text)
+        try:
+            fm, body, line = parse_frontmatter(text)
+        except TooDeep:
+            self.issues.append(CompletenessIssue(reason=TOO_DEEP, path=path))
+            fm, body, line = {}, text, 1
         blocks = [_block(path, f"{kind.value}.body", body, line)]
         desc = fm.get("description")
         if isinstance(desc, str):
@@ -321,7 +327,10 @@ def build_components(
                 CompletenessIssue(reason="unreadable", path=entry.path, detail=str(exc))
             )
             continue
-        entry.kind = classify(entry.path, data).kind
+        classified = classify(entry.path, data)
+        entry.kind = classified.kind
+        if classified.reason == TOO_DEEP:
+            b.issues.append(CompletenessIssue(reason=TOO_DEEP, path=entry.path))
         try:
             b.add(entry.path, entry.kind, data)
         except (ValueError, yaml.YAMLError, tomllib.TOMLDecodeError) as exc:

@@ -79,3 +79,96 @@ def test_truncated_tar_is_an_ingest_error(tmp_path: Path) -> None:
     archive.write_bytes(info.tobuf(format=tarfile.GNU_FORMAT))
     with pytest.raises(IngestError, match="not a valid tar archive"):
         extract_archive(archive, tmp_path / "out", IngestLimits())
+
+
+def test_corrupt_member_is_skipped_not_a_crash(tmp_path: Path) -> None:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        zf.writestr("good.md", b"fine")
+        zf.writestr("bad.md", b"original-data")
+    data = buf.getvalue().replace(b"original-data", b"corrupted-dat")  # same size, wrong CRC
+    archive = tmp_path / "p.zip"
+    archive.write_bytes(data)
+    issues = extract_archive(archive, tmp_path / "out", IngestLimits())
+    assert (tmp_path / "out" / "good.md").read_bytes() == b"fine"
+    assert not (tmp_path / "out" / "bad.md").exists()
+    assert [(i.reason, i.path) for i in issues] == [("unreadable_member", "bad.md")]
+
+
+def test_tar_never_probes_xz_or_bz2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 18 bytes that read as a legacy .lzma header asking for a 4 GiB dictionary: probing
+    # every compression ("r:*") allocates it. Only plain and gzip tars are supported.
+    import bz2
+    import lzma
+
+    def boom(*_a: object, **_k: object) -> None:
+        raise AssertionError("xz/bz2 decoder constructed")
+
+    monkeypatch.setattr(lzma, "LZMAFile", boom)
+    monkeypatch.setattr(bz2, "BZ2File", boom)
+    archive = tmp_path / "p.tar"
+    archive.write_bytes(b"\n" + b"\xff" * 16 + b"\x0f")
+    with pytest.raises(IngestError):
+        extract_archive(archive, tmp_path / "out", IngestLimits())
+
+
+@pytest.mark.parametrize("flag", ["method", "encrypted"])
+def test_unsupported_zip_member_is_skipped(tmp_path: Path, flag: str) -> None:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        zf.writestr("good.md", b"fine")
+        zf.writestr("odd.md", b"data")
+    data = bytearray(buf.getvalue())
+    # Patch the central-directory entry of odd.md: compression method 99 (AES), or the
+    # encrypted bit.
+    cd = data.rfind(b"PK\x01\x02")
+    if flag == "method":
+        data[cd + 10 : cd + 12] = (99).to_bytes(2, "little")
+    else:
+        data[cd + 8] |= 0x01
+    archive = tmp_path / "p.zip"
+    archive.write_bytes(bytes(data))
+    issues = extract_archive(archive, tmp_path / "out", IngestLimits())
+    assert (tmp_path / "out" / "good.md").exists()
+    assert [(i.reason, i.path) for i in issues] == [("unreadable_member", "odd.md")]
+
+
+def test_truncated_gzip_tar_is_an_ingest_error(tmp_path: Path) -> None:
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        info = tarfile.TarInfo("a.md")
+        info.size = 4
+        tf.addfile(info, io.BytesIO(b"data"))
+    archive = tmp_path / "p.tar.gz"
+    archive.write_bytes(buf.getvalue()[:20])
+    with pytest.raises(IngestError):
+        extract_archive(archive, tmp_path / "out", IngestLimits())
+
+
+def test_zip_with_invalid_utf8_name_is_an_ingest_error_or_skipped(tmp_path: Path) -> None:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        zf.writestr("good.md", b"fine")
+        zf.writestr("né.md", b"data")  # stored with the UTF-8 flag
+    data = buf.getvalue().replace("né.md".encode(), b"n\xd3x.md")  # invalid UTF-8, same length
+    archive = tmp_path / "p.zip"
+    archive.write_bytes(data)
+    try:
+        issues = extract_archive(archive, tmp_path / "out", IngestLimits())
+    except IngestError:
+        return
+    assert (tmp_path / "out" / "good.md").exists()
+    assert issues
+
+
+def test_zip_needing_a_newer_zip_version_is_an_ingest_error(tmp_path: Path) -> None:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
+        zf.writestr("a.md", b"data")
+    data = bytearray(buf.getvalue())
+    cd = data.rfind(b"PK\x01\x02")
+    data[cd + 6 : cd + 8] = (211).to_bytes(2, "little")  # "version needed to extract" 21.1
+    archive = tmp_path / "p.zip"
+    archive.write_bytes(bytes(data))
+    with pytest.raises(IngestError):
+        extract_archive(archive, tmp_path / "out", IngestLimits())

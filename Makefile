@@ -1,4 +1,4 @@
-.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test
+.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz
 
 test:
 	cd python && uv run pytest
@@ -35,3 +35,7 @@ binary:
 
 ts-test:
 	cd ts && npm ci && npm run build && npm test
+
+# Long Hypothesis run over every parser (the atheris harness runs in .github/workflows/fuzz.yml).
+fuzz:
+	cd python && HYPOTHESIS_PROFILE=fuzz uv run pytest tests/fuzz -q

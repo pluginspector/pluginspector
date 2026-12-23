@@ -73,7 +73,7 @@ def load_servers(spec: str, *, online: bool) -> list[dict[str, Any]]:
             raise IngestError(f"registry snapshot {rest} is too large")
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             raise IngestError(f"cannot read registry snapshot {rest}: {exc}") from exc
         return _servers_in(doc)
     if not _NAME.match(rest):

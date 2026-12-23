@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import posixpath
 import re
-import tomllib
 from collections.abc import Callable
 from typing import Any
 
 from pluginspector.deps.npm import ReadResult, Source
 from pluginspector.models import CompletenessIssue, Dependency
+from pluginspector.parse.safe_toml import load_toml
 
 _NAME = re.compile(r"^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)\s*(\[[^\]]*\])?\s*(.*)$")
 _EXACT = re.compile(r"^===?\s*([^\s,*;]+)$")
@@ -160,8 +160,8 @@ def read_requirements(path: str, text: str, read_text: Callable[[str], str | Non
 
 def _toml(path: str, text: str) -> tuple[dict[str, Any] | None, list[CompletenessIssue]]:
     try:
-        return tomllib.loads(text), []
-    except (tomllib.TOMLDecodeError, ValueError, RecursionError) as exc:
+        return load_toml(text), []
+    except ValueError as exc:
         return None, [_issue("parse_failed", path, str(exc)[:200])]
 
 

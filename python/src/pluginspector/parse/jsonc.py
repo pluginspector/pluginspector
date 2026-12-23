@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from pluginspector.parse.depth import TooDeep, check_depth
+
 
 def _strip(text: str) -> str:
     out: list[str] = []
@@ -48,6 +50,15 @@ def _strip(text: str) -> str:
 
 
 def loads_jsonc(text: str) -> Any:
+    try:
+        value = _loads(text)
+    except RecursionError:
+        raise TooDeep("invalid JSON: too deeply nested") from None
+    check_depth(value)
+    return value
+
+
+def _loads(text: str) -> Any:
     try:
         return json.loads(text)
     except json.JSONDecodeError:

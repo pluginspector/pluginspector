@@ -60,6 +60,7 @@ dev = [
     # The optional extras, so tests and mypy cover the Anthropic provider and the MCP server.
     "anthropic>=2.25.0",
     "mcp>=2.4",
+    "hypothesis>=6.150",
 ]
 
 [build-system]

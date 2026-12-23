@@ -19,7 +19,7 @@ report ◀─ redact ◀─ card ◀─ score ◀─ apply_reach ◀─ analyzer
 | ingest | `ingest/` | Turns the target into a local tree with limits: folder, single file, archive (`archive.py`, safe extraction), git clone (`git.py`, hardened `git`), marketplace sources, npm/PyPI packages (`packages.py`: download, digest check, unpack) and MCP Registry servers (`registry.py`: each server becomes a small portable plugin). `inventory.py` finds installed plugins for `inventory`. |
 | dependencies | `deps/` | Reads a plugin's manifests, lockfiles and launch commands into `Dependency` records (`npm.py`, `python.py`, `launchers.py`, `collect.py`) and its registry overrides (`registries.py`); orders versions (`versions.py`) and matches them against OSV, from a snapshot or OSV.dev (`osv.py`). `http.py` is the only network code: HTTPS to a fixed host list, used only with `--online`. |
 | classify | `classify/` | Decides what each file is from its **content** (`sniff.py`); the name only breaks ties. A hooks file is a hooks file wherever it lives. |
-| parse | `parse/` | Tolerant parsers for each format: JSON with comments, safe YAML, Markdown front matter, TOML commands, hooks for every client, MCP configs, Bob modes. Parse problems become completeness issues, never crashes. |
+| parse | `parse/` | Tolerant parsers for each format: JSON with comments, safe YAML, Markdown front matter, TOML commands, hooks for every client, MCP configs, Bob modes. Parse problems become completeness issues, never crashes; a document nested more than 100 levels deep (`parse/depth.py`) is recorded as `too_deeply_nested`, so the scan is incomplete rather than blind. |
 | components | `ir/` | Builds the `Plugin` model: manifests, components (skill, command, agent, hook, MCP server, mode, rule, doc …), text blocks the model will see, exec targets. `detect.py` picks the clients from the manifests; `marketplace.py` expands marketplaces. |
 | reach | `reach/` | Applies `shared/profiles/*.yaml`: for each component and client, is it loaded, auto-run or not loaded. Resolves variables like `${CLAUDE_PLUGIN_ROOT}`. |
 | analyzers | `analyzers/` | One analyzer per area; see below. |
@@ -125,6 +125,7 @@ the wheel, a PyInstaller binary or the repository.
 | `tests/corpus/synthetic/` | 24 attack plugins with expected detections (`expected.yaml`); the suite requires 100%. |
 | `tests/llm/` | The LLM stage against scripted providers (`fakes.py`); no test calls a real provider unless marked `live`. |
 | `tests/corpus/injection/` | Plugins that try to steer the LLM review, run against an obedient and a vigilant stand-in model (`tests/e2e/test_injection_corpus.py`). |
+| `tests/fuzz/` | Parser fuzzing: Hypothesis properties over shared targets (`targets.py`), the atheris harness and its seeds, and the deep-nesting cases. `make fuzz` runs the long profile. |
 | `tests/update/`, `tests/fixtures/rules/UP*/` | Update-risk rules: each fixture has a `<polarity>-previous/` sibling. |
 | `tests/test_mcp_server.py` | The MCP tools, in memory and over stdio. |
 | `tests/e2e/test_intake_recipe.py` | The marketplace intake recipe on `examples/marketplace-intake/sample/`. |

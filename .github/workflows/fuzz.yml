@@ -1,0 +1,47 @@
+name: fuzz
+
+# Coverage-guided fuzzing of every parser of plugin content (atheris, Linux only), weekly and
+# on demand. The same targets run as Hypothesis properties in the normal test suite.
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds per target
+        default: "120"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [jsonc, yaml, toml_command, frontmatter, hooks, mcp, manifest, zip, tar]
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: python/tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --python 3.12
+        working-directory: python
+      - name: Fuzz ${{ matrix.target }}
+        env:
+          TARGET: ${{ matrix.target }}
+          SECONDS_PER_TARGET: ${{ inputs.seconds || '120' }}
+        run: >
+          uv run --with 'atheris>=3.1' python fuzz/atheris_main.py "$TARGET" "fuzz/seeds/$TARGET"
+          -max_total_time="$SECONDS_PER_TARGET" -rss_limit_mb=2048 -artifact_prefix=crash-
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crash-${{ matrix.target }}
+          path: python/tests/crash-*
+          if-no-files-found: ignore
