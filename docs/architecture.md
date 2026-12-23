@@ -22,6 +22,7 @@ report ◀─ redact ◀─ card ◀─ score ◀─ apply_reach ◀─ analyzer
 | reach | `reach/` | Applies `shared/profiles/*.yaml`: for each component and client, is it loaded, auto-run or not loaded. Resolves variables like `${CLAUDE_PLUGIN_ROOT}`. |
 | analyzers | `analyzers/` | One analyzer per area; see below. |
 | apply_reach | `scoring/reach_adjust.py` | Caps findings on components no target client loads at LOW, marks them inert, adds the CX4 note. |
+| llm | `llm/` | Optional, only with `--llm-provider`: the review described in [LLM review](llm.md). See below. |
 | score | `scoring/score.py` | Points, multipliers, diminishing repeats, bands, overrides ([Reports and scoring](reports.md)). |
 | card | `scoring/card.py` | The capability card, from components and code summaries. |
 | report | `report/` | Builds the `Report`, masks secrets (`redact.py`), cleans untrusted text (`sanitize.py`), renders terminal, JSON, Markdown and SARIF. |
@@ -33,6 +34,23 @@ sockets, child processes and native library loading, and moves into a network na
 Linux when the kernel allows it; on macOS the parent also runs it under `sandbox-exec`
 (`shared/sandbox/macos.sb`). The worker unpacks each archive and runs the code, secrets and
 signature analyzers on it; the parent turns what they find into SU8.
+
+With `--llm-provider`, `scan.py` hands each plugin's findings, capability card and files to
+`llm/stage.py` after the analyzers and scores the result twice: once statically, once with
+the review applied (`scoring/score.py` `apply_llm_floor` keeps a non-SAFE verdict from
+becoming SAFE). The `llm/` package:
+
+| Module | What it does |
+|---|---|
+| `config.py` | `LlmOptions`, `Budget`, and the providers from `shared/llm/providers.yaml`. |
+| `providers/` | One `Provider` interface: `http_api.py` (openai, openai-compatible, gemini, watsonx, ollama over `urllib`), `anthropic_sdk.py` (the official SDK, an optional extra), `cli.py` (agent CLIs in an empty directory with a reduced environment). |
+| `http.py` | The only network code for LLM endpoints: endpoint check, no redirects, timeout, reply cap. |
+| `redact.py` | Masks secrets, emails and home paths before anything is sent. |
+| `judge.py` | Frames plugin text as data inside delimiters with a random value per request, validates replies against the job's schema, checks that quotes appear verbatim. |
+| `jobs.py` | The intent, confirm and summary jobs: what each sends and how its reply becomes LM1, LM2, tags and explanations. |
+| `stage.py` | Runs the jobs for one plugin within the scan's shared budget, applies the tags, writes `--llm-log`. |
+
+Prompts live in `shared/llm/prompts/`.
 
 `scan.py` wires the stages together; `cli.py` is the click front end; `exit.py` turns a
 report and the gates into an exit code. `models.py` holds every pydantic model; the JSON
@@ -82,6 +100,7 @@ tool definitions (name, description, parameters) from Python and JS/TS servers.
 | `data/` | Known MCP servers, built-in command names, suspicious hosts, secret formats, hook events, the top npm and PyPI packages (SU2), known Codex app ids (AP1). |
 | `signatures/yara/*.yar` | The signature pack for SG1 ([README](../shared/signatures/README.md)). |
 | `sandbox/macos.sb` | The `sandbox-exec` profile for the dependency inspect worker. |
+| `llm/providers.yaml`, `llm/prompts/` | LLM providers (endpoints, credential variables, default models, CLI arguments) and the job prompts. |
 | `schema/` | The generated JSON report schema. |
 
 The wheel bundles `shared/` as `pluginspector/_shared`; `_paths.shared_dir()` finds it in
@@ -95,8 +114,11 @@ the wheel, a PyInstaller binary or the repository.
 | `tests/fixtures/plugins/` | Whole plugins per client, used by end-to-end and golden tests. |
 | `tests/golden/` | Expected reports; regenerate with `PLUGINSPECTOR_UPDATE_GOLDEN=1`. |
 | `tests/corpus/synthetic/` | 24 attack plugins with expected detections (`expected.yaml`); the suite requires 100%. |
+| `tests/llm/` | The LLM stage against scripted providers (`fakes.py`); no test calls a real provider unless marked `live`. |
+| `tests/corpus/injection/` | Plugins that try to steer the LLM review, run against an obedient and a vigilant stand-in model (`tests/e2e/test_injection_corpus.py`). |
 | `tests/e2e/` | Corpus tests (`-m corpus`): every public plugin builds, false-positive budget, Bob ⊇ Claude. |
 
 The public corpus is fetched by `make corpus` into `python/tests/corpus/.cache/` (not
 committed). `make precision` writes per-rule hit statistics over it to
-`build/precision.json`.
+`build/precision.json`; `make precision-llm LLM_PROVIDER=…` compares static and reviewed
+verdicts in `build/precision-llm.json`.

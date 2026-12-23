@@ -1,0 +1,72 @@
+# LLM providers for the optional LLM stage (--llm-provider). Nothing here is used unless the
+# user names a provider on the command line. Credentials come only from the environment.
+# kind: http (urllib), sdk (the official Anthropic SDK), cli (a local agent CLI; the prompt
+# goes on stdin, the CLI runs in an empty temporary directory).
+
+anthropic:
+  kind: sdk
+  endpoint: "https://api.anthropic.com"
+  credentials: [ANTHROPIC_API_KEY]
+  default_model: claude-opus-5-5
+
+openai:
+  kind: http
+  endpoint: "https://api.openai.com/v1/chat/completions"
+  credentials: [OPENAI_API_KEY]
+  default_model: gpt-5-mini
+
+gemini:
+  kind: http
+  endpoint: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+  credentials: [GEMINI_API_KEY, GOOGLE_API_KEY]
+  default_model: gemini-2.5-flash
+
+watsonx:
+  kind: http
+  endpoint: "{WATSONX_URL}/ml/v1/text/chat?version=2024-10-08"
+  credentials: [WATSONX_APIKEY, WATSONX_PROJECT_ID, WATSONX_URL]
+  default_model: ibm/granite-3-3-8b-instruct
+
+openai-compatible:
+  kind: http
+  endpoint: null  # --llm-base-url + /chat/completions
+  credentials: [PLUGINSPECTOR_LLM_API_KEY]
+  default_model: null
+
+ollama:
+  kind: http
+  endpoint: null  # --llm-base-url (default http://127.0.0.1:11434) + /api/chat
+  credentials: []
+  default_model: "llama3.1:8b"
+
+claude-cli:
+  kind: cli
+  argv: [claude, -p, --output-format, text, --tools, "", --strict-mcp-config, --setting-sources, "", --no-session-persistence]
+  model_flag: [--model, "{model}"]
+  credentials: [ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN]
+
+codex-cli:
+  kind: cli
+  argv: [codex, exec, --sandbox, read-only, --skip-git-repo-check, "-"]
+  model_flag: [-m, "{model}"]
+  credentials: [OPENAI_API_KEY, CODEX_HOME]
+
+gemini-cli:
+  kind: cli
+  argv: [gemini, -p, "Follow the instructions on standard input."]
+  model_flag: [-m, "{model}"]
+  credentials: [GEMINI_API_KEY, GOOGLE_API_KEY, GOOGLE_CLOUD_PROJECT]
+
+copilot-cli:
+  kind: cli
+  argv: [copilot, -p, "Follow the instructions on standard input."]
+  model_flag: [--model, "{model}"]
+  credentials: [GH_TOKEN, GITHUB_TOKEN, COPILOT_GITHUB_TOKEN]
+
+bob-cli:
+  # bob run takes the prompt only as an argument; the framed prompt is written to prompt.md in
+  # the empty working directory instead, so no scanned text ever appears in argv.
+  kind: cli
+  prompt_file: prompt.md
+  argv: [bob, run, --disable-mcp, --disable-subagents, --max-turns, "3", --sandbox, "Read prompt.md in the current directory and follow its instructions. Reply only with the JSON object it asks for."]
+  credentials: [BOBSHELL_API_KEY]

@@ -1,4 +1,4 @@
-.PHONY: test lint schema docs docs-check corpus corpus-test precision binary ts-test
+.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test
 
 test:
 	cd python && uv run pytest
@@ -24,8 +24,14 @@ corpus-test: corpus
 precision:
 	cd python && uv run python ../scripts/precision_report.py
 
+# Sends plugin text to LLM_PROVIDER. Example: make precision-llm LLM_PROVIDER=claude-cli LIMIT=10
+LIMIT ?= 10
+precision-llm:
+	@test -n "$(LLM_PROVIDER)" || (echo "set LLM_PROVIDER (see docs/llm.md)" >&2; exit 2)
+	cd python && uv run --extra anthropic python ../scripts/precision_report.py --llm-provider $(LLM_PROVIDER) $(if $(LLM_MODEL),--llm-model $(LLM_MODEL)) --limit $(LIMIT) $(if $(ROOT),--root $(ROOT))
+
 binary:
-	cd python && uv run --with 'pyinstaller>=6.10' pyinstaller ../packaging/pyinstaller/pluginspector.spec --distpath ../dist --workpath ../build/pyinstaller --noconfirm
+	cd python && uv run --extra anthropic --with 'pyinstaller>=6.10' pyinstaller ../packaging/pyinstaller/pluginspector.spec --distpath ../dist --workpath ../build/pyinstaller --noconfirm
 
 ts-test:
 	cd ts && npm ci && npm run build && npm test

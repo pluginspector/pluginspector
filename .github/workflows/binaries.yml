@@ -45,7 +45,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install the Python project
         working-directory: python
-        run: uv sync --no-dev
+        run: uv sync --no-dev --extra anthropic
       - name: Read the version
         id: version
         working-directory: python
@@ -59,7 +59,7 @@ jobs:
       - name: Build the binary
         working-directory: python
         run: >
-          uv run --no-dev --with 'pyinstaller>=6.10'
+          uv run --no-dev --extra anthropic --with 'pyinstaller>=6.10'
           pyinstaller ../packaging/pyinstaller/pluginspector.spec
           --distpath ../dist --workpath ../build/pyinstaller --noconfirm
       - name: Name the asset

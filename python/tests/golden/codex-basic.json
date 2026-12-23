@@ -112,6 +112,7 @@
           "title": "No timeout or a very long one"
         }
       ],
+      "llm": null,
       "llm_usage": null,
       "plugin": {
         "components": [

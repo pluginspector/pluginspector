@@ -234,3 +234,16 @@ def test_inspect_flag_is_documented() -> None:
     r = CliRunner().invoke(main, ["scan", "--help"])
     assert "--inspect-dependencies" in r.stdout
     assert "_inspect-worker" not in CliRunner().invoke(main, ["--help"]).stdout
+
+
+def test_no_llm_and_provider_conflict() -> None:
+    r = run(str(CLEAN), "--no-llm", "--llm-provider", "ollama")
+    assert r.exit_code == 2
+    assert "choose --no-llm or --llm-provider" in r.output
+
+
+def test_default_scan_has_no_llm() -> None:
+    r = run(str(CLEAN), "--format", "json")
+    assert r.exit_code == 0, r.output
+    doc = json.loads(r.stdout)
+    assert all(p.get("llm") is None and p.get("llm_usage") is None for p in doc["plugins"])

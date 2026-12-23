@@ -42,8 +42,21 @@ Issues = "https://github.com/pluginspector/pluginspector/issues"
 [project.scripts]
 pluginspector = "pluginspector.cli:main"
 
+[project.optional-dependencies]
+anthropic = [
+    "anthropic>=2.25.0",
+]
+
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11", "types-PyYAML", "types-jsonschema"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "types-PyYAML",
+    "types-jsonschema",
+    # The optional extra, so tests and mypy cover the Anthropic provider.
+    "anthropic>=2.25.0",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -86,10 +99,11 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]  # shared test helpers (fakes.py)
-addopts = "-m 'not network and not corpus' --import-mode=importlib"
+addopts = "-m 'not network and not corpus and not live' --import-mode=importlib"
 markers = [
     "network: needs network access",
     "corpus: runs against the downloaded real-plugin corpus",
+    "live: calls a real LLM provider (manual runs only)",
 ]
 
 [tool.ruff.lint.flake8-bugbear]

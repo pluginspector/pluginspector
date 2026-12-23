@@ -6,7 +6,7 @@ A security scanner for AI agent **plugins** (Claude Code, Bob, Codex, GitHub Cop
 
 PluginSpector is an independent community project. It is not affiliated with or endorsed by Anthropic, OpenAI, GitHub, Google or IBM.
 
-Status: 0.2.0. See the [changelog](CHANGELOG.md).
+Status: 0.3.0. See the [changelog](CHANGELOG.md).
 
 ## Install
 
@@ -39,7 +39,19 @@ Check the plugin's dependencies for known vulnerabilities (OSV), or analyze thei
 uvx pluginspector scan ./my-plugin --online                 # look dependencies up in OSV.dev
 uvx pluginspector scan ./my-plugin --osv-db ./osv-snapshot  # offline, from an OSV export
 uvx pluginspector scan ./my-plugin --inspect-dependencies   # also scan the dependencies' code
-``` Add `--format json` for the full report, and `--fail-on high` to fail a CI job on any finding of high severity or worse.
+```
+
+Ask a model you choose for a second opinion: it confirms or disputes findings, checks
+whether the plugin does what its description says, and writes a short summary. It is off by
+default, sends redacted plugin text only to the provider you name, and can never turn a
+risky verdict into SAFE ([LLM review](docs/llm.md)).
+
+```sh
+uvx --from 'pluginspector[anthropic]' pluginspector scan ./my-plugin --llm-provider anthropic
+uvx pluginspector scan ./my-plugin --llm-provider claude-cli   # or codex-cli, gemini-cli, ollama …
+```
+
+Add `--format json` for the full report, and `--fail-on high` to fail a CI job on any finding of high severity or worse.
 
 Check everything already installed on this machine:
 
@@ -57,7 +69,7 @@ Exit codes: `0` the scan passed its gates, `1` a gate failed, `2` the scan could
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [Limits and threat model](docs/limitations.md)
+- [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.
 - [Rules](docs/rules/README.md): every rule, its severity, why it matters and how to fix it.
 - Contributing: [guide](CONTRIBUTING.md) · [architecture](docs/architecture.md) · [writing a rule](docs/writing-rules.md) · [adding a client](docs/adding-a-client.md)

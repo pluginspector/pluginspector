@@ -43,7 +43,13 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--fail-on SEVERITY` | Exit 1 if any active finding is at or above `low`, `medium`, `high` or `critical`. |
 | `--fail-on-incomplete` | Exit 1 if any part of a plugin could not be analyzed. |
 | `--min-coverage X` | Exit 1 if less than this share (0.0–1.0) of a plugin's files was analyzed. |
-| `--no-llm` | Accepted for forward compatibility. There is no LLM stage yet; every scan is static. |
+| `--llm-provider NAME` | Review the findings with an LLM you choose (off by default; see [LLM review](llm.md)): `anthropic`, `openai`, `gemini`, `watsonx`, `openai-compatible`, `ollama`, `claude-cli`, `codex-cli`, `gemini-cli`, `copilot-cli`, `bob-cli`. Sends redacted plugin text to that provider. |
+| `--llm-model NAME` | Model to use instead of the provider's default. Required for `openai-compatible`. |
+| `--llm-base-url URL` | Endpoint for `openai-compatible` (required) or `ollama` (default `http://127.0.0.1:11434`). HTTPS, or `http://` to a loopback host. |
+| `--llm-language CODE` | Language for the summary and explanations. Default `en`. |
+| `--llm-max-tokens N` | Input-token budget for the whole scan. Default 200,000. |
+| `--llm-log FILE` | Write every request sent to the LLM, exactly as sent, to this JSONL file (mode 0600). |
+| `--no-llm` | Skip the LLM stage. This is the default; the flag is an error together with `--llm-provider`. |
 
 ## card
 

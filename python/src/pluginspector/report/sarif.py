@@ -46,13 +46,20 @@ def _result(pr: PluginReport, f: Finding, prefix: bool) -> dict[str, Any]:
     physical: dict[str, Any] = {"artifactLocation": {"uri": _uri(pr, f, prefix)}}
     if f.location is not None and f.location.start_line and f.location.start_line > 0:
         physical["region"] = {"startLine": f.location.start_line}
+    props: dict[str, Any] = {"inert": f.inert, "confidence": float(f.confidence)}
+    llm_tags = [t for t in f.tags if t in ("llm-confirmed", "llm-unconfirmed")]
+    if llm_tags:
+        props["tags"] = llm_tags
+    explanation = pr.llm.explanations.get(f.fingerprint) if pr.llm else None
+    if explanation:
+        props["llmExplanation"] = clean(explanation, 1000)
     return {
         "ruleId": f.rule_id,
         "level": LEVEL[f.severity],
         "message": {"text": clean(f.message, 1000)},
         "locations": [{"physicalLocation": physical}],
         "partialFingerprints": {"pluginspector/v1": f.fingerprint},
-        "properties": {"inert": f.inert, "confidence": float(f.confidence)},
+        "properties": props,
     }
 
 

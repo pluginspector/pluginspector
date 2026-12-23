@@ -73,6 +73,7 @@
           "title": "Remote server with `auth: none` to a non-local host"
         }
       ],
+      "llm": null,
       "llm_usage": null,
       "plugin": {
         "components": [

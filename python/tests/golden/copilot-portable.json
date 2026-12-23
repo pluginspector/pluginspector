@@ -135,6 +135,7 @@
           "title": "Subagent has all / wildcard tools"
         }
       ],
+      "llm": null,
       "llm_usage": null,
       "plugin": {
         "components": [

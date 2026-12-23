@@ -33,7 +33,14 @@ It reads a plugin the way a careful reviewer would, without running anything:
 - **Updates change things.** A scan covers one version. Pin what you install and scan
   again when it changes.
 - **Prose detection is pattern-based.** It catches the common and the known; a novel
-  phrasing of an injection can get through. There is no LLM stage yet.
+  phrasing of an injection can get through. The optional [LLM review](llm.md) reads the
+  plugin's prose for text aimed at reviewers (LM2) and for behaviour its description does
+  not mention (LM1), but it is off by default.
+- **The LLM review is an adviser, not a judge.** It reads text the plugin author wrote and
+  can be misled, so it can only add HIGH findings and soften non-critical ones; it never
+  clears a CRITICAL and never makes a non-SAFE plugin SAFE. Its answers vary between
+  models and runs, so a reviewed report is not reproducible the way a static one is. It
+  sends redacted plugin text to the provider you chose; use `ollama` to keep it local.
 
 ## False positives
 
