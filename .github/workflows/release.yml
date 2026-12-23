@@ -69,11 +69,15 @@ jobs:
           uv build --out-dir ../dist
       - name: Test against the built wheel
         working-directory: python
-        run: >
-          uv run --isolated --no-project --python 3.12
-          --with ../dist/pluginspector-${{ needs.versions.outputs.version }}-py3-none-any.whl
-          --with pytest
-          pytest -q
+        # The tests need the whole dev group (hypothesis, the extras, cyclonedx), at the
+        # versions in uv.lock; the project itself comes from the wheel, not the source tree.
+        run: |
+          uv export --only-group dev --frozen --no-emit-project --no-hashes \
+            > "$RUNNER_TEMP/test-requirements.txt"
+          uv run --isolated --no-project --python 3.12 \
+            --with ../dist/pluginspector-${{ needs.versions.outputs.version }}-py3-none-any.whl \
+            --with-requirements "$RUNNER_TEMP/test-requirements.txt" \
+            pytest -q
       - name: SBOM (CycloneDX, runtime dependencies)
         working-directory: python
         run: >

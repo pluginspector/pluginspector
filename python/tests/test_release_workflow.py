@@ -95,3 +95,13 @@ def test_release_only_on_tags() -> None:
 def test_workflow_permissions_minimal(path: Path) -> None:
     wf = _load(path)
     assert wf.get("permissions") == {"contents": "read"}, path.name
+
+
+def test_wheel_tests_install_the_locked_dev_group() -> None:
+    # The suite imports hypothesis, the extras and cyclonedx: pytest alone fails at conftest.
+    python = _load(RELEASE)["jobs"]["python"]["steps"]
+    step = next(s for s in python if s.get("name") == "Test against the built wheel")
+    run = step["run"]
+    assert "uv export --only-group dev --frozen --no-emit-project" in run
+    assert "--with-requirements" in run
+    assert "--no-project" in run and "-py3-none-any.whl" in run
