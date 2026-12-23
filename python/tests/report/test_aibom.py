@@ -13,12 +13,14 @@ import pytest
 from click.testing import CliRunner
 from cyclonedx.schema import SchemaVersion
 from cyclonedx.validation.json import JsonStrictValidator
+from hypothesis import given
+from hypothesis import strategies as st
 
 from pluginspector import __version__
 from pluginspector.cli import main
 from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.models import Dependency, DependencyReport, Report
-from pluginspector.report.aibom import to_aibom
+from pluginspector.report.aibom import _url, to_aibom
 
 TESTS = Path(__file__).resolve().parents[1]
 FIXTURES = TESTS / "fixtures" / "plugins"
@@ -208,3 +210,57 @@ def test_cli_report_aibom(tmp_path: Path) -> None:
     )
     assert r.exit_code in (0, 1), r.output
     assert json.loads(out.read_text())["bomFormat"] == "CycloneDX"
+
+
+def _iri_valid(url: str) -> bool:
+    bom = {
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "version": 1,
+        "components": [
+            {
+                "type": "library",
+                "name": "x",
+                "externalReferences": [{"type": "vcs", "url": url}],
+            }
+        ],
+    }
+    return VALIDATOR.validate_str(json.dumps(bom)) is None
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://[::1/mcp",  # unclosed IPv6 literal: urlsplit raises
+        "http://[::1]:8080/mcp",  # well-formed, but the CycloneDX validator refuses IPv6
+        "git+ssh://git@x.invalid:org/repo.git",  # scp-style git dependency
+        "https://x.invalid/%zz",
+        "https://x.invalid/<a>",
+        'https://x.invalid/"q"',
+        "https://x.invalid/a b",
+        "no-scheme/path",
+    ],
+)
+def test_url_refuses_what_the_schema_refuses(url: str) -> None:
+    assert _url(url) is None
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["https://x.invalid/pkg.tgz", "git+https://x.invalid/org/repo.git#v1"],
+)
+def test_url_keeps_valid_urls(url: str) -> None:
+    assert _url(url) == url
+    assert _iri_valid(url)
+
+
+_URLISH = st.text(
+    alphabet=st.sampled_from(list("ahs:/.?#[]@!$&'()*+,;=%-_~09AF <>\\\"{}|^`é\u200f\ufffe")),
+    max_size=40,
+).map(lambda rest: "https://" + rest)
+
+
+@given(_URLISH)
+def test_every_url_kept_validates(url: str) -> None:
+    kept = _url(url)
+    assert kept is None or _iri_valid(kept)

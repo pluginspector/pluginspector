@@ -43,9 +43,31 @@ def _props(**values: str | None) -> list[dict[str, str]]:
     ]
 
 
+# RFC 3987 IRI characters: unreserved and reserved ASCII, percent-escapes, and the
+# non-ASCII ranges an IRI allows (ucschar, iprivate in the query). Brackets are left out:
+# the CycloneDX schema validator refuses IPv6 literals, so such a URL stays a property.
+_IRI = re.compile(
+    r"(?:[A-Za-z0-9\-._~:/?#@!$&'()*+,;=]|%[0-9A-Fa-f]{2}"
+    r"|[\u00a0-\ud7ff\uf900-\ufdcf\ufdf0-\uffef\U00010000-\U000efffd])*"
+)
+_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*")
+
+
 def _url(value: str | None) -> str | None:
-    """A value usable as a CycloneDX IRI reference, or None (kept as a property instead)."""
-    if not value or any(ch.isspace() for ch in value) or not urlsplit(value).scheme:
+    """A value usable as a CycloneDX IRI reference, or None (kept as a property instead).
+
+    Plugin data is hostile: anything that is not a well-formed absolute IRI, including an
+    unclosed IPv6 literal or an scp-style ``git@host:path``, is refused rather than allowed
+    to make the BOM invalid.
+    """
+    if not value or not _IRI.fullmatch(value):
+        return None
+    try:
+        parts = urlsplit(value)
+        parts.port  # noqa: B018 - raises ValueError for a port that is not a number
+    except ValueError:
+        return None
+    if not _SCHEME.fullmatch(parts.scheme):
         return None
     return value
 

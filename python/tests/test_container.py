@@ -49,6 +49,10 @@ def test_dockerfile_rules() -> None:
     uid = users[-1].split(":")[0]
     assert uid.isdigit() and int(uid) != 0
     assert 'ENTRYPOINT ["pluginspector"]' in text
+    # Runtime dependencies come from uv.lock with hashes, never from a fresh resolution.
+    assert re.search(r"uv export [^\n]*--frozen", text)
+    assert "--require-hashes" in text
+    assert re.search(r"pip install [^\n]*--no-deps[^\n]*\.whl", text)
     assert "WORKDIR /scan" in text
 
 

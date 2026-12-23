@@ -19,7 +19,15 @@ PYTHON = Path(__file__).resolve().parents[1]
 @pytest.mark.skipif(shutil.which("uv") is None, reason="needs uv")
 def test_sdist_excludes_fetched_corpus(tmp_path: Path) -> None:
     subprocess.run(  # noqa: S603 - fixed arguments
-        [str(shutil.which("uv")), "build", "--sdist", "--quiet", "--out-dir", str(tmp_path)],
+        [
+            str(shutil.which("uv")),
+            "build",
+            "--sdist",
+            "--offline",
+            "--quiet",
+            "--out-dir",
+            str(tmp_path),
+        ],
         cwd=PYTHON,
         check=True,
     )
@@ -36,7 +44,15 @@ def test_sdist_excludes_fetched_corpus(tmp_path: Path) -> None:
 def test_sdist_holds_exactly_the_files_git_holds(tmp_path: Path) -> None:
     """Same files as git: nothing tracked is dropped, nothing ignored is shipped."""
     subprocess.run(  # noqa: S603 - fixed arguments
-        [str(shutil.which("uv")), "build", "--sdist", "--quiet", "--out-dir", str(tmp_path)],
+        [
+            str(shutil.which("uv")),
+            "build",
+            "--sdist",
+            "--offline",
+            "--quiet",
+            "--out-dir",
+            str(tmp_path),
+        ],
         cwd=PYTHON,
         check=True,
     )
