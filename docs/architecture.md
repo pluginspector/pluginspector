@@ -125,6 +125,7 @@ the wheel, a PyInstaller binary or the repository.
 | `tests/corpus/synthetic/` | 24 attack plugins with expected detections (`expected.yaml`); the suite requires 100%. |
 | `tests/llm/` | The LLM stage against scripted providers (`fakes.py`); no test calls a real provider unless marked `live`. |
 | `tests/corpus/injection/` | Plugins that try to steer the LLM review, run against an obedient and a vigilant stand-in model (`tests/e2e/test_injection_corpus.py`). |
+| `tests/perf/` | The spec's performance budgets (100-file plugin < 5 s, inventory of 50 plugins < 60 s), marker `perf`, run by `make perf` and on Linux in CI. `build.py` writes the benign test plugin of any size. |
 | `tests/fuzz/` | Parser fuzzing: Hypothesis properties over shared targets (`targets.py`), the atheris harness and its seeds, and the deep-nesting cases. `make fuzz` runs the long profile. |
 | `tests/update/`, `tests/fixtures/rules/UP*/` | Update-risk rules: each fixture has a `<polarity>-previous/` sibling. |
 | `tests/test_mcp_server.py` | The MCP tools, in memory and over stdio. |

@@ -104,11 +104,12 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]  # shared test helpers (fakes.py)
-addopts = "-m 'not network and not corpus and not live' --import-mode=importlib"
+addopts = "-m 'not network and not corpus and not live and not perf' --import-mode=importlib"
 markers = [
     "network: needs network access",
     "corpus: runs against the downloaded real-plugin corpus",
     "live: calls a real LLM provider (manual runs only)",
+    "perf: wall-clock performance budgets (make perf)",
 ]
 
 [tool.ruff.lint.flake8-bugbear]

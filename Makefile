@@ -1,4 +1,4 @@
-.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz
+.PHONY: test lint schema docs docs-check corpus corpus-test precision precision-llm binary ts-test fuzz perf
 
 test:
 	cd python && uv run pytest
@@ -39,3 +39,7 @@ ts-test:
 # Long Hypothesis run over every parser (the atheris harness runs in .github/workflows/fuzz.yml).
 fuzz:
 	cd python && HYPOTHESIS_PROFILE=fuzz uv run pytest tests/fuzz -q
+
+# Wall-clock budgets from the spec (100-file plugin < 5 s, inventory of 50 < 60 s).
+perf:
+	cd python && uv run pytest -m perf -q -rA

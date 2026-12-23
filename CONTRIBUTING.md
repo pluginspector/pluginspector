@@ -39,6 +39,8 @@ From the repository root:
 |---|---|
 | `make test` | Python test suite (fast; no network). |
 | `make lint` | `ruff check`, `ruff format --check`, `mypy --strict`. |
+| `make perf` | Wall-clock performance budgets (100-file plugin < 5 s, inventory of 50 < 60 s). |
+| `make fuzz` | Long Hypothesis run over every parser (atheris runs weekly in CI). |
 | `make docs` | Regenerate `docs/clients/` and `docs/rules/` from `shared/`. |
 | `make docs-check` | Fail if the generated docs are stale. |
 | `make schema` | Regenerate the JSON report schema after changing `models.py`. |

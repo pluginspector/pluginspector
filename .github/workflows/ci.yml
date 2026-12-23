@@ -29,6 +29,10 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy src
       - run: uv run pytest
+      - name: Performance budgets
+        # Wall-clock budgets: Linux only, where shared runners are steady enough.
+        if: runner.os == 'Linux'
+        run: uv run pytest -m perf -q -rA
 
   ts:
     strategy:
