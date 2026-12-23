@@ -27,16 +27,20 @@ def scan(
     *,
     platforms: Iterable[str | Platform] | None = None,
     recursive: bool = False,
+    previous: str | None = None,
     options: ScanOptions | None = None,
 ) -> Report:
     """Scan a plugin, archive, git URL, marketplace or package and return the report.
 
     ``options`` carries everything else the CLI offers; ``platforms`` and ``recursive``
-    override the matching fields in it.
+    override the matching fields in it. ``previous`` (a stored JSON report or any
+    target) adds the update-risk rules.
     """
     opts = dataclasses.replace(options) if options is not None else ScanOptions()
     if platforms is not None:
         opts.platforms = _platforms(platforms)
     if recursive:
         opts.recursive = True
+    if previous is not None:
+        opts.previous = previous
     return scan_target(target, opts)

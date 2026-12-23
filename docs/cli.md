@@ -7,6 +7,7 @@ pluginspector [--version] [--help] COMMAND ...
 | Command | What it does |
 |---|---|
 | [`scan TARGET`](#scan) | Scan a plugin folder, file, archive, git URL or marketplace. |
+| [`diff OLD NEW`](#diff) | Report only what a new version adds compared with the approved one. |
 | [`card TARGET`](#card) | Print only the capability card. |
 | [`inventory`](#inventory) | Scan every plugin installed for each client on this machine. |
 | [`rules list`](#rules) | List every rule in the catalog. |
@@ -50,6 +51,17 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--llm-max-tokens N` | Input-token budget for the whole scan. Default 200,000. |
 | `--llm-log FILE` | Write every request sent to the LLM, exactly as sent, to this JSONL file (mode 0600). |
 | `--no-llm` | Skip the LLM stage. This is the default; the flag is an error together with `--llm-provider`. |
+| `--previous TARGET_OR_REPORT` | The approved version: a JSON report saved earlier (`--format json` or `--report json=…`) or any target. Adds the update-risk rules UP1–UP5 and CX5 (new hooks, new network destinations, changed MCP servers, grown capabilities, content changed without a version bump, loosened tool policies) to the scan and re-scores. Plugins are matched by name; a single plugin on each side always matches. A JSON file that is not a `pluginspector-report/1` report is an error (exit 2). |
+
+## diff
+
+```text
+pluginspector diff [--platform LIST] [output and gate options] OLD NEW
+```
+
+Scans `NEW` and reports only the update-risk findings (UP1–UP5, CX5) against `OLD`, scored on
+their own. `OLD` is a saved JSON report or any target. Use it to review an update; use
+`scan --previous` to gate it, since that also keeps the regular findings.
 
 ## card
 

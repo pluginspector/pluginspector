@@ -183,6 +183,11 @@ def main() -> None:
     type=click.Path(dir_okay=False, path_type=Path),
     help="Write every request sent to the LLM, exactly as sent, to this JSONL file.",
 )
+@click.option(
+    "--previous",
+    metavar="TARGET_OR_REPORT",
+    help="The approved version (a JSON report or any target): adds the update-risk rules.",
+)
 @click.option("--max-file-bytes", type=click.IntRange(min=1), hidden=True)
 def scan(
     target: str,
@@ -207,6 +212,7 @@ def scan(
     llm_language: str,
     llm_max_tokens: int | None,
     llm_log: Path | None,
+    previous: str | None,
     max_file_bytes: int | None,
 ) -> None:
     """Scan a plugin, archive, git URL, marketplace, npm:/pypi: package or registry: entry."""
@@ -231,6 +237,7 @@ def scan(
         osv_db=osv_db,
         inspect_dependencies=inspect_dependencies,
         llm=llm,
+        previous=previous,
     )
     try:
         report = scan_target(target, options)
@@ -281,6 +288,38 @@ def inventory(
         fail_on_incomplete,
         min_coverage,
     )
+
+
+@main.command()
+@click.argument("old")
+@click.argument("new")
+@click.option("--platform", "platforms", callback=_platforms_cb, metavar="LIST")
+@output_options
+@gate_options
+def diff(
+    old: str,
+    new: str,
+    platforms: set[Platform] | None,
+    fmt: str,
+    output: Path | None,
+    reports: list[tuple[str, Path]],
+    fail_on: str | None,
+    fail_on_incomplete: bool,
+    min_coverage: float | None,
+) -> None:
+    """Report only what NEW adds compared with OLD (a JSON report or any target)."""
+    from pluginspector.rules.registry import load_rules
+    from pluginspector.update.previous import diff_reports, load_previous
+
+    options = ScanOptions(platforms=platforms)
+    try:
+        report = scan_target(new, options)
+        previous = load_previous(old, options)
+    except IngestError as exc:
+        fail(str(exc))
+        return
+    result = diff_reports(previous, report, load_rules())
+    emit(result, fmt, output, reports, fail_on, fail_on_incomplete, min_coverage)
 
 
 @main.command("_inspect-worker", hidden=True)

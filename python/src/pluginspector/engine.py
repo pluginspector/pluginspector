@@ -102,6 +102,8 @@ class ScanOptions:
     osv_db: Path | None = None
     inspect_dependencies: bool = False
     llm: LlmOptions | None = None
+    # A stored JSON report or any target: adds the update-risk rules (UP1-UP5, CX5).
+    previous: str | None = None
 
 
 def cache_dir() -> Path:
@@ -531,6 +533,15 @@ def scan_target(
 ) -> Report:
     """``llm_provider`` stands in for the configured provider (tests only)."""
     scanner = _Scanner(options, runner, llm_provider=llm_provider)
+    report = _scan(spec, options, scanner, runner)
+    if options.previous:
+        from pluginspector.update.previous import apply_previous, load_previous
+
+        report = apply_previous(report, load_previous(options.previous, options), scanner.rules)
+    return report
+
+
+def _scan(spec: str, options: ScanOptions, scanner: _Scanner, runner: Runner) -> Report:
     with tempfile.TemporaryDirectory(prefix="pluginspector-") as tmp:
         workdir = Path(tmp)
         if spec.startswith("registry:") and not Path(spec).exists():
