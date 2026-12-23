@@ -1,0 +1,30 @@
+{
+  "name": "@pluginspector/report-types",
+  "version": "0.3.0",
+  "description": "TypeScript types for PluginSpector's JSON report (pluginspector-report/1), generated from its JSON Schema.",
+  "license": "Apache-2.0",
+  "author": "PluginSpector contributors",
+  "homepage": "https://github.com/pluginspector/pluginspector/tree/main/ts/packages/report-types#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pluginspector/pluginspector.git",
+    "directory": "ts/packages/report-types"
+  },
+  "type": "module",
+  "types": "index.d.ts",
+  "files": [
+    "index.d.ts",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.mjs --write",
+    "build": "node -e \"\"",
+    "test": "node --test test/drift.test.mjs"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "^16.0.0"
+  }
+}
