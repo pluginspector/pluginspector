@@ -1,6 +1,6 @@
 {
   "name": "@pluginspector/report-types",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "TypeScript types for PluginSpector's JSON report (pluginspector-report/1), generated from its JSON Schema.",
   "license": "Apache-2.0",
   "author": "PluginSpector contributors",

@@ -8,7 +8,7 @@
 | 2 | [Core static analysis + v0.1 release](2026-12-22-pluginspector-core-analysis.md) | 2 | Hook, MCP, command/agent/mode, prose, Unicode, secrets, code rules; Markdown + SARIF; standalone binaries; npm launcher; **v0.1 on PyPI and npm** | written |
 | 3 | [Supply chain](2026-12-23-pluginspector-supply-chain.md) | 3 | OSV, typosquats, YARA, isolated dependency inspection, MCP Registry scanning; **v0.2** | written |
 | 4 | [LLM stage](2026-12-23-pluginspector-llm-stage.md) | 4 | Bring-your-own providers, confirm/explain, intent mismatch, redaction, budgets; **v0.3** | written |
-| 5 | Workflow + TypeScript surfaces | 5 | diff/update risk, baseline, batch, MCP server, GitHub Action, VS Code extension, PluginSpector-as-a-plugin | outline below |
+| 5 | [Workflow + TypeScript surfaces](2026-12-23-pluginspector-workflow.md) | 5 | diff/update risk, baseline, batch, MCP server, GitHub Action, VS Code extension, PluginSpector-as-a-plugin; **v0.4** | written |
 | 6 | Hardening + v1.0 | 6 | Fuzzing, perf, docs site, HTML report, GHCR, Homebrew, signed releases, benchmarks | outline below |
 
 ---

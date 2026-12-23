@@ -5,6 +5,60 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 0.4.0
+
+Workflow features: update diffs, baselines, batch runs, an MCP server, CI integrations, a VS
+Code extension and PluginSpector as a plugin. A plain scan gives the same findings as 0.3.0.
+
+### New commands
+
+- `pluginspector diff OLD NEW`: only what a new version adds compared with the approved one.
+- `pluginspector baseline TARGET --reason TEXT [--expires DATE] [--previous …]`: accept the
+  current findings in `.pluginspector-baseline.yaml`.
+- `pluginspector batch LIST_FILE --output-dir DIR`: one report per target and a
+  `summary.json`; rerun to resume after an interruption.
+- `pluginspector mcp [--http 127.0.0.1:PORT]`: an MCP server with the tools `scan_plugin`,
+  `inventory` and `explain_rule` (extra `pluginspector[mcp]`, bundled in the standalone
+  binary). Local only; it never turns on the LLM review or any lookup.
+
+### New options
+
+- `scan --previous TARGET_OR_REPORT`: compare with the approved version (a saved JSON report
+  or any target) and add the update-risk rules.
+- `scan --baseline FILE`: accepted findings stay in the report (marked, and as SARIF
+  suppressions) but count for neither the score nor the exit code. Only the given path is
+  read, never a file inside the scanned plugin.
+- `scan --jobs N`: scan the plugins of a `--recursive` folder or a marketplace in N worker
+  processes (static scan only).
+
+### Rules now active
+
+- UP1 new hook or widened matcher, UP2 new network destination, UP3 changed MCP server,
+  UP4 grown capabilities, UP5 content changed without a version bump, CX5 Gemini
+  `excludeTools` or a Copilot agent's `tools` loosened. They need `--previous` (or `diff`).
+
+### Integrations
+
+- GitHub Action (`ts/packages/action`): runs the scan, writes the job summary, uploads SARIF
+  and keeps one PR comment up to date.
+- GitLab CI template (`ci/gitlab/pluginspector.gitlab-ci.yml`) and a pre-commit hook.
+- VS Code extension (`ts/packages/vscode`): Problems panel, lenses on hooks and MCP files, the
+  verdict in the status bar.
+- `@pluginspector/report-types`: TypeScript types generated from the report schema.
+- PluginSpector as a plugin for all five clients (`plugin/`): the MCP server, a
+  `plugin-inspector` skill and an `/inspect-plugin` command.
+- A marketplace intake recipe with a sample marketplace (`examples/marketplace-intake/`).
+
+### Python API
+
+- `from pluginspector import scan, inventory`; the scan pipeline module is now
+  `pluginspector.engine` (was `pluginspector.scan`).
+
+### Report
+
+- `Finding.baseline` (reason and expiry) for accepted findings. Still
+  `pluginspector-report/1`.
+
 ## 0.3.0
 
 LLM review: an optional second opinion from a model you choose. Off by default; a plain scan

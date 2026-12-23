@@ -1,6 +1,6 @@
 """PluginSpector: a security scanner for AI agent plugins."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 from pluginspector.api import scan  # noqa: E402
 from pluginspector.engine import ScanOptions  # noqa: E402
