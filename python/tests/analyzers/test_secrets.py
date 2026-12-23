@@ -106,7 +106,7 @@ def test_secret_masked_in_every_format(tmp_path: Path) -> None:
 
 
 def test_report_redacts_everywhere(tmp_path: Path) -> None:
-    from pluginspector.scan import ScanOptions, scan_target
+    from pluginspector.engine import ScanOptions, scan_target
 
     root = tmp_path / "p"
     (root / ".claude-plugin").mkdir(parents=True)

@@ -5,9 +5,39 @@ CRITICAL finding, and exits 2 if it cannot run. Add `--fail-on high` (or `medium
 stricter, and `--fail-on-incomplete` if a partial scan should fail too.
 
 Pin the version you run, so a new rule never fails a build by surprise:
-`uvx pluginspector@0.3.0`.
+`uvx pluginspector@0.4.0`.
 
-## GitHub Actions
+## GitHub Action
+
+The repository ships a JavaScript action that runs the scan, writes the Markdown report to the
+job summary, uploads SARIF to code scanning and keeps one comment on the pull request up to
+date:
+
+```yaml
+jobs:
+  pluginspector:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # SARIF upload
+      pull-requests: write # PR comment
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pluginspector/pluginspector/ts/packages/action@v0.4.0
+        with:
+          platform: claude,codex
+          fail-on: high
+          # baseline: .pluginspector-baseline.yaml
+          # previous: approved/my-plugin.json
+```
+
+The scan's exit code decides the step; a failed upload or comment (a read-only token on a fork
+PR) is only a warning. Inputs, outputs and Windows notes:
+[`ts/packages/action/README.md`](../ts/packages/action/README.md).
+
+## GitHub Actions without the Action
 
 Scan the plugin in the repository, upload SARIF to code scanning, and put the Markdown
 report in the job summary:
@@ -35,7 +65,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Scan
         run: >
-          uvx pluginspector@0.3.0 scan . --platform claude,codex
+          uvx pluginspector@0.4.0 scan . --platform claude,codex
           --fail-on high
           --report sarif=pluginspector.sarif
           --report markdown=pluginspector.md
@@ -52,27 +82,47 @@ jobs:
 
 Pin actions by commit SHA if your organization requires it.
 
-Without Python on the runner, use the npm launcher (`npx pluginspector@0.3.0 scan .`) or
+Without Python on the runner, use the npm launcher (`npx pluginspector@0.4.0 scan .`) or
 download the Linux binary from the release.
 
 ## GitLab CI
 
+Include the template; it installs the pinned PluginSpector, scans the repository and keeps the
+Markdown, JSON and SARIF reports as job artifacts:
+
 ```yaml
+include:
+  - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v0.4.0/ci/gitlab/pluginspector.gitlab-ci.yml
+
 pluginspector:
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
-  script:
-    - uvx pluginspector@0.3.0 scan . --fail-on high --report json=pluginspector.json
-  artifacts:
-    when: always
-    paths: [pluginspector.json]
+  variables:
+    PLUGINSPECTOR_TARGET: "."
+    PLUGINSPECTOR_ARGS: "--platform claude,codex --fail-on high"
 ```
+
+The template is [`ci/gitlab/pluginspector.gitlab-ci.yml`](../ci/gitlab/pluginspector.gitlab-ci.yml).
+
+## pre-commit
+
+```yaml
+repos:
+  - repo: https://github.com/pluginspector/pluginspector
+    rev: v0.4.0
+    hooks:
+      - id: pluginspector
+        args: [".", "--platform", "claude,codex", "--fail-on", "high"]
+```
+
+The hook runs `pluginspector scan` on the whole repository at every commit (it does not take
+the staged file names). pre-commit installs it from the repository's root `pyproject.toml`, a
+shim that depends on the released `pluginspector` of the same version.
 
 ## Travis CI
 
 ```yaml
 language: python
 python: "3.12"
-install: pip install pluginspector==0.3.0
+install: pip install pluginspector==0.4.0
 script: pluginspector scan . --fail-on high --report markdown=pluginspector.md
 ```
 
@@ -104,3 +154,9 @@ Run the scan for every client you publish to, and fix or explain each finding. A
 page (`pluginspector rules explain <ID>`) says how to fix what it flags. If you believe a
 finding is wrong, [open a false-positive issue](https://github.com/pluginspector/pluginspector/issues/new?template=false_positive.yml)
 with a minimal plugin that reproduces it.
+
+## Marketplace intake
+
+To gate every plugin pull request to a marketplace (scan, compare with the approved version,
+accept reviewed findings in a baseline), follow the
+[marketplace intake recipe](../examples/marketplace-intake/README.md).

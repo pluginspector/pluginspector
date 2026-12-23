@@ -63,6 +63,8 @@ def score(
     components: Mapping[str, Component],
     completeness: AnalysisCompleteness,
 ) -> RiskAssessment:
+    # Findings accepted in a baseline count for nothing.
+    findings = [f for f in findings if f.baseline is None]
     groups: dict[str, list[float]] = {}
     for f in findings:
         comp = components.get(f.component_id) if f.component_id else None

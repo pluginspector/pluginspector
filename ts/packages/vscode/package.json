@@ -1,0 +1,69 @@
+{
+  "name": "pluginspector-vscode",
+  "displayName": "PluginSpector",
+  "description": "Scan the AI agent plugin you are writing (Claude Code, Bob, Codex, Copilot CLI, Gemini CLI) for risky hooks, MCP servers, skills and commands.",
+  "version": "0.4.0",
+  "publisher": "pluginspector",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/pluginspector/pluginspector/tree/main/ts/packages/vscode#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pluginspector/pluginspector.git",
+    "directory": "ts/packages/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/pluginspector/pluginspector/issues"
+  },
+  "categories": ["Linters"],
+  "keywords": ["security", "ai-agents", "plugins", "mcp", "hooks"],
+  "engines": {
+    "vscode": "^1.100.0",
+    "node": ">=18"
+  },
+  "main": "dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/hooks.json",
+    "workspaceContains:**/.mcp.json",
+    "workspaceContains:**/mcp.json",
+    "workspaceContains:**/plugin.json",
+    "workspaceContains:**/gemini-extension.json"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "pluginspector.scan",
+        "title": "PluginSpector: Scan this plugin"
+      }
+    ],
+    "configuration": {
+      "title": "PluginSpector",
+      "properties": {
+        "pluginspector.path": {
+          "type": "string",
+          "default": "pluginspector",
+          "description": "The pluginspector executable (install with `pipx install pluginspector` or use the standalone binary)."
+        },
+        "pluginspector.platforms": {
+          "type": "string",
+          "default": "",
+          "description": "Clients to judge the plugin for, comma-separated (claude, bob, codex, copilot, gemini, portable). Empty: detected."
+        },
+        "pluginspector.scanOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Scan again when a hooks, MCP or manifest file is saved."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && node --test build-test/test/*.test.js",
+    "package": "npx --yes @vscode/vsce@4 package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/vscode": "~1.100.0",
+    "typescript": "^7.1.2"
+  }
+}

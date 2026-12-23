@@ -1,8 +1,10 @@
 # Architecture
 
 PluginSpector is a Python package (`python/src/pluginspector`) with its data in `shared/`
-(client profiles, the rule catalog, prose patterns and data lists), a small npm launcher
-in `ts/`, and PyInstaller packaging in `packaging/`.
+(client profiles, the rule catalog, prose patterns and data lists), thin TypeScript
+packages in `ts/packages/` (the npm launcher, the GitHub Action, the VS Code extension and the
+generated report types), PluginSpector as a plugin in `plugin/`, and PyInstaller packaging in
+`packaging/`.
 
 ## The scan pipeline
 
@@ -27,7 +29,7 @@ report ◀─ redact ◀─ card ◀─ score ◀─ apply_reach ◀─ analyzer
 | card | `scoring/card.py` | The capability card, from components and code summaries. |
 | report | `report/` | Builds the `Report`, masks secrets (`redact.py`), cleans untrusted text (`sanitize.py`), renders terminal, JSON, Markdown and SARIF. |
 
-With `--inspect-dependencies`, `scan.py` downloads each pinned dependency in the parent
+With `--inspect-dependencies`, `engine.py` downloads each pinned dependency in the parent
 process and hands the archives to one worker (`ingest/isolate.py`, the hidden command
 `_inspect-worker`). Before it reads anything the worker installs an audit hook that refuses
 sockets, child processes and native library loading, and moves into a network namespace on
@@ -35,7 +37,7 @@ Linux when the kernel allows it; on macOS the parent also runs it under `sandbox
 (`shared/sandbox/macos.sb`). The worker unpacks each archive and runs the code, secrets and
 signature analyzers on it; the parent turns what they find into SU8.
 
-With `--llm-provider`, `scan.py` hands each plugin's findings, capability card and files to
+With `--llm-provider`, `engine.py` hands each plugin's findings, capability card and files to
 `llm/stage.py` after the analyzers and scores the result twice: once statically, once with
 the review applied (`scoring/score.py` `apply_llm_floor` keeps a non-SAFE verdict from
 becoming SAFE). The `llm/` package:
@@ -52,8 +54,15 @@ becoming SAFE). The `llm/` package:
 
 Prompts live in `shared/llm/prompts/`.
 
-`scan.py` wires the stages together; `cli.py` is the click front end; `exit.py` turns a
-report and the gates into an exit code. `models.py` holds every pydantic model; the JSON
+`engine.py` wires the stages together (and, with `--jobs`, runs plugins in worker
+processes); `cli.py` is the click front end; `api.py` is the Python API (`scan`,
+`inventory`); `exit.py` turns a report and the gates into an exit code.
+
+After the scan, two optional steps run on the finished report: `update/` compares it with a
+previous version (`--previous`: `previous.py` loads a saved report or scans a target,
+`compare.py` emits UP1–UP5 and CX5), and `baseline.py` marks accepted findings
+(`--baseline`), which then count for neither the score nor the gates. `batch.py` drives
+`pluginspector batch`; `mcp_server.py` serves the MCP tools. `models.py` holds every pydantic model; the JSON
 schema in `shared/schema/` is generated from it (`make schema`).
 
 ## Analyzers
@@ -116,6 +125,10 @@ the wheel, a PyInstaller binary or the repository.
 | `tests/corpus/synthetic/` | 24 attack plugins with expected detections (`expected.yaml`); the suite requires 100%. |
 | `tests/llm/` | The LLM stage against scripted providers (`fakes.py`); no test calls a real provider unless marked `live`. |
 | `tests/corpus/injection/` | Plugins that try to steer the LLM review, run against an obedient and a vigilant stand-in model (`tests/e2e/test_injection_corpus.py`). |
+| `tests/update/`, `tests/fixtures/rules/UP*/` | Update-risk rules: each fixture has a `<polarity>-previous/` sibling. |
+| `tests/test_mcp_server.py` | The MCP tools, in memory and over stdio. |
+| `tests/e2e/test_intake_recipe.py` | The marketplace intake recipe on `examples/marketplace-intake/sample/`. |
+| `ts/packages/*/test/` | `node:test` suites for the launcher, the Action, the extension and the report types. |
 | `tests/e2e/` | Corpus tests (`-m corpus`): every public plugin builds, false-positive budget, Bob ⊇ Claude. |
 
 The public corpus is fetched by `make corpus` into `python/tests/corpus/.cache/` (not

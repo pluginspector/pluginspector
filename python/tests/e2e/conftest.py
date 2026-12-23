@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.ingest.errors import NoPluginFound
 from pluginspector.models import Report
-from pluginspector.scan import ScanOptions, scan_target
 
 CACHE = Path(__file__).resolve().parent.parent / "corpus" / ".cache"
 REPOS = sorted(p for p in CACHE.glob("*") if p.is_dir()) if CACHE.is_dir() else []

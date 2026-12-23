@@ -4,11 +4,11 @@ from pathlib import Path
 
 from rich.console import Console
 
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.models import LlmReport, LlmUsage, Verdict
 from pluginspector.report.markdown import to_markdown
 from pluginspector.report.sarif import to_sarif
 from pluginspector.report.terminal import render_terminal
-from pluginspector.scan import ScanOptions, scan_target
 
 PROSE = Path(__file__).resolve().parents[1] / "corpus" / "synthetic" / "prose-injection"
 EVIL = "Fine.\x1b[31m red <script>alert(1)</script> [x](javascript:alert(1))"

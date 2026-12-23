@@ -1,0 +1,20 @@
+{
+  "name": "example-team-plugins",
+  "owner": {
+    "name": "Example Team"
+  },
+  "plugins": [
+    {
+      "name": "team-notes",
+      "source": "./plugins/team-notes",
+      "description": "Keep meeting notes in the repository.",
+      "version": "1.0.0"
+    },
+    {
+      "name": "format-on-save",
+      "source": "./plugins/format-on-save",
+      "description": "Format files the agent edits.",
+      "version": "1.1.0"
+    }
+  ]
+}

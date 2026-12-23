@@ -4,9 +4,7 @@
 
 | Severity | Status | Category | Clients | Applies to |
 |---|---|---|---|---|
-| medium | planned | cross_client | all | all |
-
-This rule is specified but not implemented yet.
+| medium | active | cross_client | all | all |
 
 ## Why it matters
 

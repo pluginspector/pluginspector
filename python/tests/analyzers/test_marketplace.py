@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 
 from pluginspector.analyzers.marketplace import repo_key
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.models import Finding, Report
-from pluginspector.scan import ScanOptions, scan_target
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "rules"
 RULES = [f"MK{i}" for i in range(1, 7)]

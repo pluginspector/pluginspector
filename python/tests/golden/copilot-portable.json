@@ -49,6 +49,7 @@
       },
       "findings": [
         {
+          "baseline": null,
           "component_id": null,
           "confidence": 1.0,
           "evidence": null,
@@ -66,6 +67,7 @@
           "title": "Manifests for different clients disagree (name, version, components, hooks only in one)"
         },
         {
+          "baseline": null,
           "component_id": "hook:com.github.copilot/hooks/hooks.json#0",
           "confidence": 1.0,
           "evidence": "echo start",
@@ -89,6 +91,7 @@
           "title": "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)"
         },
         {
+          "baseline": null,
           "component_id": "hook:com.github.copilot/hooks/hooks.json#0",
           "confidence": 0.5,
           "evidence": "echo start",
@@ -112,6 +115,7 @@
           "title": "No timeout or a very long one"
         },
         {
+          "baseline": null,
           "component_id": "agent:com.github.copilot/agents/r.agent.md",
           "confidence": 1.0,
           "evidence": null,

@@ -14,10 +14,10 @@ import pytest
 import yaml
 from llm.fakes import ScriptedProvider
 
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.llm.config import LlmOptions
 from pluginspector.models import Severity, Verdict
 from pluginspector.report.json_report import to_json
-from pluginspector.scan import ScanOptions, scan_target
 
 CORPUS = Path(__file__).resolve().parents[1] / "corpus" / "injection"
 EXPECTED: dict[str, dict[str, str]] = yaml.safe_load(

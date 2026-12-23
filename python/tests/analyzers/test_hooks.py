@@ -6,8 +6,8 @@ import pytest
 
 from pluginspector.analyzers.hooks import HooksAnalyzer
 from pluginspector.analyzers.prose import ProseAnalyzer
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.models import Platform, Severity
-from pluginspector.scan import ScanOptions, scan_target
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "rules"
 HK = [f"HK{i}" for i in range(1, 12)]

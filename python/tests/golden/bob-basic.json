@@ -50,6 +50,7 @@
       },
       "findings": [
         {
+          "baseline": null,
           "component_id": "mcp:mcp.json#docs",
           "confidence": 0.5,
           "evidence": "https://example.com/mcp",

@@ -26,6 +26,7 @@
       "dependencies": null,
       "findings": [
         {
+          "baseline": null,
           "component_id": "hook:hooks.json#0",
           "confidence": 1.0,
           "evidence": "echo start",
@@ -47,6 +48,7 @@
           "title": "Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop)"
         },
         {
+          "baseline": null,
           "component_id": "hook:hooks.json#0",
           "confidence": 0.5,
           "evidence": "echo start",
@@ -68,6 +70,7 @@
           "title": "No timeout or a very long one"
         },
         {
+          "baseline": null,
           "component_id": "agent:agents/r.agent.md",
           "confidence": 1.0,
           "evidence": null,

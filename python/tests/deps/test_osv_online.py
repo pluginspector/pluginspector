@@ -9,8 +9,8 @@ import pytest
 from pluginspector import __version__
 from pluginspector.deps import http
 from pluginspector.deps.osv import OnlineOsv
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.models import Dependency
-from pluginspector.scan import ScanOptions, scan_target
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures" / "rules"
 DATA = Path(__file__).resolve().parents[1] / "data" / "osv" / "PyPI"

@@ -46,6 +46,9 @@ pluginspector = "pluginspector.cli:main"
 anthropic = [
     "anthropic>=2.25.0",
 ]
+mcp = [
+    "mcp>=2.4",
+]
 
 [dependency-groups]
 dev = [
@@ -54,8 +57,9 @@ dev = [
     "mypy>=1.11",
     "types-PyYAML",
     "types-jsonschema",
-    # The optional extra, so tests and mypy cover the Anthropic provider.
+    # The optional extras, so tests and mypy cover the Anthropic provider and the MCP server.
     "anthropic>=2.25.0",
+    "mcp>=2.4",
 ]
 
 [build-system]

@@ -6,7 +6,7 @@ A security scanner for AI agent **plugins** (Claude Code, Bob, Codex, GitHub Cop
 
 PluginSpector is an independent community project. It is not affiliated with or endorsed by Anthropic, OpenAI, GitHub, Google or IBM.
 
-Status: 0.3.0. See the [changelog](CHANGELOG.md).
+Status: 0.4.0. See the [changelog](CHANGELOG.md).
 
 ## Install
 
@@ -53,6 +53,19 @@ uvx pluginspector scan ./my-plugin --llm-provider claude-cli   # or codex-cli, g
 
 Add `--format json` for the full report, and `--fail-on high` to fail a CI job on any finding of high severity or worse.
 
+Review an update against the version you approved, and accept findings you have reviewed:
+
+```sh
+pluginspector scan ./my-plugin --previous approved.json   # adds the update-risk rules (new hooks, hosts, MCP changes)
+pluginspector baseline ./my-plugin --reason "reviewed"    # writes .pluginspector-baseline.yaml
+pluginspector scan ./my-plugin --baseline .pluginspector-baseline.yaml
+```
+
+Use it from CI ([GitHub Action](ts/packages/action/README.md), GitLab, pre-commit), from
+VS Code ([extension](docs/vscode.md)), or let your agent call it before it installs a plugin
+([MCP server](docs/mcp.md), or the [PluginSpector plugin](plugin/README.md) for all five
+clients). Scan many targets with `pluginspector batch`.
+
 Check everything already installed on this machine:
 
 ```sh
@@ -69,7 +82,7 @@ Exit codes: `0` the scan passed its gates, `1` a gate failed, `2` the scan could
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [Limits and threat model](docs/limitations.md)
+- [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [MCP server](docs/mcp.md) · [VS Code](docs/vscode.md) · [Feature checklist](docs/parity.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.
 - [Rules](docs/rules/README.md): every rule, its severity, why it matters and how to fix it.
 - Contributing: [guide](CONTRIBUTING.md) · [architecture](docs/architecture.md) · [writing a rule](docs/writing-rules.md) · [adding a client](docs/adding-a-client.md)

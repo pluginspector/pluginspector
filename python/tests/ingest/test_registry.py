@@ -8,9 +8,9 @@ from typing import IO, Any
 import pytest
 
 from pluginspector.deps import http
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.registry import load_servers, plugin_name, server_to_tree
-from pluginspector.scan import ScanOptions, scan_target
 
 SNAPSHOT = Path(__file__).resolve().parents[1] / "data" / "registry" / "snapshot.json"
 

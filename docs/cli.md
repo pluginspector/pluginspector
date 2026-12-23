@@ -7,6 +7,9 @@ pluginspector [--version] [--help] COMMAND ...
 | Command | What it does |
 |---|---|
 | [`scan TARGET`](#scan) | Scan a plugin folder, file, archive, git URL or marketplace. |
+| [`diff OLD NEW`](#diff) | Report only what a new version adds compared with the approved one. |
+| [`batch LIST_FILE`](#batch) | Scan a list of targets, one report each; rerun to resume. |
+| [`baseline TARGET`](#baseline) | Accept a plugin's current findings, with a reason. |
 | [`card TARGET`](#card) | Print only the capability card. |
 | [`inventory`](#inventory) | Scan every plugin installed for each client on this machine. |
 | [`rules list`](#rules) | List every rule in the catalog. |
@@ -36,6 +39,7 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--recursive` | Treat each subdirectory of `TARGET` as one plugin. |
 | `--max-plugins N` | Stop after N plugins (marketplaces, `--recursive`). Default 100. |
 | `--exclude GLOB` | Skip matching paths. Repeatable. |
+| `--jobs N` | Scan the plugins of a `--recursive` folder or a marketplace in N worker processes (1–32, default 1). The report is the same as with `--jobs 1`. The LLM review needs `--jobs 1`. |
 | `--follow-sources` | Clone the remote repositories a marketplace lists (and, with `--online`, download its npm sources). Off by default: remote sources are listed and checked for pinning, not fetched. |
 | `--online` | Look the plugin's pinned dependencies up in [OSV.dev](https://osv.dev) for known vulnerabilities (rule SU1). Sends package names and versions only; advisories are cached for 24 hours. Without it, dependencies are listed in the report but not checked. |
 | `--osv-db PATH` | Use an offline OSV snapshot instead of OSV.dev: a folder with `npm/all.zip` and `PyPI/all.zip` as published at `https://osv-vulnerabilities.storage.googleapis.com/<ecosystem>/all.zip` (or those zips extracted to `<ecosystem>/*.json`). Default: `PLUGINSPECTOR_OSV_DB_PATH`. |
@@ -50,6 +54,59 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--llm-max-tokens N` | Input-token budget for the whole scan. Default 200,000. |
 | `--llm-log FILE` | Write every request sent to the LLM, exactly as sent, to this JSONL file (mode 0600). |
 | `--no-llm` | Skip the LLM stage. This is the default; the flag is an error together with `--llm-provider`. |
+| `--previous TARGET_OR_REPORT` | The approved version: a JSON report saved earlier (`--format json` or `--report json=…`) or any target. Adds the update-risk rules UP1–UP5 and CX5 (new hooks, new network destinations, changed MCP servers, grown capabilities, content changed without a version bump, loosened tool policies) to the scan and re-scores. Plugins are matched by name; a single plugin on each side always matches. A JSON file that is not a `pluginspector-report/1` report is an error (exit 2). |
+| `--baseline FILE` | Findings accepted earlier with `pluginspector baseline`. They stay in the report (marked `baseline`, and as SARIF suppressions) but count for neither the score nor the exit code. Entries past their `expires` date are not applied and are listed in the report's `errors`. Only this path is read: a baseline file inside a scanned plugin is ignored. An unreadable or malformed file is an error (exit 2). |
+
+## diff
+
+```text
+pluginspector diff [--platform LIST] [output and gate options] OLD NEW
+```
+
+Scans `NEW` and reports only the update-risk findings (UP1–UP5, CX5) against `OLD`, scored on
+their own. `OLD` is a saved JSON report or any target. Use it to review an update; use
+`scan --previous` to gate it, since that also keeps the regular findings.
+
+## batch
+
+```text
+pluginspector batch --output-dir DIR [--platform LIST] [--jobs N] [--recursive] [--follow-sources]
+                    [--online] [--osv-db PATH] [--baseline FILE] [gate options] LIST_FILE
+```
+
+`LIST_FILE` names one target per line (anything `scan` accepts); blank lines and lines starting
+with `#` are skipped. Each target gets `DIR/<line>-<target>.json` (or `.error.txt` when it could
+not be scanned), and `DIR/summary.json` lists every target with its report file, error, exit
+code and verdicts (`"schema": "pluginspector-batch/1"`). Reports are written to a temporary file
+and renamed, so a report that exists is complete: run the same command again after an
+interruption and only the unfinished targets are scanned. `--jobs N` scans N targets at a time.
+The exit code is the highest over all targets (2 if any could not be scanned).
+
+## baseline
+
+```text
+pluginspector baseline [--platform LIST] [--output FILE] [--previous TARGET_OR_REPORT]
+                       --reason TEXT [--expires YYYY-MM-DD] TARGET
+```
+
+Scans `TARGET` and writes every active finding to `FILE` (default
+`.pluginspector-baseline.yaml`) with your reason, so later scans with `--baseline FILE` stop
+counting them. Each entry names the plugin, rule, file, fingerprint and a hash of the evidence:
+a finding still matches after lines move, but not after its evidence changes. Review the file
+before committing it; delete entries to un-accept them. With `--previous`, the update-risk
+findings against that approved version are accepted too.
+
+```yaml
+version: 1
+entries:
+  - plugin: my-plugin
+    rule: HK1
+    path: hooks/hooks.json
+    fingerprint: 3f2a9c0d1b7e6a54
+    evidence_sha256: 9c1e…
+    reason: "SessionStart hook only prints a greeting"
+    expires: 2027-06-30
+```
 
 ## card
 

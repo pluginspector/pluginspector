@@ -5,9 +5,9 @@ from typing import Any
 import pytest
 
 from pluginspector.analyzers.code import CodeAnalyzer
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.models import Severity
-from pluginspector.scan import ScanOptions, scan_target
 
 RULES = [
     "EX4",

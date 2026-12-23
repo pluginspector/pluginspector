@@ -6,9 +6,9 @@ from click.testing import CliRunner
 
 from pluginspector import __version__
 from pluginspector.cli import main
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.models import Finding, Location, Severity
 from pluginspector.report.markdown import to_markdown
-from pluginspector.scan import ScanOptions, scan_target
 
 TESTS = Path(__file__).resolve().parents[1]
 FIXTURES = TESTS / "fixtures" / "plugins"

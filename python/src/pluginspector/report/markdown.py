@@ -93,9 +93,19 @@ def _plugin(pr: PluginReport) -> list[str]:
         out.append(f"- Dependencies: {dependencies_line(pr.dependencies)}")
     out += _llm(pr)
     out += ["", "### Findings", ""]
-    live = [f for f in pr.findings if not f.inert]
+    live = [f for f in pr.findings if not f.inert and f.baseline is None]
     inert = [f for f in pr.findings if f.inert]
+    accepted = [f for f in pr.findings if not f.inert and f.baseline is not None]
     out += _table(live) if live else ["No active findings."]
+    if accepted:
+        out += [
+            "",
+            f"<details><summary>{len(accepted)} accepted in the baseline</summary>",
+            "",
+            *_table(accepted),
+            "",
+            "</details>",
+        ]
     if inert:
         out += [
             "",

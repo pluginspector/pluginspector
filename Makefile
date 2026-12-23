@@ -31,7 +31,7 @@ precision-llm:
 	cd python && uv run --extra anthropic python ../scripts/precision_report.py --llm-provider $(LLM_PROVIDER) $(if $(LLM_MODEL),--llm-model $(LLM_MODEL)) --limit $(LIMIT) $(if $(ROOT),--root $(ROOT))
 
 binary:
-	cd python && uv run --extra anthropic --with 'pyinstaller>=6.10' pyinstaller ../packaging/pyinstaller/pluginspector.spec --distpath ../dist --workpath ../build/pyinstaller --noconfirm
+	cd python && uv run --extra anthropic --extra mcp --with 'pyinstaller>=6.10' pyinstaller ../packaging/pyinstaller/pluginspector.spec --distpath ../dist --workpath ../build/pyinstaller --noconfirm
 
 ts-test:
 	cd ts && npm ci && npm run build && npm test

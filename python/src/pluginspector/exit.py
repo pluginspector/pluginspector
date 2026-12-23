@@ -20,7 +20,7 @@ class Gates:
 
 def exit_code(report: Report, gates: Gates) -> int:
     for pr in report.plugins:
-        active = [f for f in pr.findings if not f.inert]
+        active = [f for f in pr.findings if not f.inert and f.baseline is None]
         if pr.risk_assessment.score > 50:
             return EXIT_GATE
         if any(f.severity == Severity.CRITICAL for f in active):

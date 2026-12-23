@@ -31,7 +31,11 @@ It reads a plugin the way a careful reviewer would, without running anything:
   shells, droppers, miners, stealers and web shells. Custom or obfuscated malware will
   not match; the code rules and the capability card are the backstop.
 - **Updates change things.** A scan covers one version. Pin what you install and scan
-  again when it changes.
+  again when it changes; `--previous` (or `pluginspector diff`) compares the new version with
+  the one you approved, but only against what that earlier scan saw.
+- **A baseline is a promise you make.** Accepted findings, CRITICAL ones included, stop
+  counting until their entry expires or the evidence changes. Keep baselines in the
+  repository that runs the gate, review changes to them like code, and set expiry dates.
 - **Prose detection is pattern-based.** It catches the common and the known; a novel
   phrasing of an injection can get through. The optional [LLM review](llm.md) reads the
   plugin's prose for text aimed at reviewers (LM2) and for behaviour its description does
@@ -48,6 +52,9 @@ Some rules flag capabilities, not misbehaviour: a hook that runs on every sessio
 an MCP server without an auth header, an agent with every tool. These are LOW or MEDIUM
 or carry reduced confidence, and they exist so you know what you are installing.
 Security guides that quote attacks to warn about them get reduced confidence too.
+
+When a finding is right about your plugin but acceptable, accept it with a reason in a
+baseline (`pluginspector baseline`) instead of lowering the gate.
 
 If a finding is wrong, please
 [report it](https://github.com/pluginspector/pluginspector/issues/new?template=false_positive.yml)

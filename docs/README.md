@@ -11,8 +11,11 @@ your machine and whether it is safe to install.
   findings, scan completeness and the JSON, Markdown and SARIF formats.
 - [Running in CI](ci.md): GitHub Actions with code scanning, GitLab CI, Travis CI, and
   gating a plugin repository or a marketplace.
+- [VS Code extension](vscode.md): findings in the Problems panel while you write a plugin.
+- [MCP server](mcp.md): let an agent call PluginSpector before it installs a plugin.
 - [LLM review](llm.md): the optional second opinion from a model you choose, what it
   sends and what it can change.
+- [Feature checklist](parity.md): every capability, and where it lives.
 - [Limits and threat model](limitations.md): what a static scan can and cannot tell you.
 
 ## Reference

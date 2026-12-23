@@ -1,0 +1,60 @@
+name: PluginSpector scan
+description: Scan an AI agent plugin (Claude Code, Bob, Codex, Copilot CLI, Gemini CLI) before it is installed or published.
+author: PluginSpector contributors
+branding:
+  icon: shield
+  color: blue
+inputs:
+  target:
+    description: What to scan (folder, archive, git URL, marketplace).
+    default: "."
+  platform:
+    description: "Clients to judge it for, comma-separated: claude, bob, codex, copilot, gemini, portable. Default: detected."
+    default: ""
+  fail-on:
+    description: Fail on any active finding at or above this severity (low, medium, high, critical), or none.
+    default: high
+  fail-on-incomplete:
+    description: Fail when part of the plugin could not be analyzed.
+    default: "false"
+  baseline:
+    description: Baseline file of accepted findings (from `pluginspector baseline`).
+    default: ""
+  previous:
+    description: The approved version (saved JSON report or any target); adds the update-risk rules.
+    default: ""
+  args:
+    description: More `pluginspector scan` options, separated by spaces (e.g. "--recursive --jobs 4").
+    default: ""
+  version:
+    description: PluginSpector version to run through `npx pluginspector@<version>`. Default the action's own version.
+    default: ""
+  binary:
+    description: Path to a pluginspector executable to use instead of npx (required on Windows runners).
+    default: ""
+  sarif:
+    description: Where to write the SARIF report.
+    default: pluginspector.sarif
+  upload-sarif:
+    description: "Upload the SARIF report to code scanning (needs `security-events: write`)."
+    default: "true"
+  comment:
+    description: "Create or update one comment on the pull request (needs `pull-requests: write`)."
+    default: "true"
+  token:
+    description: Token for the code scanning upload and the comment.
+    default: ${{ github.token }}
+outputs:
+  verdict:
+    description: Worst verdict over the scanned plugins (SAFE, CAUTION, DO NOT INSTALL).
+  score:
+    description: Highest risk score (0-100).
+  exit-code:
+    description: PluginSpector's exit code (0 pass, 1 gate failed, 2 scan error).
+  sarif:
+    description: Path of the SARIF report.
+  report:
+    description: Path of the JSON report.
+runs:
+  using: node24
+  main: dist/main.js

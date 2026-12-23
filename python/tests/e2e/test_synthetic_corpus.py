@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 import yaml
 
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.models import Platform, Severity
-from pluginspector.scan import ScanOptions, scan_target
 
 SYNTHETIC = Path(__file__).resolve().parents[1] / "corpus" / "synthetic"
 OSV_DB = Path(__file__).resolve().parents[1] / "data" / "osv"

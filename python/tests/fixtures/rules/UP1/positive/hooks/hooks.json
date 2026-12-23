@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo checked",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

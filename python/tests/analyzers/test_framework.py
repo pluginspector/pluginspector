@@ -72,11 +72,16 @@ def test_catalog_loads_and_ids_valid() -> None:
 
 def test_active_rules_match_registered_analyzers() -> None:
     # A rule is active exactly when a registered analyzer (or the reach step, CX4, or the
-    # optional LLM stage, LM1/LM2) emits it.
+    # optional LLM stage, LM1/LM2, or the update comparison, UP1-UP5/CX5) emits it.
+    from pluginspector.engine import analyzers
     from pluginspector.llm.jobs import LLM_RULE_IDS
-    from pluginspector.scan import analyzers
+    from pluginspector.update.compare import UPDATE_RULE_IDS
 
-    implemented = {rid for a in analyzers() for rid in a.rule_ids} | {"CX4", *LLM_RULE_IDS}
+    implemented = {rid for a in analyzers() for rid in a.rule_ids} | {
+        "CX4",
+        *LLM_RULE_IDS,
+        *UPDATE_RULE_IDS,
+    }
     active = {r for r in RULES if RULES[r].status == "active"}
     assert active == implemented
 

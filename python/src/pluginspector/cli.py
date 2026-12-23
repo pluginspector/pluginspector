@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,7 @@ import click
 from rich.console import Console
 
 from pluginspector import __version__
+from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.exit import EXIT_ERROR, Gates, exit_code
 from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.limits import IngestLimits
@@ -18,11 +20,9 @@ from pluginspector.llm.config import options_from_cli
 from pluginspector.models import Platform, Report, Severity
 from pluginspector.report.json_report import to_json
 from pluginspector.report.markdown import to_markdown
-from pluginspector.report.redact import redact
 from pluginspector.report.sanitize import clean
 from pluginspector.report.sarif import to_sarif
 from pluginspector.report.terminal import render_terminal
-from pluginspector.scan import ScanOptions, scan_target
 
 FORMATS = ("terminal", "json", "markdown", "sarif")
 _TEXT_FORMATS = {"json": to_json, "markdown": to_markdown, "sarif": to_sarif}
@@ -146,6 +146,13 @@ def main() -> None:
 @click.option("--recursive", is_flag=True, help="Treat each subdirectory as one plugin.")
 @click.option("--max-plugins", type=click.IntRange(min=1), default=100, show_default=True)
 @click.option("--exclude", multiple=True, metavar="GLOB")
+@click.option(
+    "--jobs",
+    type=click.IntRange(1, 32),
+    default=1,
+    show_default=True,
+    help="Scan the plugins of a --recursive folder or marketplace in N worker processes.",
+)
 @gate_options
 @click.option("--follow-sources", is_flag=True, help="Clone remote marketplace sources.")
 @click.option(
@@ -183,6 +190,16 @@ def main() -> None:
     type=click.Path(dir_okay=False, path_type=Path),
     help="Write every request sent to the LLM, exactly as sent, to this JSONL file.",
 )
+@click.option(
+    "--previous",
+    metavar="TARGET_OR_REPORT",
+    help="The approved version (a JSON report or any target): adds the update-risk rules.",
+)
+@click.option(
+    "--baseline",
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Accepted findings (from `pluginspector baseline`): they no longer count.",
+)
 @click.option("--max-file-bytes", type=click.IntRange(min=1), hidden=True)
 def scan(
     target: str,
@@ -193,6 +210,7 @@ def scan(
     recursive: bool,
     max_plugins: int,
     exclude: tuple[str, ...],
+    jobs: int,
     fail_on: str | None,
     fail_on_incomplete: bool,
     min_coverage: float | None,
@@ -207,11 +225,16 @@ def scan(
     llm_language: str,
     llm_max_tokens: int | None,
     llm_log: Path | None,
+    previous: str | None,
+    baseline: Path | None,
     max_file_bytes: int | None,
 ) -> None:
     """Scan a plugin, archive, git URL, marketplace, npm:/pypi: package or registry: entry."""
     if no_llm and llm_provider:
         raise click.UsageError("choose --no-llm or --llm-provider, not both")
+    if jobs > 1 and llm_provider:
+        # The LLM budget belongs to one scan; worker processes would each spend it.
+        raise click.UsageError("--jobs runs the static scan only; use --jobs 1 with --llm-provider")
     llm = (
         options_from_cli(
             llm_provider, llm_model, llm_base_url, llm_language, llm_max_tokens, llm_log
@@ -231,6 +254,9 @@ def scan(
         osv_db=osv_db,
         inspect_dependencies=inspect_dependencies,
         llm=llm,
+        previous=previous,
+        baseline=baseline,
+        jobs=jobs,
     )
     try:
         report = scan_target(target, options)
@@ -258,22 +284,10 @@ def inventory(
     home: Path | None,
 ) -> None:
     """Scan every plugin installed for each client on this machine."""
-    from pluginspector.ingest.inventory import discover_installed
-    from pluginspector.reach.profiles import load_profiles
-    from pluginspector.report.build import build_report
+    from pluginspector.api import inventory as installed
 
-    found = discover_installed(load_profiles(), home or Path.home(), project, clients)
-    plugins, errors = [], []
-    for item in found:
-        try:
-            r = scan_target(str(item.path), ScanOptions(platforms={item.platform}))
-        except IngestError as exc:
-            errors.append(f"{item.platform}/{item.name}: {exc}")
-            continue
-        plugins += r.plugins
-        errors += r.errors
     emit(
-        redact(build_report("installed", plugins, errors)),
+        installed(clients, project=project, home=home),
         fmt,
         output,
         reports,
@@ -281,6 +295,185 @@ def inventory(
         fail_on_incomplete,
         min_coverage,
     )
+
+
+@main.command()
+@click.argument("old")
+@click.argument("new")
+@click.option("--platform", "platforms", callback=_platforms_cb, metavar="LIST")
+@output_options
+@gate_options
+def diff(
+    old: str,
+    new: str,
+    platforms: set[Platform] | None,
+    fmt: str,
+    output: Path | None,
+    reports: list[tuple[str, Path]],
+    fail_on: str | None,
+    fail_on_incomplete: bool,
+    min_coverage: float | None,
+) -> None:
+    """Report only what NEW adds compared with OLD (a JSON report or any target)."""
+    from pluginspector.rules.registry import load_rules
+    from pluginspector.update.previous import diff_reports, load_previous
+
+    options = ScanOptions(platforms=platforms)
+    try:
+        report = scan_target(new, options)
+        previous = load_previous(old, options)
+    except IngestError as exc:
+        fail(str(exc))
+        return
+    result = diff_reports(previous, report, load_rules())
+    emit(result, fmt, output, reports, fail_on, fail_on_incomplete, min_coverage)
+
+
+@main.command()
+@click.argument("target")
+@click.option("--platform", "platforms", callback=_platforms_cb, metavar="LIST")
+@click.option(
+    "--output",
+    type=click.Path(dir_okay=False, path_type=Path),
+    default=Path(".pluginspector-baseline.yaml"),
+    show_default=True,
+)
+@click.option(
+    "--previous",
+    metavar="TARGET_OR_REPORT",
+    help="Also accept the update-risk findings against this approved version.",
+)
+@click.option("--reason", required=True, help="Why these findings are accepted.")
+@click.option(
+    "--expires",
+    type=click.DateTime(formats=["%Y-%m-%d"]),
+    help="Stop accepting them after this date (YYYY-MM-DD).",
+)
+def baseline(
+    target: str,
+    platforms: set[Platform] | None,
+    output: Path,
+    previous: str | None,
+    reason: str,
+    expires: datetime | None,
+) -> None:
+    """Accept TARGET's current findings: write them to a baseline file."""
+    from pluginspector.baseline import write_baseline
+
+    try:
+        report = scan_target(target, ScanOptions(platforms=platforms, previous=previous))
+    except IngestError as exc:
+        fail(str(exc))
+        return
+    output.write_text(
+        write_baseline(report, reason, expires.date() if expires else None), encoding="utf-8"
+    )
+    count = sum(1 for pr in report.plugins for f in pr.findings if not f.inert)
+    click.echo(f"pluginspector: {count} finding(s) accepted in {output}", err=True)
+
+
+@main.command()
+@click.argument("list_file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--output-dir",
+    type=click.Path(file_okay=False, path_type=Path),
+    required=True,
+    help="One JSON report per target, plus summary.json. Rerunning skips finished targets.",
+)
+@click.option("--platform", "platforms", callback=_platforms_cb, metavar="LIST")
+@click.option("--jobs", type=click.IntRange(1, 32), default=1, show_default=True)
+@click.option(
+    "--recursive", is_flag=True, help="Treat each subdirectory of a target as one plugin."
+)
+@click.option("--follow-sources", is_flag=True, help="Clone remote marketplace sources.")
+@click.option("--online", is_flag=True, help="Look dependencies up in OSV.dev.")
+@click.option(
+    "--osv-db",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    envvar="PLUGINSPECTOR_OSV_DB_PATH",
+)
+@click.option("--baseline", type=click.Path(dir_okay=False, path_type=Path))
+@gate_options
+def batch(
+    list_file: Path,
+    output_dir: Path,
+    platforms: set[Platform] | None,
+    jobs: int,
+    recursive: bool,
+    follow_sources: bool,
+    online: bool,
+    osv_db: Path | None,
+    baseline: Path | None,
+    fail_on: str | None,
+    fail_on_incomplete: bool,
+    min_coverage: float | None,
+) -> None:
+    """Scan every target listed in LIST_FILE (one per line; # starts a comment)."""
+    from pluginspector.baseline import load_baseline
+    from pluginspector.batch import run_batch
+
+    if baseline is not None:
+        try:
+            load_baseline(baseline)  # fail once, up front, rather than once per target
+        except IngestError as exc:
+            fail(str(exc))
+            return
+    options = ScanOptions(
+        platforms=platforms,
+        recursive=recursive,
+        follow_sources=follow_sources,
+        online=online,
+        osv_db=osv_db,
+        baseline=baseline,
+    )
+    gates = Gates(
+        fail_on=Severity(fail_on) if fail_on else None,
+        fail_on_incomplete=fail_on_incomplete,
+        min_coverage=min_coverage,
+    )
+    code, scanned, resumed = run_batch(list_file, output_dir, options, gates, jobs)
+    click.echo(
+        f"pluginspector: {scanned} scanned, {resumed} already done; see {output_dir}/summary.json",
+        err=True,
+    )
+    sys.exit(code)
+
+
+_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
+@main.command()
+@click.option(
+    "--http",
+    "http",
+    metavar="HOST:PORT",
+    help="Serve Streamable HTTP on a loopback address (e.g. 127.0.0.1:8765) instead of stdio.",
+)
+def mcp(http: str | None) -> None:
+    """Run PluginSpector as an MCP server (tools: scan_plugin, inventory, explain_rule)."""
+    host, port = None, 0
+    if http is not None:
+        raw_host, sep, raw_port = http.rpartition(":")
+        host = raw_host.strip("[]")
+        if not sep or not raw_port.isdigit() or not 0 < int(raw_port) < 65536:
+            raise click.BadParameter("expected HOST:PORT", param_hint="--http")
+        if host not in _LOOPBACK:
+            raise click.BadParameter(
+                f"{host!r} is not a loopback address; the server only listens on "
+                "127.0.0.1, ::1 or localhost",
+                param_hint="--http",
+            )
+        port = int(raw_port)
+    try:
+        from pluginspector.mcp_server import build_server
+    except ImportError:
+        fail("the MCP server needs the mcp extra: pip install 'pluginspector[mcp]'")
+        return
+    server = build_server()
+    if host is None:
+        server.run("stdio")
+    else:
+        server.run("streamable-http", host=host, port=port)
 
 
 @main.command("_inspect-worker", hidden=True)

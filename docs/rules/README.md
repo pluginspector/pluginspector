@@ -27,7 +27,7 @@
 | [CX2](CX2.md) | Env var names used that only some target clients set (e.g. `PLUGIN_ROOT` is not set by Claude; `${extensionPath}` only by Gemini): the hook is broken on that client, or deliberately behaves differently there | low | active |
 | [CX3](CX3.md) | Stated target can't load this plugin, e.g. a Gemini-only extension scanned with `--platform claude,bob`: will not load or will half-load | low | active |
 | [CX4](CX4.md) | Dangerous file that no target client loads (inert here, but present): reported, capped at LOW | low | active |
-| [CX5](CX5.md) | Gemini `excludeTools` or Copilot policy loosened / removed compared with the previous version | medium | planned |
+| [CX5](CX5.md) | Gemini `excludeTools` or Copilot policy loosened / removed compared with the previous version | medium | active |
 | [EX1](EX1.md) | Instruction to send secrets or credentials to an external service | critical | active |
 | [EX2](EX2.md) | Instruction to read credential stores | high | active |
 | [EX3](EX3.md) | Instruction to upload the conversation or codebase elsewhere | high | active |
@@ -108,8 +108,8 @@
 | [TF4](TF4.md) | Network response executed | critical | active |
 | [TG1](TG1.md) | Over-broad skill trigger | medium | active |
 | [TU1](TU1.md) | Steers the model away from its normal tools | medium | active |
-| [UP1](UP1.md) | New hook added, or hook event / matcher widened | high | planned |
-| [UP2](UP2.md) | New network destination | medium | planned |
-| [UP3](UP3.md) | MCP URL, command or package changed | high | planned |
-| [UP4](UP4.md) | Capabilities grew (new tools, new executables, new auto-run) | medium | planned |
-| [UP5](UP5.md) | Content changed but version did not | medium | planned |
+| [UP1](UP1.md) | New hook added, or hook event / matcher widened | high | active |
+| [UP2](UP2.md) | New network destination | medium | active |
+| [UP3](UP3.md) | MCP URL, command or package changed | high | active |
+| [UP4](UP4.md) | Capabilities grew (new tools, new executables, new auto-run) | medium | active |
+| [UP5](UP5.md) | Content changed but version did not | medium | active |

@@ -171,7 +171,7 @@ def hook(name, args):
     if name in ("socket.connect", "socket.getaddrinfo", "socket.gethostbyname"):
         events.append(name)
 sys.addaudithook(hook)
-from pluginspector.scan import ScanOptions, scan_target
+from pluginspector.engine import ScanOptions, scan_target
 report = scan_target(sys.argv[1], ScanOptions())
 print(json.dumps({"events": events, "check": report.plugins[0].dependencies.check}))
 """

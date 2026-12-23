@@ -54,6 +54,8 @@ def _finding(console: Console, f: Finding) -> None:
         line = f":{f.location.start_line}" if f.location.start_line else ""
         where = f"  ({clean(f.location.path)}{line})"
     inert = " (inert here)" if f.inert else ""
+    if f.baseline is not None:
+        inert += f" (accepted: {clean(f.baseline.reason, 120)})"
     llm = "".join(f" [{t}]" for t in f.tags if t in _LLM_TAGS)
     _line(
         console,

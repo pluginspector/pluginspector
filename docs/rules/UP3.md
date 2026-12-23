@@ -4,9 +4,7 @@
 
 | Severity | Status | Category | Clients | Applies to |
 |---|---|---|---|---|
-| high | planned | update | all | all |
-
-This rule is specified but not implemented yet.
+| high | active | update | all | all |
 
 ## Why it matters
 

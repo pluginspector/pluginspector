@@ -1,0 +1,16 @@
+# pre-commit hook: scan the AI agent plugin in this repository before each commit.
+#   repos:
+#     - repo: https://github.com/pluginspector/pluginspector
+#       rev: v0.4.0
+#       hooks:
+#         - id: pluginspector
+#           args: [".", "--platform", "claude,codex", "--fail-on", "high"]
+- id: pluginspector
+  name: PluginSpector
+  description: Scan the AI agent plugin in this repository (hooks, MCP servers, skills, commands).
+  entry: pluginspector scan
+  language: python
+  args: [".", "--fail-on", "high"]
+  pass_filenames: false
+  always_run: true
+  require_serial: true

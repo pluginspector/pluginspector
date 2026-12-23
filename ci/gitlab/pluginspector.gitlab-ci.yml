@@ -1,0 +1,28 @@
+# PluginSpector for GitLab CI: scans the plugin in the repository and keeps the reports.
+#
+# include:
+#   - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v0.4.0/ci/gitlab/pluginspector.gitlab-ci.yml
+#
+# Override the variables in your own `pluginspector:` job, e.g.
+#   pluginspector:
+#     variables:
+#       PLUGINSPECTOR_TARGET: plugins/my-plugin
+#       PLUGINSPECTOR_ARGS: --platform claude,codex --fail-on medium
+
+pluginspector:
+  stage: test
+  image: python:3.12-slim
+  variables:
+    PLUGINSPECTOR_VERSION: "0.4.0"
+    PLUGINSPECTOR_TARGET: "."
+    PLUGINSPECTOR_ARGS: "--fail-on high"
+  script:
+    - pip install --quiet --disable-pip-version-check "pluginspector==${PLUGINSPECTOR_VERSION}"
+    - pluginspector scan "${PLUGINSPECTOR_TARGET}" ${PLUGINSPECTOR_ARGS} --format markdown --output pluginspector.md --report json=pluginspector.json --report sarif=pluginspector.sarif
+  artifacts:
+    when: always
+    expose_as: PluginSpector report
+    paths:
+      - pluginspector.md
+      - pluginspector.json
+      - pluginspector.sarif

@@ -48,4 +48,6 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm ci
       - run: npm run build
+      - name: The Action's committed build matches its source
+        run: git diff --exit-code -- packages/action/dist
       - run: npm test
