@@ -68,9 +68,9 @@ def test_nav_covers_every_page() -> None:
     for f in nav:
         assert (DOCS / f).is_file(), f"nav entry {f} does not exist"
     pages = sorted(
-        str(p.relative_to(DOCS))
+        p.relative_to(DOCS).as_posix()
         for p in DOCS.rglob("*.md")
-        if not str(p.relative_to(DOCS)).startswith(SKIP)
+        if not p.relative_to(DOCS).as_posix().startswith(SKIP)
     )
     missing = [p for p in pages if p not in nav]
     assert not missing, f"pages missing from mkdocs.yml nav: {missing}"
