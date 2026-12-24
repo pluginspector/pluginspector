@@ -5,6 +5,59 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## Unreleased
+
+We wrote 101 attack plugins meant to get past the scanner. 1.0.0 rated 83 of them SAFE. This
+release flags 99. **Verdicts change:** some plugins that were SAFE are now CAUTION.
+
+### What counts as loaded
+
+- Scripts and documents a skill, command or hook points at are judged as part of it, and so
+  are the files those import. They used to be called inert.
+- Markdown is what its folder says it is. A skill with no `name`, or an agent whose frontmatter
+  looks like a skill's, was treated as not loaded.
+- Claude Code: exec-form hooks (`args`), HTTP and prompt hooks, hook modules, monitors, `bin/`,
+  workflows, inline commands, `headersHelper`, and `.mcp.json` without a wrapper.
+- Copilot CLI: the PowerShell half of a hook that also has a Bash one.
+
+### What is understood
+
+- PowerShell, batch, Ruby, Perl, PHP, Lua, Go, awk, R, Tcl, notebooks, and programs inside a
+  command (`python3 -c`, `node -e`, heredocs).
+- Files downloaded in one step and run in another, credentials that pass through a temporary
+  file, DNS lookups and `git push`.
+- Overrides in fifteen or so other languages, base64, and commands written inside instructions.
+- Code nothing here can read makes the scan incomplete (`unsupported_language`), not SAFE.
+
+### New rules
+
+- PE1–PE3: installs itself outside the agent, adds SSH access, installs git hooks.
+- TF5: credentials read in one file and sent from another.
+- MC9, MC10: a server's environment injects code or redirects traffic; a container server
+  reaches the host.
+- PJ9, PJ10: encoded instructions; instructions fetched at run time.
+- SU9: instructions pipe a download into a shell.
+
+### Fewer false alarms
+
+- DO NOT INSTALL needs at least one strong finding; many weak ones make CAUTION.
+- Sending a service its own API key is no longer reported as theft.
+- Risky habits count half in scripts that run only on request.
+- `eval set --`, dropping root privileges, plugin state in `.claude/<name>.local.md`, and
+  downloads verified before use are left alone.
+
+### Benchmarks
+
+- The false-positive rate counts only plugins that were scanned. The 0.4% published for 1.0.0
+  also counted 430 marketplace entries whose code was never fetched; over the 254 plugins
+  that were scanned it was 1.2%. It is now 0.4%.
+- A new evasion suite, with the score of its unseen part on first sight.
+
+### Fixes
+
+- The capability card lists code that reads credential files.
+- The docs site address is `pluginspector.github.io/pluginspector/`.
+
 ## 1.0.0
 
 The first stable release: hardened parsers, two new report formats, a docs site, published

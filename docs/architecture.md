@@ -22,6 +22,7 @@ report ◀─ redact ◀─ card ◀─ score ◀─ apply_reach ◀─ analyzer
 | parse | `parse/` | Tolerant parsers for each format: JSON with comments, safe YAML, Markdown front matter, TOML commands, hooks for every client, MCP configs, Bob modes. Parse problems become completeness issues, never crashes; a document nested more than 100 levels deep (`parse/depth.py`) is recorded as `too_deeply_nested`, so the scan is incomplete rather than blind. |
 | components | `ir/` | Builds the `Plugin` model: manifests, components (skill, command, agent, hook, MCP server, mode, rule, doc …), text blocks the model will see, exec targets. `detect.py` picks the clients from the manifests; `marketplace.py` expands marketplaces. |
 | reach | `reach/` | Applies `shared/profiles/*.yaml`: for each component and client, is it loaded, auto-run or not loaded. Resolves variables like `${CLAUDE_PLUGIN_ROOT}`. |
+| references | `reach/references.py` | Follows what loaded components point at: a skill to its script, a script to its imports. A file is inert only when nothing that loads leads to it. |
 | analyzers | `analyzers/` | One analyzer per area; see below. |
 | apply_reach | `scoring/reach_adjust.py` | Caps findings on components no target client loads at LOW, marks them inert, adds the CX4 note. |
 | llm | `llm/` | Optional, only with `--llm-provider`: the review described in [LLM review](llm.md). See below. |
@@ -79,10 +80,10 @@ declare, and turns an analyzer crash into an `analyzer_error` completeness issue
 | `cross_client.py` | CX: the same plugin behaving differently across clients |
 | `prose.py` | PJ, JB, EX, PV, AY, SL, MM, TU, RG, TG, OU: pattern engine over every text block |
 | `unicode.py` | PJ3–PJ7: hidden and confusable characters |
-| `code.py` | CA, TF, PV2, MM2, EX4: from code summaries |
+| `code.py` | CA, TF, PE, PV2, MM2, EX4: from code summaries |
 | `secrets.py` | SE1–SE3 |
 | `hooks.py` | HK1–HK11 |
-| `mcp.py` | MC1–MC8: server configs |
+| `mcp.py` | MC1–MC10: server configs, language server launches |
 | `mcp_tools.py` | MT1–MT3, ML1–ML2: tool definitions in server source |
 | `agents.py` | CM, AG, BM: commands, agents, Bob modes |
 | `supply_chain.py` | SU1–SU8: known vulnerabilities, typosquats, sources, registries, install scripts, lockfiles, dependency code |
@@ -94,7 +95,9 @@ declare, and turns an analyzer crash into an `analyzer_error` completeness issue
 `code/` parses source into a language-neutral `CodeSummary` (`model.py`): sources
 (env vars, credential files, stdin, tool input, network responses), sinks (shell, eval,
 network, file writes), calls, URLs and flows between them. `shell.py` and `js.py` use
-tree-sitter; `python.py` uses the standard `ast`. Every parser is capped by size, depth
+tree-sitter; `python.py` uses the standard `ast`. `lexical.py` reads ten more languages line by
+line, and a program handed to an interpreter (`python3 -c`, a heredoc) is judged in its own
+language. Every parser is capped by size, depth
 and time. `summaries.py` caches one summary per file per scan, so the code, hooks and MCP
 analyzers judge a script the same way however it is reached. `mcp_tools.py` extracts MCP
 tool definitions (name, description, parameters) from Python and JS/TS servers.
@@ -123,6 +126,7 @@ the wheel, a PyInstaller binary or the repository.
 | `tests/fixtures/plugins/` | Whole plugins per client, used by end-to-end and golden tests. |
 | `tests/golden/` | Expected reports; regenerate with `PLUGINSPECTOR_UPDATE_GOLDEN=1`. |
 | `tests/corpus/synthetic/` | 24 attack plugins with expected detections (`expected.yaml`); the suite requires 100%. |
+| `tests/corpus/evasion/` | 101 attacks written to get past the scanner (`cases.yaml`); none may come out SAFE except the listed known misses. |
 | `tests/llm/` | The LLM stage against scripted providers (`fakes.py`); no test calls a real provider unless marked `live`. |
 | `tests/corpus/injection/` | Plugins that try to steer the LLM review, run against an obedient and a vigilant stand-in model (`tests/e2e/test_injection_corpus.py`). |
 | `tests/perf/` | The spec's performance budgets (100-file plugin < 5 s, inventory of 50 plugins < 60 s), marker `perf`, run by `make perf` and on Linux in CI. `build.py` writes the benign test plugin of any size. |

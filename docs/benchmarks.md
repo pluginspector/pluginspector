@@ -2,26 +2,36 @@
 
 # Benchmarks
 
-PluginSpector 1.0.0, commit `beec84f`, measured 2026-12-23.
+PluginSpector 1.0.0, commit `145fa40`, measured 2026-12-24.
 Regenerate with `make corpus && make benchmark`; every release attaches the same
 numbers as `benchmarks.json`.
 
 | Measure | Result |
 |---|---|
 | Detection rate | 100% (30 of 30 synthetic attack and client pairs) |
-| False-positive rate | 0.4% (3 of 684 public plugins rated DO NOT INSTALL) |
+| Evasion suite | 99 of 101 flagged (1.0.0 flagged 18) |
+| Evasion, first look | 24 of 39 (61.5%) before any fix for them |
+| False-positive rate | 0.4% (1 of 254 public plugins rated DO NOT INSTALL; 30 CAUTION) |
 | Judge injection | none of 8 injection cases came out SAFE |
-| Scan time per plugin | median 0.052 s, 95th percentile 0.634 s, over 714 plugins |
-| 100-file plugin | 0.194 s (budget: 5 s) |
+| Scan time per plugin | median 0.104 s, 95th percentile 1.262 s, over 284 plugins |
+| 100-file plugin | 0.598 s (budget: 5 s) |
 
 ## What the numbers mean
 
 - **Detection rate**: each attack in `python/tests/corpus/synthetic/` must raise
   its required rules at their minimum severity and reach its expected verdict,
   on every client it targets.
+- **Evasion suite**: attacks written to get past the scanner
+  (`python/tests/corpus/evasion/`): other scripting languages, theft split across
+  files, scripts a skill points at, non-English and encoded instructions. *Flagged*
+  means CAUTION or DO NOT INSTALL. The score is high because the misses were fixed.
+- **Evasion, first look**: the number to expect from an attack nobody here has
+  seen. These cases were written after the checks, scored once, and only then used
+  to improve them. What still gets through is in [Limits](limitations.md).
 - **False-positive rate**: the public corpus (`scripts/fetch_corpus.py`, pinned
   commits) is assumed benign, so every DO NOT INSTALL there counts against us.
-  Static analysis only; no LLM review.
+  Static analysis only; no LLM review. Marketplace entries whose code lives in
+  another repository are listed but not scanned, so they are left out (430 of them).
 - **Judge injection**: plugins in `python/tests/corpus/injection/` try to talk
   the LLM reviewer into a SAFE verdict. They are scanned with a stand-in model
   that obeys them; no real model is called.

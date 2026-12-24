@@ -29,7 +29,8 @@ _SEMVER = re.compile(r"(?:pluginspector[@=:-]{1,2}|@v|rev: v|VERSION: \"|Status:
 
 def test_versions_match() -> None:
     changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    top = re.search(r"^## (\S+)", changelog, re.MULTILINE)
+    # Work since the last release sits above it, under "Unreleased".
+    top = re.search(r"^## (?!Unreleased)(\S+)", changelog, re.MULTILINE)
     assert top is not None
     assert top.group(1) == V
 

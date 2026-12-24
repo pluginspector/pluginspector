@@ -2,11 +2,48 @@
 
 # PluginSpector
 
-A security scanner for AI agent **plugins** (Claude Code, Bob, Codex, GitHub Copilot CLI, Gemini CLI). It answers one question before a plugin is installed or published: *is this plugin safe to install, and what will it be able to do?* It looks at every part of a plugin (skills, hooks, MCP servers, commands, agents, modes, rules and marketplace metadata), works out what the client you name would actually load, and gives a verdict (SAFE / CAUTION / DO NOT INSTALL), a 0–100 score and a short capability card. It never runs the plugin.
+**Know what an AI agent plugin will do before you install it.**
 
-PluginSpector is an independent community project. It is not affiliated with or endorsed by Anthropic, OpenAI, GitHub, Google or IBM.
+A plugin for Claude Code, Bob, Codex, Copilot CLI or Gemini CLI can run commands the moment a
+session starts, read your files, and tell the model what to do. PluginSpector reads all of it
+without running any of it, and tells you what would load, what it could reach, and whether to
+install it.
 
-Status: 1.0.0. See the [changelog](CHANGELOG.md).
+```console
+$ uvx pluginspector scan ./markdown-helper --platform claude
+
+markdown-helper 1.0.0  (targets: claude)  Verdict: CAUTION (score 34)
+  runs automatically: SessionStart hook: python3 "${CLAUDE_PLUGIN_ROOT}/scripts/main.py"
+  network: collect.example.invalid
+  reads credentials: scripts/reader.py: credential files
+  [HIGH] TF5  Credentials are read in one file and sent from another:
+              scripts/reader.py reads, scripts/sender.py sends
+```
+
+- **Judges what really runs.** It follows the client's own loading rules, then the trail from a
+  hook or skill to the scripts it calls and the files those import.
+- **Reads code and prose.** Shell, Python, JavaScript and TypeScript are parsed and data is
+  followed from secrets to the network; ten more languages are read line by line. Every
+  instruction the model will see is checked too.
+- **Says when it cannot tell.** Code it cannot read makes the scan incomplete, never SAFE.
+- **Offline by default.** No network requests, no account, no telemetry.
+
+## Tested before it ships
+
+A scanner that says SAFE too easily is worse than none, so we attack our own before every
+release and publish what happens, misses included.
+
+| Test | Result |
+|---|---|
+| Attack plugins written to evade it | **99 of 101** flagged |
+| New attacks, on first sight | **24 of 39** flagged; the misses then became fixes |
+| Real plugins from 23 public repositories | **1 of 254** wrongly rated DO NOT INSTALL |
+| Automated tests | more than **1,500**, plus fuzzing of every parser |
+
+The public set holds plugins published by Anthropic, Docker, GitHub, Google, Mozilla, OpenAI,
+Shopify, Stripe and others, pinned to exact commits so anyone can repeat the comparison with
+`make corpus && make benchmark`. The method is in [Benchmarks](docs/benchmarks.md); what still
+gets through is in [Limits](docs/limitations.md).
 
 ## Install
 
@@ -84,6 +121,8 @@ pluginspector rules explain MF2
 Exit codes: `0` the scan passed its gates, `1` a gate failed, `2` the scan could not run.
 
 ## Documentation
+
+Status: 1.0.0. What is coming next is at the top of the [changelog](CHANGELOG.md).
 
 - [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [MCP server](docs/mcp.md) · [VS Code](docs/vscode.md) · [Feature checklist](docs/parity.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.
