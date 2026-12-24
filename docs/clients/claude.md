@@ -16,12 +16,14 @@ Platform value: `claude`.
 |---|---|
 | agent | `agents/**/*.md` |
 | command | `commands/**/*.md` |
-| hook | `hooks/hooks.json` |
+| hook | `hooks/hooks.json`, `monitors/monitors.json` |
 | lsp | `.lsp.json` |
 | marketplace | `.claude-plugin/marketplace.json` |
 | mcp_server | `.mcp.json` |
 | output_style | `output-styles/**/*.md` |
-| skill | `skills/*/SKILL.md` |
+| script | `bin/*` |
+| skill | `SKILL.md`, `skills/*/SKILL.md` |
+| workflow | `workflows/**/*.js` |
 
 ## Manifest fields that declare components
 
@@ -29,11 +31,14 @@ Platform value: `claude`.
 |---|---|
 | `agents` | agent |
 | `commands` | command |
+| `experimental.monitors` | hook |
 | `hooks` | hook |
 | `lspServers` | lsp |
 | `mcpServers` | mcp_server |
+| `monitors` | hook |
 | `outputStyles` | output_style |
 | `skills` | skill |
+| `workflows` | workflow |
 
 ## What runs on its own
 

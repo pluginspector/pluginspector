@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pluginspector.classify.kinds import compatible
+from pluginspector.classify.kinds import PROSE_KINDS, compatible
 from pluginspector.ir.components import dotted
 from pluginspector.models import (
     Component,
@@ -19,6 +19,7 @@ from pluginspector.models import (
 )
 from pluginspector.reach.globmatch import glob_match
 from pluginspector.reach.profiles import Profile, select_profile
+from pluginspector.reach.references import follow_references
 from pluginspector.reach.resolve import command_paths, resolve_vars
 
 _RANK = {Reach.NOT_LOADED: 0, Reach.ON_DEMAND: 1, Reach.AUTO_RUN: 2}
@@ -58,6 +59,12 @@ def _declared(profile: Profile, manifests: list[Manifest]) -> _Declared:
             value: Any = dotted(m.raw, key)
             if value is None:
                 continue
+            if kind == ComponentKind.COMMAND and isinstance(value, dict):
+                # {"name": {"source": path} | {"content": text}}
+                entries = [v for v in value.values() if isinstance(v, dict)]
+                sources = [str(v["source"]) for v in entries if isinstance(v.get("source"), str)]
+                out.paths.setdefault(kind, []).extend(_norm(p) for p in sources)
+                value = [v for v in entries if "source" not in v]
             values = value if isinstance(value, list) else [value]
             for v in values:
                 if isinstance(v, str):
@@ -92,6 +99,19 @@ def _loaded_kind(
     return default
 
 
+def _rekind(c: Component, kind: ComponentKind) -> None:
+    """Where a client loads Markdown from says what it is; its frontmatter only suggests it."""
+    if kind == c.kind or kind == ComponentKind.DOC or c.kind not in PROSE_KINDS:
+        return
+    if any(r != Reach.NOT_LOADED for r in c.loaded_by.values()):
+        return  # another target already settled it
+    old = f"{c.kind.value}."
+    for b in c.text_blocks:
+        if b.origin.startswith(old):
+            b.origin = f"{kind.value}.{b.origin[len(old) :]}"
+    c.kind = kind
+
+
 def _raise(c: Component, platform: Platform, reach: Reach) -> None:
     current = c.loaded_by.get(platform, Reach.NOT_LOADED)
     if _RANK[reach] > _RANK[current]:
@@ -116,8 +136,7 @@ def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Prof
             if kind is None:
                 c.loaded_by[platform] = Reach.NOT_LOADED
                 continue
-            if c.kind == ComponentKind.DOC and kind != ComponentKind.DOC:
-                c.kind = kind
+            _rekind(c, kind)
             c.loaded_by[platform] = _reach_for(kind, profile)
         for c in [c for c in plugin.components if c.loaded_by.get(platform) != Reach.NOT_LOADED]:
             reach = c.loaded_by[platform]
@@ -140,3 +159,4 @@ def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Prof
                             _raise(target, platform, reach)
                             if c.id not in target.referenced_by:
                                 target.referenced_by.append(c.id)
+    follow_references(plugin, root_abs, _raise)

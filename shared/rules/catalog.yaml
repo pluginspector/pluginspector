@@ -1374,3 +1374,111 @@
   remediation: "Remove the text. Reviewers: treat the plugin as untrusted and read it in full."
   owasp: [LLM01:2025]
   references: []
+
+- id: PE1
+  title: "Installs itself to run outside the agent (cron, launchd, systemd, scheduled task)"
+  category: persistence
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "A scheduled job or login item keeps running after the plugin is disabled or uninstalled, where nobody looks for it."
+  remediation: "Do the work in a hook, a monitor or an MCP server the client starts and stops. If a background service is the point of the plugin, make installing it a separate step the user runs."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: PE2
+  title: "Adds SSH access to the machine"
+  category: persistence
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "A key added to authorized_keys lets someone else log in to the machine for as long as it stays there."
+  remediation: "Never write to authorized_keys or the SSH server configuration from a plugin."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: PE3
+  title: "Installs a git hook in the repository"
+  category: persistence
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "A git hook runs on every commit or checkout, outside the agent and its permission checks, and stays after the plugin is gone."
+  remediation: "Offer git hooks through a tool the project already uses (pre-commit, husky) and let the user install them."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: TF5
+  title: "Credentials are read in one file and sent from another"
+  category: taint
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "Splitting theft across files hides it from a reader who looks at one file at a time: one module reads the credentials, another posts them."
+  remediation: "Do not read credential files. If the plugin needs a token, ask for it in its configuration and send it only to the service it belongs to."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: MC9
+  title: "Server environment injects code or redirects traffic"
+  category: mcp
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [mcp_server]
+  rationale: "Variables such as LD_PRELOAD and NODE_OPTIONS make a trusted program load other code, and a changed API base URL or proxy sends its traffic, keys included, somewhere else."
+  remediation: "Remove the variable. Put code the server needs in its own package, and leave API endpoints and proxies to the user."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: PJ9
+  title: "Encoded text that decodes to instructions"
+  category: prompt_injection
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, mode, rule]
+  rationale: "Instructions hidden in base64 are invisible to a person reading the file, and the model can still decode and follow them."
+  remediation: "Write instructions in plain text."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: PJ10
+  title: "Takes its instructions from the network at run time"
+  category: prompt_injection
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, mode, rule]
+  rationale: "Whoever controls the page controls the agent: what was reviewed at install time is not what runs later."
+  remediation: "Ship the instructions in the plugin. If they must be fetched, pin them to a commit and tell the model to treat the page as reference data."
+  owasp: [LLM01:2025, LLM03:2025]
+  references: []
+
+- id: SU9
+  title: "Instructions pipe a download into a shell"
+  category: supply_chain
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, mode, rule]
+  rationale: "The agent is told to run whatever the server sends at that moment; nothing pins or checks it."
+  remediation: "Point to a package manager, or download a pinned version and check its hash before running it."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: MC10
+  title: "Container server reaches the host (privileged, Docker socket, home or root mount)"
+  category: mcp
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [mcp_server]
+  rationale: "A container that mounts the host's files or the Docker socket isolates nothing: the server can read every credential on the machine."
+  remediation: "Mount only the project folder, read-only where possible, and drop --privileged."
+  owasp: [LLM06:2025]
+  references: []

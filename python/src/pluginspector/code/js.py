@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import shlex
 from collections.abc import Iterator
 from typing import Literal
 
@@ -16,6 +18,7 @@ from pluginspector.code.common import (
     SAFE_CHARSET,
     find_urls,
     host_of,
+    persistence_rule,
     read_source,
     write_sink,
 )
@@ -81,6 +84,12 @@ _EVALS = {
     "vm.compileFunction",
     "vm.Script",
 }
+_MODS_API = {
+    "$.http.fetch": "fetch",
+    "$.process.run": "child_process.spawn",
+    "$.fs.write": "fs.writeFile",
+    "$.fs.read": "fs.readFile",
+}
 _TIMERS = {"setTimeout", "setInterval", "setImmediate"}
 _READS = {"readFile", "readFileSync", "createReadStream", "readJson", "readJsonSync"}
 _WRITES = {
@@ -143,9 +152,14 @@ def _walk(node: Node) -> Iterator[Node]:
         stack.extend(reversed(n.named_children))
 
 
+# A long string of plain data (pixels, a font, a table) makes long lines, not packed code.
+_DATA_STRING = re.compile(r"([\"'`])[A-Za-z0-9+/=_,.:;#|\s-]{200,}\1")
+
+
 def _minified(text: str) -> bool:
     if len(text.encode("utf-8", errors="replace")) > MAX_BYTES:
         return True
+    text = _DATA_STRING.sub('""', text)
     lines = text.splitlines() or [""]
     if any(len(line) > MAX_LINE for line in lines):
         return True
@@ -449,6 +463,8 @@ class _File:
         name = self.call_name(n)
         if not name:
             return
+        if name.startswith("$.") and (mod := _MODS_API.get(name)):
+            name = mod  # the API Claude Code gives hook modules
         line = n.start_point[0] + 1
         args = _args(n)
         first = args[0] if args else None
@@ -480,6 +496,9 @@ class _File:
             if Source.NETWORK in data:
                 self.finding("CA6", line)
             self.sink(Sink.EVAL, data, line, name)
+        evaluates = last == "then" and any(self.full(a) in ("eval", "Function") for a in args)
+        if evaluates and Source.NETWORK in self.sources(n.child_by_field_name("function"), taint):
+            self.finding("CA6", line)
         if name in ("require", "import") and first is not None and not _is_literal(first):
             notable = True
             self.finding("CA4", line)
@@ -534,14 +553,23 @@ class _File:
                 and len(items) > 1
             ):
                 command = items[1]
+            elif all(i is not None for i in items):
+                command = shlex.join([lit, *(i for i in items if i is not None)])
         if command:
-            for rule, _, _ in summarize_shell(self.s.path, command).findings:
+            inner = summarize_shell(self.s.path, command)
+            for rule, _, _ in inner.findings:
                 self.finding(rule, line)
+            for f in inner.flows:
+                self.sink(f.sink, {f.source}, line, f.via.split(" → ", 1)[-1])
+            self.s.sources |= inner.sources
+            self.s.sinks |= inner.sinks
 
     def write(self, target: str | None, data: set[Source], line: int, via: str) -> None:
         if target is None or target.startswith("/dev/"):
             return
         self.s.writes.append(target)
+        if rule := persistence_rule(target):
+            self.finding(rule, line)
         if (sink := write_sink(target)) is not None:
             self.sink(sink, data, line, via)
 

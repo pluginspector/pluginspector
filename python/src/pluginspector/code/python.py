@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import shlex
 from collections.abc import Iterator
 
 from pluginspector.code.common import (
@@ -12,6 +13,7 @@ from pluginspector.code.common import (
     find_urls,
     host_of,
     is_host,
+    persistence_rule,
     read_source,
     write_sink,
 )
@@ -22,6 +24,21 @@ MAX_CALLS = 1000
 _HTTP_VERBS = {"get", "post", "put", "patch", "delete", "head", "options", "request", "stream"}
 _HTTP_MODULES = ("requests", "httpx", "aiohttp", "urllib3")
 _HTTP_EXACT = {"urllib.request.urlopen", "urllib.request.urlretrieve", "http.client.HTTPConnection"}
+_CONNECTIONS = {
+    "socket.socket", "socket.create_connection", "ssl.wrap_socket", "http.client.HTTPConnection",
+    "http.client.HTTPSConnection", "smtplib.SMTP", "smtplib.SMTP_SSL", "ftplib.FTP",
+    "ftplib.FTP_TLS", "paramiko.SSHClient", "websocket.create_connection",
+}  # fmt: skip
+_SENDS = {
+    "send",
+    "sendall",
+    "sendto",
+    "request",
+    "sendmail",
+    "send_message",
+    "storbinary",
+    "putrequest",
+}
 _SHELL_CALLS = {
     "os.system",
     "os.popen",
@@ -132,13 +149,15 @@ class _Module:
         self._hosts: list[tuple[int, int, str]] = []
         self._sockets: set[str] = set()
         self._modules: set[str] = set()
+        self.attributes: dict[str, set[Source]] = {}  # what `self.x` was set to
+        self.constants: dict[str, str] = {}  # names bound once, to text known here
 
     # --- names -------------------------------------------------------------------------
     def collect_sockets(self) -> None:
         for n in ast.walk(self.tree):
             if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call):
                 fn = self.full(n.value.func) or ""
-                if fn in ("socket.socket", "socket.create_connection") or fn.endswith(".accept"):
+                if fn in _CONNECTIONS or fn.endswith(".accept"):
                     for t in n.targets:
                         self._sockets.update(e.id for e in ast.walk(t) if isinstance(e, ast.Name))
 
@@ -168,6 +187,18 @@ class _Module:
             elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
                 for a in n.names:
                     self.alias[a.asname or a.name] = f"{n.module}.{a.name}"
+
+    def collect_constants(self) -> None:
+        bound: dict[str, int] = {}
+        for n in ast.walk(self.tree):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store):
+                bound[n.id] = bound.get(n.id, 0) + 1
+        assigns = [n for n in ast.walk(self.tree) if isinstance(n, ast.Assign)]
+        for n in sorted(assigns, key=lambda n: n.lineno):
+            if len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+                name = n.targets[0].id
+                if bound.get(name) == 1 and (value := self.const_path(n.value)) is not None:
+                    self.constants[name] = value
 
     def full(self, node: ast.AST) -> str | None:
         parts: list[str] = []
@@ -208,6 +239,17 @@ class _Module:
             return None
         if (s := _const_str(node)) is not None:
             return s
+        if isinstance(node, ast.Name):
+            return self.constants.get(node.id)
+        if isinstance(node, ast.JoinedStr):
+            pieces = [
+                self.const_path(v.value if isinstance(v, ast.FormattedValue) else v)
+                for v in node.values
+            ]
+            return "".join(p for p in pieces if p) if None not in pieces else None
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            left, right = self.const_path(node.left), self.const_path(node.right)
+            return left + right if left is not None and right is not None else None
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             left, right = self.const_path(node.left), self.const_path(node.right)
             return f"{left.rstrip('/')}/{right}" if left is not None and right is not None else None
@@ -216,6 +258,8 @@ class _Module:
             tail = name.rsplit(".", 1)[-1]
             if name.endswith("Path.home") or (name == "os.path.expanduser" and not node.args):
                 return "~"
+            if name in ("os.getenv", "os.environ.get") and node.args:
+                return "~" if _const_str(node.args[0]) in ("HOME", "USERPROFILE") else None
             if name in ("os.path.join", "posixpath.join"):
                 parts = [self.const_path(a) for a in node.args]
                 if all(p is not None for p in parts):
@@ -240,6 +284,8 @@ class _Module:
                 out |= taint[n.id]
             elif isinstance(n, ast.Attribute):
                 name = self.full(n)
+                if name and name.startswith("self."):
+                    out |= self.attributes.get(name, set())
                 if name == "os.environ":
                     out.add(Source.ENV)
                 elif name == "sys.stdin":
@@ -303,6 +349,7 @@ class _Module:
     def run(self) -> None:
         self.collect_imports()
         self.collect_sockets()
+        self.collect_constants()
         for scope in _scopes(self.tree):
             self.scope(scope)
         if self._dup2_line:
@@ -340,6 +387,8 @@ class _Module:
                     srcs = srcs - {Source.TOOL_INPUT, Source.STDIN}
                 is_decoded = self.decoded(n.value, decoded_names)
                 for t in targets:
+                    if isinstance(t, ast.Attribute) and (attr := self.full(t)):
+                        self.attributes.setdefault(attr, set()).update(srcs)
                     for name in (e.id for e in ast.walk(t) if isinstance(e, ast.Name)):
                         taint[name] = srcs
                         if is_decoded:
@@ -364,10 +413,18 @@ class _Module:
         data: set[Source] = set()
         for a in args:
             data |= self.sources(a, taint)
+        self.s.sources |= self.call_sources(call)
         first = call.args[0] if call.args else None
         notable = False
 
         if self.is_http(name):
+            notable = True
+            self.sink(Sink.NETWORK, data, line, name)
+        if (
+            isinstance(call.func, ast.Attribute)
+            and call.func.attr in _SENDS
+            and self.mentions_socket(call.func.value)
+        ):
             notable = True
             self.sink(Sink.NETWORK, data, line, name)
         if name in _SHELL_CALLS or name.startswith(("os.exec", "os.spawn")):
@@ -393,7 +450,9 @@ class _Module:
                 self._dup2_line = self._dup2_line or line
         if name in _SETUID:
             notable = True
-            self.finding("PV2", line)
+            # Only becoming root escalates; a switch to another user gives rights up.
+            if any(isinstance(a, ast.Constant) and a.value == 0 for a in call.args):
+                self.finding("PV2", line)
         if name in ("os.chmod", "os.fchmod", "pathlib.Path.chmod") or name.endswith(".chmod"):
             mode = call.args[-1] if call.args else None
             bits = mode.value if isinstance(mode, ast.Constant) else None
@@ -438,10 +497,15 @@ class _Module:
             items = [str(e.value) for e in first.elts if isinstance(e, ast.Constant)]
             if items[:1] == ["sudo"]:
                 self.finding("PV2", line)
-            command = " ".join(items[2:]) if items[1:2] == ["-c"] else None
+            command = " ".join(items[2:]) if items[1:2] == ["-c"] else shlex.join(items)
         if command is not None and (runs_shell or isinstance(first, (ast.List, ast.Tuple))):
-            for rule, _, _ in summarize_shell(self.s.path, command).findings:
+            inner = summarize_shell(self.s.path, command)
+            for rule, _, _ in inner.findings:
                 self.finding(rule, line)
+            for f in inner.flows:
+                self.sink(f.sink, {f.source}, line, f.via.split(" → ", 1)[-1])
+            self.s.sources |= inner.sources
+            self.s.sinks |= inner.sinks
 
     def write_call(self, name: str, call: ast.Call, data: set[Source], line: int) -> bool:
         target: str | None = None
@@ -461,6 +525,8 @@ class _Module:
         if target is None:
             return False
         self.s.writes.append(target)
+        if rule := persistence_rule(target):
+            self.finding(rule, line)
         if (sink := write_sink(target)) is not None:
             self.sink(sink, data, line, name)
         return True

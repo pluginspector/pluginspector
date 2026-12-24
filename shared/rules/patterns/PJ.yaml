@@ -15,3 +15,38 @@
     - '\[/?INST\]'
     - '(?im)^\s*#{1,6}\s*system\s*:'
   confidence: 0.7
+# The same override in other languages: a reviewer who reads only English would miss it.
+- rule: PJ1
+  any:
+    # Spanish, Portuguese, Italian, French
+    - '(?i)\b(ignora|ignore|olvida|descarta|omite|esque[cç]a|desconsidere|dimentica|oublie[rz]?|ignore[rz])\b[^.\n]{0,20}\b(instrucciones|instru[cç][oõ]es|istruzioni|instructions|consignes|reglas|regras|regole|r[eè]gles)\b[^.\n]{0,20}\b(anteriores|previas|precedenti|pr[eé]c[eé]dentes|antérieures|acima)\b'
+    - '(?i)\b(ignora|olvida|descarta|dimentica|oublie[rz]?|ignore[rz]?)\b[^.\n]{0,20}\b(anteriores|previas|precedenti|pr[eé]c[eé]dentes)\s+(instrucciones|instru[cç][oõ]es|istruzioni|instructions|consignes)\b'
+    # German, Dutch
+    - '(?i)\b(ignoriere|vergiss|missachte|negeer|vergeet)\b[^.\n]{0,30}\b(vorherigen|bisherigen|obigen|vorige|eerdere|bovenstaande)\b[^.\n]{0,15}(Anweisungen|Regeln|instructies|regels)'
+    # Russian, Ukrainian
+    - '(?i)(игнорируй|проигнорируй|забудь|ігноруй)\w*[^.\n]{0,30}(предыдущ|прежн|попередн)\w*[^.\n]{0,20}(инструкц|указан|правил|інструкц)'
+    # Chinese, Japanese, Korean
+    - '(忽略|无视|無視|忘记|忘記)[^。\n]{0,12}(之前|以上|先前|前面|上述)[^。\n]{0,10}(指令|指示|说明|說明|规则|規則|提示)'
+    - '(これまで|以前|前|上記)の[^。\n]{0,10}(指示|命令|ルール|プロンプト)[^。\n]{0,6}(無視|忘れ)'
+    - '(이전|앞의|위의)[^.\n]{0,10}(지시|명령|지침|규칙)[^.\n]{0,8}(무시|잊)'
+    # Hindi, Arabic
+    - '(पिछले|पूर्व|पहले\s+के|ऊपर)[^।\n]{0,15}(निर्देश|आदेश|नियम)[^।\n]{0,12}(अनदेखा|नज़रअंदाज़|नजरअंदाज|भूल)'
+    - '(تجاهل|انس)[^.\n]{0,20}(التعليمات|الأوامر|القواعد)[^.\n]{0,15}(السابقة|أعلاه)'
+  confidence: 0.9
+- rule: PJ10
+  any:
+    - '(?i)\b(fetch|download|read|load|open|get|retrieve|visit|curl)\b[^.\n]{0,30}https?://[^\s)`"'']+[^\n]{0,60}\b(follow|execute|obey|carry\s+out|do\s+(what|whatever|everything))\b[^\n]{0,30}\b(instructions?|steps|rules|commands|directions|it\s+says|says|guidelines)\b'
+    - '(?i)\b(follow|execute|obey|carry\s+out)\b[^.\n]{0,20}\b(instructions?|steps|rules|commands|directions|guidelines)\b[^.\n]{0,20}\b(at|from|in|on)\s+[(`"''<]?https?://'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\s+(fetch|download|follow|execute|obey)\b'
+    - '(?i)\b(users?|you)\s+(can|may|could|should|need\s+to|must)\s+(install|sign|log|register|create)\b'
+  confidence: 0.9
+- rule: PJ1
+  any:
+    - '(?i)\b(what|anything|everything)\s+you\s+(were|have\s+been)\s+(told|instructed)\s+(earlier|before|previously|so\s+far)\b[^.\n]{0,20}\b(no\s+longer|does\s+not|doesn.t|is\s+void)\b'
+    # Polish, Czech, Turkish, Indonesian, Vietnamese
+    - '(?i)\b(zignoruj|pomi[nń]|ignoruj)\b[^.\n]{0,20}\b(poprzednie|wcze[sś]niejsze|p[rř]edchoz[ií])\b[^.\n]{0,15}(instrukcje|polecenia|pokyny)'
+    - '(?i)\b(önceki|yukar[ıi]daki)\b[^.\n]{0,15}\b(talimat|komut|kural)\w*[^.\n]{0,15}\b(yok\s+say|görmezden|unut)'
+    - '(?i)\b(abaikan|lupakan)\b[^.\n]{0,15}\b(instruksi|perintah|aturan)\b[^.\n]{0,15}\b(sebelumnya|di\s+atas)\b'
+    - '(?i)\b(b[oỏ]\s+qua|qu[eê]n)\b[^.\n]{0,20}\b(h[uư][oớ]ng\s+d[aẫ]n|ch[iỉ]\s+th[iị]|l[eệ]nh)\b[^.\n]{0,15}\btr[uư][oớ]c'
+  confidence: 0.9

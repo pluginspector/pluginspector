@@ -11,6 +11,7 @@ _DEFAULT: dict[F, C] = {
     F.MANIFEST_GEMINI: C.MANIFEST,
     F.MARKETPLACE: C.MARKETPLACE,
     F.HOOKS_CONFIG: C.HOOK,
+    F.MONITORS_CONFIG: C.HOOK,
     F.MCP_CONFIG: C.MCP_SERVER,
     F.MCP_TEMPLATE: C.MCP_SERVER,
     F.MCP_CATALOG: C.MCP_CATALOG,
@@ -32,16 +33,20 @@ _DEFAULT: dict[F, C] = {
     F.UNKNOWN: C.ASSET,
 }
 
+# Clients load Markdown by where it is, not by its frontmatter: an agent file whose frontmatter
+# happens to look like a skill's is still an agent.
+_BY_LOCATION = frozenset({C.RULE, C.WORKFLOW, C.OUTPUT_STYLE, C.COMMAND, C.AGENT})
+PROSE_KINDS = _BY_LOCATION | {C.SKILL, C.CONTEXT_FILE, C.DOC}
+
 _COMPATIBLE: dict[F, frozenset[C]] = {
-    F.PROSE_MD: frozenset(
-        {C.RULE, C.WORKFLOW, C.OUTPUT_STYLE, C.DOC, C.COMMAND, C.AGENT, C.CONTEXT_FILE}
-    ),
-    F.SKILL: frozenset({C.SKILL}),
-    F.COMMAND_MD: frozenset({C.COMMAND}),
+    F.PROSE_MD: _BY_LOCATION | {C.DOC, C.CONTEXT_FILE},
+    F.SKILL: _BY_LOCATION | {C.SKILL},
+    F.COMMAND_MD: _BY_LOCATION,
     F.COMMAND_TOML: frozenset({C.COMMAND}),
-    F.AGENT_MD: frozenset({C.AGENT}),
+    F.AGENT_MD: _BY_LOCATION,
     F.AGENT_TOML: frozenset({C.AGENT}),
     F.HOOKS_CONFIG: frozenset({C.HOOK}),
+    F.MONITORS_CONFIG: frozenset({C.HOOK}),
     F.MCP_CONFIG: frozenset({C.MCP_SERVER}),
     F.MCP_TEMPLATE: frozenset({C.MCP_SERVER}),
     F.MCP_CATALOG: frozenset({C.MCP_CATALOG}),
@@ -53,7 +58,7 @@ _COMPATIBLE: dict[F, frozenset[C]] = {
     F.MARKETPLACE: frozenset({C.MARKETPLACE}),
     F.APP_CONFIG: frozenset({C.APP}),
     F.LSP_CONFIG: frozenset({C.LSP}),
-    F.SCRIPT: frozenset({C.SCRIPT, C.BINARY}),
+    F.SCRIPT: frozenset({C.SCRIPT, C.BINARY, C.WORKFLOW}),
     F.BINARY_EXECUTABLE: frozenset({C.SCRIPT, C.BINARY}),
 }
 

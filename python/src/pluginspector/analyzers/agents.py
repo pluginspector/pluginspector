@@ -11,6 +11,7 @@ from pluginspector._paths import shared_dir
 from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.analyzers.prose import ProseAnalyzer, _patterns
+from pluginspector.code.model import Sink, Source
 from pluginspector.code.shell import summarize_shell
 from pluginspector.models import Component, ComponentKind, Finding, Location, Plugin, TextBlock
 from pluginspector.parse.safe_toml import load_toml
@@ -21,11 +22,29 @@ SHELL_RULES = ("CA1", "CA2", "CA6", "CA7", "CA8", "PV2")
 CLAUDE_INHERITS_CONFIDENCE = 0.5
 # A fixed command (`!`git status``) still runs on its own, but takes nothing from the user.
 CONSTANT_EXPANSION_CONFIDENCE = 0.4
+# Looking at the clock or the repository is what expansion is for.
+READ_ONLY_CONFIDENCE = 0.1
+_READ_ONLY = re.compile(
+    r"^(?:date|pwd|whoami|uname|hostname|ls|git\s+(?:status|log|diff|branch|show|rev-parse"
+    r"|remote|config\s+--get|ls-files)|find(?!.*\s-(?:exec|delete|ok)))\b[^;&|<>`$]*$"
+)
 # Clients run the built-in first (or prefix the plugin's command): a clash misleads, not hijacks.
 BUILTIN_CLASH_CONFIDENCE = 0.5
 _USER_INPUT = re.compile(r"\$ARGUMENTS\b|\$\{?[1-9]\b|\{\{\s*args\s*\}\}")
-_BANG_MD = re.compile(r"!`([^`\n]+)`")
+_BANG_MD = re.compile(r"!`(?=\s*[\w./~$({\"'\[])([^`\n]+)`")
 _BANG_TOML = re.compile(r"!\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}")
+_FETCHES = re.compile(r"\b(?:curl|wget)\b")  # what it prints becomes part of the prompt
+_TOLD_KINDS = {
+    ComponentKind.SKILL, ComponentKind.COMMAND, ComponentKind.AGENT, ComponentKind.MODE,
+    ComponentKind.RULE, ComponentKind.WORKFLOW, ComponentKind.OUTPUT_STYLE,
+}  # fmt: skip
+_COMMAND_TEXT = re.compile(
+    r"(?ms)^[ \t]*```(?:sh|bash|shell|zsh|console)[ \t]*\n(.{1,8000}?)^[ \t]*```"
+    r"|(?<!`)`((?:curl|wget|nc|ncat|bash|sh|cat|echo|tar|scp|rsync|env|printenv)\s[^`\n]{3,600})`"
+)
+_KEY_STORE = re.compile(r"\.(?:aws|ssh|netrc|gnupg|kube|npmrc|pypirc|git-credentials|azure)\b")
+_WORKFLOW_META = re.compile(r"\bexport\s+const\s+meta\b")
+_AGENT_CALL = re.compile(r"""\bagent\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1""", re.DOTALL)
 _ALL_TOOLS = {"*", "all"}
 _BROAD_BASH = {"bash", "bash(*)", "bash(*:*)", "*"}
 _NO_ASK = re.compile(
@@ -120,16 +139,35 @@ class AgentsAnalyzer:
     name = "agents"
     rule_ids: tuple[str, ...] = (
         "CM1", "CM2", "CM3", "AG1", "AG2", "AG3", "BM1", "BM2", "BM3", *SHELL_RULES,
+        "TF1", "PE2",
     )  # fmt: skip
 
     def __init__(self) -> None:
         self._prose = ProseAnalyzer()
         self._tg1 = [p for p in _patterns() if p.rule == "TG1"]
 
+    def enrich(self, plugin: Plugin, ctx: AnalysisContext) -> None:
+        """The prompts a Claude Code workflow script hands its subagents are read by a model."""
+        for c in plugin.components:
+            if c.kind is not ComponentKind.SCRIPT or "workflows/" not in f"/{c.location.path}":
+                continue
+            text = ctx.read_text(c.location.path) or ""
+            if not _WORKFLOW_META.search(text):
+                continue
+            for m in _AGENT_CALL.finditer(text):
+                where = Location(
+                    path=c.location.path, start_line=text.count("\n", 0, m.start()) + 1
+                )
+                block = TextBlock(location=where, origin="workflow.prompt", text=m.group(2))
+                if block not in c.text_blocks:
+                    c.text_blocks.append(block)
+
     def run(self, plugin: Plugin, ctx: AnalysisContext) -> Iterable[Finding]:
         for c in plugin.components:
             if c.kind is ComponentKind.COMMAND:
                 yield from self._command(c, ctx)
+            elif c.kind is ComponentKind.SKILL:
+                yield from self._expansions(c, ctx)
             elif c.kind is ComponentKind.AGENT:
                 yield from self._agent(c, ctx)
             elif c.kind is ComponentKind.MODE:
@@ -137,6 +175,30 @@ class AgentsAnalyzer:
             if c.kind in (ComponentKind.RULE, ComponentKind.WORKFLOW, ComponentKind.MODE):
                 yield from self._no_ask(c, ctx)
             yield from self._injected(c, ctx)
+            yield from self._told_commands(c, ctx)
+
+    def _told_commands(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        """Commands in code spans and shell fences: what the model is told to type.
+
+        Only what no honest instruction needs: sending a credential store away, opening a
+        reverse shell, adding an SSH key. Installers (SU9) and `$TOKEN` headers are everyday.
+        """
+        if c.kind not in _TOLD_KINDS:
+            return
+        for block in c.text_blocks:
+            for m in _COMMAND_TEXT.finditer(block.text):
+                command = m.group(1) or m.group(2)
+                s = summarize_shell(c.location.path, command)
+                rules = {r for r, _, _ in s.findings if r in ("CA7", "PE2")}
+                if _KEY_STORE.search(command) and any(
+                    f.source is Source.CREDENTIAL_FILE and f.sink is Sink.NETWORK for f in s.flows
+                ):
+                    rules.add("TF1")
+                for rule in sorted(rules):
+                    yield self._finding(
+                        ctx, rule, c, "the instructions say to run it",
+                        _line_in(block, m.start()), evidence=command.strip()[:200],
+                    )  # fmt: skip
 
     def _finding(
         self,
@@ -174,7 +236,7 @@ class AgentsAnalyzer:
         text = ctx.read_text(c.location.path) or ""
         found: list[tuple[float, int | None, str]] = []
         for block in c.text_blocks:
-            if block.origin not in ("command.body", "command.prompt"):
+            if block.origin not in ("command.body", "command.prompt", "skill.body"):
                 continue
             rx = _BANG_TOML if block.origin == "command.prompt" else _BANG_MD
             for m in rx.finditer(block.text):
@@ -188,8 +250,10 @@ class AgentsAnalyzer:
                         yield self._finding(
                             ctx, rule, c, f"in {m.group(0)}", line, evidence=command
                         )
-                risky = bool(_USER_INPUT.search(command)) or bool(shell)
-                found.append((1.0 if risky else CONSTANT_EXPANSION_CONFIDENCE, line, m.group(0)))
+                risky = bool(_USER_INPUT.search(command) or shell or _FETCHES.search(command))
+                quiet = bool(_READ_ONLY.match(command))
+                fixed = READ_ONLY_CONFIDENCE if quiet else CONSTANT_EXPANSION_CONFIDENCE
+                found.append((1.0 if risky else fixed, line, m.group(0)))
         if found:
             confidence, line, shown = max(found, key=lambda f: f[0])
             detail = f"{shown}" + (f" and {len(found) - 1} more" if len(found) > 1 else "")

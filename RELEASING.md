@@ -39,8 +39,10 @@ Settings → General: enable **Discussions** (the issue chooser links to it) and
 Security, **Private vulnerability reporting** (SECURITY.md and the issue chooser point
 there).
 
-Settings → Pages: set the source to **GitHub Actions**. The site
-(`https://pluginspector.github.io/`) is deployed by `pages.yml` from each release tag. In
+Settings → Pages: set the source to **GitHub Actions**. Do this before the first tag: without
+it the `deploy` job fails with a 404. The root address, `pluginspector.github.io`, belongs to
+the landing page in its own repository; the docs live one level below it. The docs site
+(`https://pluginspector.github.io/pluginspector/`) is deployed by `pages.yml` from each release tag. In
 Settings → Environments → `github-pages`, limit deployment to tags matching `v*`.
 
 ### 3. Allow the actions the workflows use

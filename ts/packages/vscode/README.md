@@ -27,6 +27,3 @@ set `pluginspector.path`.
 | `pluginspector.path` | `pluginspector` | The executable to run. |
 | `pluginspector.platforms` | empty (detected) | Clients to judge the plugin for, e.g. `claude,codex`. |
 | `pluginspector.scanOnSave` | `false` | Scan again when a hooks, MCP, manifest or `SKILL.md` file is saved. |
-
-PluginSpector is an independent open-source project, not affiliated with or endorsed by
-Anthropic, OpenAI, GitHub, Google or IBM.

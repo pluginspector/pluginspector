@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import posixpath
 import shlex
 import tomllib
 from pathlib import Path
@@ -26,7 +27,7 @@ from pluginspector.models import (
     TextBlock,
 )
 from pluginspector.parse.depth import TOO_DEEP, TooDeep
-from pluginspector.parse.hooks import ParsedHook, parse_hooks
+from pluginspector.parse.hooks import MODULE_EVENT, ParsedHook, parse_hooks, parse_monitors
 from pluginspector.parse.issues import ParseIssue
 from pluginspector.parse.jsonc import loads_jsonc
 from pluginspector.parse.manifest import parse_manifest
@@ -47,6 +48,9 @@ _MD_KINDS = {
 }
 _INLINE_HOOK_FIELDS = ("hooks", "extensions.com.openai.hooks")
 _INLINE_MCP_FIELDS = ("mcpServers",)
+_INLINE_MONITOR_FIELDS = ("experimental.monitors", "monitors")
+_BUNDLE_EXT = (".mcpb", ".dxt")
+HEADERS_HELPER = "mcp.headers_helper"
 _DEFAULT_PROMPT_KEYS = {"default-prompt", "defaultPrompt"}
 
 
@@ -79,13 +83,17 @@ def _block(path: str, origin: str, text: str, line: int | None = None) -> TextBl
 def _hook_component(path: str, h: ParsedHook, metadata: dict[str, Any]) -> Component:
     targets = []
     if h.command:
-        targets.append(ExecTarget(origin="hook.command", command=h.command, argv=_argv(h.command)))
+        argv = _argv(h.command)
+        if h.event == MODULE_EVENT and len(argv) == 2:  # relative to the hooks file, not the root
+            argv = ["node", posixpath.join(posixpath.dirname(path), argv[1])]
+        targets.append(ExecTarget(origin="hook.command", command=h.command, argv=argv))
     return Component(
         id=f"hook:{path}#{h.index}",
         kind=ComponentKind.HOOK,
         name=f"{h.event}#{h.index}",
         location=Location(path=path),
         metadata=metadata,
+        text_blocks=[_block(path, "hook.prompt", h.prompt)] if h.prompt else [],
         exec_targets=targets,
         hook=HookSpec(
             event=h.event,
@@ -93,6 +101,9 @@ def _hook_component(path: str, h: ParsedHook, metadata: dict[str, Any]) -> Compo
             hook_type=h.hook_type,
             command=h.command,
             timeout=h.timeout,
+            url=h.url,
+            prompt=h.prompt,
+            shell=h.shell,
         ),
     )
 
@@ -116,9 +127,13 @@ def _mcp_spec(s: ParsedMcpServer) -> McpSpec:
 
 
 def _mcp_targets(s: ParsedMcpServer) -> list[ExecTarget]:
-    if not s.command:
-        return []
-    return [ExecTarget(origin="mcp.command", command=s.command, argv=[s.command, *s.args])]
+    out = []
+    if s.command:
+        out.append(ExecTarget(origin="mcp.command", command=s.command, argv=[s.command, *s.args]))
+    if s.headers_helper:
+        helper = s.headers_helper
+        out.append(ExecTarget(origin=HEADERS_HELPER, command=helper, argv=_argv(helper)))
+    return out
 
 
 def _mcp_component(path: str, s: ParsedMcpServer, metadata: dict[str, Any]) -> Component:
@@ -181,6 +196,10 @@ class _Builder:
             hooks, issues = parse_hooks(loads_jsonc(text))
             self.parse_issues(path, issues)
             self.components.extend(_hook_component(path, h, {}) for h in hooks)
+        elif kind == FileKind.MONITORS_CONFIG:
+            hooks, issues = parse_monitors(loads_jsonc(text))
+            self.parse_issues(path, issues)
+            self.components.extend(_hook_component(path, h, {}) for h in hooks)
         elif kind in (FileKind.MCP_CONFIG, FileKind.MCP_TEMPLATE):
             servers, issues = parse_mcp(loads_jsonc(text))
             self.parse_issues(path, issues)
@@ -232,6 +251,20 @@ class _Builder:
                 self.parse_issues(path, issues)
                 meta = {"inline_field": field}
                 self.components.extend(_hook_component(path, h, meta) for h in hooks)
+        for field in _INLINE_MONITOR_FIELDS:
+            value = dotted(m.raw, field)
+            if isinstance(value, list) and any(isinstance(v, dict) for v in value):
+                hooks, issues = parse_monitors(value)
+                self.parse_issues(path, issues)
+                # Numbered apart from the manifest's own hooks, so component ids stay unique.
+                self.components.extend(
+                    _hook_component(f"{path}", h, {"inline_field": field}).model_copy(
+                        update={"id": f"monitor:{path}#{h.index}"}
+                    )
+                    for h in hooks
+                )
+        self.inline_commands(path, m.raw.get("commands"))
+        self.bundles(path, m.raw.get("mcpServers"))
         for field in _INLINE_MCP_FIELDS:
             value = m.raw.get(field)
             if isinstance(value, dict):
@@ -239,6 +272,37 @@ class _Builder:
                 self.parse_issues(path, issues)
                 meta = {"inline_field": field}
                 self.components.extend(_mcp_component(path, s, meta) for s in servers)
+
+    def inline_commands(self, path: str, value: Any) -> None:
+        """Claude Code's ``"commands": {"about": {"content": "..."}}``."""
+        for name, cfg in value.items() if isinstance(value, dict) else ():
+            if not isinstance(cfg, dict) or not isinstance(cfg.get("content"), str):
+                continue
+            blocks = [_block(path, "command.body", cfg["content"])]
+            if isinstance(cfg.get("description"), str):
+                blocks.append(_block(path, "command.description", cfg["description"]))
+            tools = cfg.get("allowedTools")
+            self.components.append(
+                Component(
+                    id=f"command:{path}#{name}",
+                    kind=ComponentKind.COMMAND,
+                    name=str(name),
+                    location=Location(path=path),
+                    text_blocks=blocks,
+                    metadata={
+                        "inline_field": "commands",
+                        "frontmatter": {"name": str(name), "allowed-tools": tools or []},
+                    },
+                )
+            )
+
+    def bundles(self, path: str, value: Any) -> None:
+        """A packaged MCP server is an archive the scan does not open: say so."""
+        for v in value if isinstance(value, list) else [value]:
+            if isinstance(v, str) and v.split("?", 1)[0].lower().endswith(_BUNDLE_EXT):
+                self.issues.append(
+                    CompletenessIssue(reason="mcp_bundle_not_scanned", path=path, detail=v[:200])
+                )
 
     def markdown(self, path: str, kind: ComponentKind, text: str) -> None:
         try:

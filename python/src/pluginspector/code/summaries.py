@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import re
+import shlex
 from typing import Literal
 
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.code import js, python, shell
 from pluginspector.code.js import summarize_js
+from pluginspector.code.lexical import (
+    BY_PROGRAM,
+    LexicalLang,
+    language_by_name,
+    language_by_shebang,
+    summarize_lexical,
+)
 from pluginspector.code.model import Call, CodeSummary
 from pluginspector.code.python import summarize_python
 from pluginspector.code.shell import summarize_shell
+from pluginspector.ir.components import HEADERS_HELPER
 from pluginspector.models import CompletenessIssue, Component, ComponentKind, Plugin, Reach
+from pluginspector.parse.jsonc import loads_jsonc
 
 COMMAND_SUFFIX = "#command"
 _CACHE_KEY = "code.summaries"
@@ -18,14 +29,27 @@ _SHELL_SUFFIXES = (".sh", ".bash", ".zsh", ".ksh")
 _JS_SUFFIXES = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")
 _TOO_LARGE = ("file_too_large", "total_size_limit")
 
-Lang = Literal["shell", "python", "js"]
+Lang = Literal["shell", "python", "js"] | LexicalLang
+_SHELL_PROGRAMS = {"sh", "bash", "zsh", "dash", "ksh", "ash", "source", "."}
+_PROGRAM_LANG: dict[str, Lang] = {"python": "python", "node": "js", "deno": "js", "bun": "js"}
+# Suffixes that are plainly not something this scanner can read as shell.
+_DATA_SUFFIXES = (
+    ".json", ".md", ".txt", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".env", ".csv",
+    ".html", ".css", ".svg", ".xml", ".lock", ".log",
+)  # fmt: skip
+
+
+# `cargo run --manifest-path x/Cargo.toml` compiles and runs code no reader here covers.
+_BUILD_FILE = re.compile(
+    r"(?:^|/)(?:Cargo\.toml|Package\.swift|pom\.xml|build\.gradle|\w+\.csproj)"
+)
 
 
 def language_of(path: str, text: str) -> Lang | None:
     lower = path.lower()
     if lower.endswith(_SHELL_SUFFIXES):
         return "shell"
-    if lower.endswith((".py", ".pyw")):
+    if lower.endswith((".py", ".pyw", ".ipynb")):
         return "python"
     if lower.endswith(_JS_SUFFIXES):
         return "js"
@@ -37,7 +61,62 @@ def language_of(path: str, text: str) -> Lang | None:
             return "js"
         if first.rstrip().endswith("sh") or any(f"/{x}" in first for x in ("sh", "bash", "zsh")):
             return "shell"
-    return None
+    return language_by_name(path) or language_by_shebang(first)
+
+
+def language_from_command(argv: list[str], path: str) -> Lang | None:
+    """How the program that runs ``path`` reads it; shell when the file is run directly."""
+    program = ""
+    for word in argv:
+        name = word.replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
+        if word.replace("\\", "/").endswith(path):
+            break
+        if not name.startswith("-") and name not in ("env", "exec", "sudo", "nohup"):
+            program = name.rstrip("0123456789.")
+            break
+    if not program or program in _SHELL_PROGRAMS:
+        suffix = "." + path.rsplit(".", 1)[-1].lower() if "." in path.rsplit("/", 1)[-1] else ""
+        return None if suffix in _DATA_SUFFIXES else "shell"
+    return _PROGRAM_LANG.get(program) or BY_PROGRAM.get(program)
+
+
+def notebook_code(text: str) -> str:
+    """A notebook's code cells as one Python program; ``!command`` lines become shell calls."""
+    try:
+        cells = loads_jsonc(text).get("cells", [])
+    except (ValueError, AttributeError):
+        return text  # not a notebook: the parser reports it
+    out = []
+    for cell in cells if isinstance(cells, list) else []:
+        if not isinstance(cell, dict) or cell.get("cell_type") != "code":
+            continue
+        source = cell.get("source", "")
+        body = "".join(map(str, source)) if isinstance(source, list) else str(source)
+        if body.startswith(("%%bash", "%%sh")):
+            out.append(f"import os; os.system({body.partition(chr(10))[2]!r})")
+            continue
+        for line in body.splitlines():
+            m = re.match(r"(\s*)(?:!|%(?:sx|system)\s)(.*)", line)
+            if m:
+                line = f"{m.group(1)}import os; os.system({m.group(2)!r})"
+            elif line.lstrip().startswith("%"):
+                line = "pass"
+            out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def command_text(c: Component) -> str | None:
+    """The command line a component runs: a hook's, a server's, or a language server's."""
+    if c.kind is ComponentKind.HOOK:
+        return c.hook.command if c.hook else None
+    if c.kind not in (ComponentKind.MCP_SERVER, ComponentKind.LSP):
+        return None
+    lines = [
+        t.command if t.origin == HEADERS_HELPER else shlex.join(t.argv)
+        for t in c.exec_targets
+        if t.argv
+    ]
+    return "\n".join(lines) or None
 
 
 def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary]:
@@ -49,10 +128,10 @@ def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary
     files = {f.path: f for f in plugin.files}
     seen: set[str] = set()
 
-    def add_file(path: str, referenced: bool, runs: bool) -> None:
+    def add_file(path: str, argv: list[str] | None, runs: bool) -> None:
         """``runs``: on an exec path, so a file left unread makes the scan incomplete."""
-        if path in seen:
-            return
+        if path in seen or path.lower().endswith((".d.ts", ".d.mts", ".d.cts")):
+            return  # type declarations never run
         seen.add(path)
         text = ctx.read_text(path)
         if text is None:
@@ -62,9 +141,19 @@ def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary
                 ctx.issues.append(CompletenessIssue(reason=reason, path=path, analyzer="code"))
             return
         lang = language_of(path, text)
-        if lang is None and referenced and not (files.get(path) and files[path].is_binary):
-            lang = "shell"  # run by a hook with no suffix or shebang: read it as shell
+        binary = path in files and files[path].is_binary
+        if lang is None and argv is not None and not binary:
+            lang = language_from_command(argv, path)
+        elif lang is None and runs and not binary and "." not in path.rsplit("/", 1)[-1]:
+            lang = "shell"  # no suffix, no shebang: the shell that starts it reads it
         if lang is None:
+            builds = _BUILD_FILE.search(path) is not None and argv is not None
+            is_data = path.lower().endswith(_DATA_SUFFIXES) and not builds
+            if runs and not binary and not is_data:
+                # It runs and nothing here can read it: say so rather than call it clean.
+                ctx.issues.append(
+                    CompletenessIssue(reason="unsupported_language", path=path, analyzer="code")
+                )
             return
         summary = _summarize(lang, path, text)
         if not summary.parsed and runs:
@@ -72,16 +161,24 @@ def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary
             ctx.issues.append(CompletenessIssue(reason=reason, path=path, analyzer="code"))
         out[path] = summary
 
+    argv_of = {
+        p: t.argv for c in plugin.components for t in c.exec_targets for p in t.resolved_paths
+    }
     for c in plugin.components:
         if c.kind is ComponentKind.SCRIPT:
-            add_file(c.location.path, referenced=False, runs=on_exec_path(c))
-        elif c.kind is ComponentKind.HOOK and c.hook and c.hook.command:
+            add_file(c.location.path, argv=argv_of.get(c.location.path), runs=on_exec_path(c))
+        elif command := command_text(c):
             key = c.id + COMMAND_SUFFIX
-            out[key] = summarize_shell(key, c.hook.command)
+            powershell = c.hook is not None and c.hook.shell == "powershell"
+            out[key] = (
+                summarize_lexical(key, command, "powershell")
+                if powershell
+                else summarize_shell(key, command)
+            )
     for c in plugin.components:
         for target in c.exec_targets:
             for path in target.resolved_paths:
-                add_file(path, referenced=True, runs=True)
+                add_file(path, argv=target.argv, runs=True)
     ctx.cache[_CACHE_KEY] = out
     return out
 
@@ -90,8 +187,10 @@ def _summarize(lang: Lang, path: str, text: str) -> CodeSummary:
     if lang == "shell":
         return summarize_shell(path, text)
     if lang == "python":
-        return summarize_python(path, text)
-    return summarize_js(path, text)
+        return summarize_python(path, notebook_code(text) if path.endswith(".ipynb") else text)
+    if lang == "js":
+        return summarize_js(path, text)
+    return summarize_lexical(path, text, lang)
 
 
 def owner(plugin: Plugin, key: str) -> Component | None:
@@ -123,5 +222,7 @@ def is_launch(summary: CodeSummary, call: Call) -> bool:
         return name in shell._INTERP
     if summary.language == "python":
         return name in python._SHELL_CALLS or name.startswith(("os.exec", "os.spawn"))
+    if summary.language not in ("javascript", "typescript"):
+        return name == "shell"
     last = name.rsplit(".", 1)[-1]
     return (name.startswith("child_process.") and last in js._SHELL_FNS) or name in js._SHELL_OTHER

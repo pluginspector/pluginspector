@@ -24,5 +24,4 @@ Exit codes: `0` passed, `1` a gate failed (DO NOT INSTALL, an active CRITICAL fi
 - Rules: https://github.com/pluginspector/pluginspector/tree/main/docs/rules
 - Changelog: https://github.com/pluginspector/pluginspector/blob/main/CHANGELOG.md
 
-PluginSpector is an independent community project, not affiliated with or endorsed by
-Anthropic, OpenAI, GitHub, Google or IBM. Apache-2.0.
+License: Apache-2.0.

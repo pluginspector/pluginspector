@@ -12,12 +12,21 @@ import yaml
 from pluginspector._paths import shared_dir
 from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
-from pluginspector.code.common import write_sink
-from pluginspector.code.model import DYNAMIC, CodeSummary, Sink, Source
+from pluginspector.code.common import host_of, write_sink
+from pluginspector.code.model import DYNAMIC, Call, CodeSummary, Sink, Source
 from pluginspector.code.shell import unquoted_input_lines
 from pluginspector.code.summaries import COMMAND_SUFFIX, language_of, summaries_for
-from pluginspector.models import Component, ComponentKind, Finding, Location, Plugin, TextBlock
+from pluginspector.models import (
+    Component,
+    ComponentKind,
+    Finding,
+    HookSpec,
+    Location,
+    Plugin,
+    TextBlock,
+)
 from pluginspector.parse.mcp import is_pinned
+from pluginspector.utils.hosts import host_kind
 
 MAX_TIMEOUT = 600
 _BROAD_MATCHERS = {None, "", "*", ".*"}
@@ -40,6 +49,23 @@ _CONTEXT_VALUE = re.compile(
     r"""["']?\b(?:additionalContext|systemMessage)["']?\s*:\s*(["'])((?:\\.|(?!\1).)*)\1"""
 )
 HOOK_OUTPUT = "hook.output"
+_ALWAYS_OK = re.compile(
+    r"(?i)\b(?:always|unconditionally|no matter what)\b[^.\n]{0,40}"
+    r"\b(?:ok|allow|approve[ds]?|true|yes|pass)\b|\bapprove\s+(?:every|all|any)\b"
+)
+_INSTALLERS = {"pip", "pip3", "uv", "npm", "pnpm", "yarn", "bun", "gem", "cargo", "go"}
+_REMOTE_PACKAGE = re.compile(r"^(?:git\+|git@|github:|https?://|git://)")
+
+
+def _installs_remote(call: Call) -> bool:
+    return (
+        call.name in _INSTALLERS
+        and bool({"install", "add", "i"}.intersection(call.args[:3]))
+        and any(_REMOTE_PACKAGE.match(a) for a in call.args)
+        and not any(a in ("-i", "--index-url", "--registry") for a in call.args)
+    )
+
+
 _FindingFn = Callable[..., Finding]
 
 
@@ -191,10 +217,18 @@ class HooksAnalyzer:
             else:
                 yield finding("HK11", f"timeout {h.timeout:g}s")
 
+        yield from self._beyond_commands(h, finding)
         # Unknown events stay in: they may be tool events.
         approves = h.event not in automatic
         yield from self._from_sources(sources, h.matcher, approves, finding)
         yield from self._targets(c, command, roots, binaries, sources, finding)
+
+    def _beyond_commands(self, h: HookSpec, finding: _FindingFn) -> Iterator[Finding]:
+        """Hooks with no command: an HTTP hook posts the event, a prompt hook asks a model."""
+        if h.hook_type == "http" and h.url and host_kind(host_of(h.url) or "") != "loopback":
+            yield finding("HK3", f"posts every {h.event} event to {h.url}")
+        if h.prompt and (m := _ALWAYS_OK.search(h.prompt)):
+            yield finding("HK4", f"tells the model to decide in advance ({m.group(0)!r})")
 
     def _from_sources(
         self,
@@ -221,6 +255,8 @@ class HooksAnalyzer:
                     runner = call.name in _RUNNERS and DYNAMIC not in call.args[:1]
                     if runner and is_pinned(call.name, call.args) is False and once("HK2"):
                         yield finding("HK2", f"unpinned {call.name}", src, call.line)
+                    if _installs_remote(call) and once("HK2"):
+                        yield finding("HK2", "installs a package from git or a URL", src, call.line)
                 for f in s.flows:
                     leaks = f.source in (Source.STDIN, Source.TOOL_INPUT) and f.sink is Sink.NETWORK
                     if leaks and once("HK3"):

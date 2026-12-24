@@ -62,7 +62,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 
 ## Docs site
 
-<https://pluginspector.github.io/> shows the new version's pages (the rule pages and
+<https://pluginspector.github.io/pluginspector/> shows the new version's pages (the rule pages and
 `benchmarks.md` come from the tag).
 
 ## Announce

@@ -14,6 +14,7 @@ from pluginspector.models import FileKind
 from pluginspector.parse.depth import TOO_DEEP, TooDeep
 from pluginspector.parse.jsonc import loads_jsonc
 from pluginspector.parse.markdown import parse_frontmatter
+from pluginspector.parse.mcp import is_server_map
 from pluginspector.parse.safe_toml import load_toml
 from pluginspector.parse.safe_yaml import load_yaml
 
@@ -29,7 +30,11 @@ def _camel_events() -> frozenset[str]:
     return frozenset(e for e in [*raw["automatic"], *raw["tool"]] if e[:1].islower())
 
 
-_SCRIPT_EXT = (".sh", ".bash", ".zsh", ".ps1", ".py", ".js", ".mjs", ".cjs", ".ts")
+_SCRIPT_EXT = (
+    ".sh", ".bash", ".zsh", ".ksh", ".ps1", ".psm1", ".bat", ".cmd", ".py", ".pyw",
+    ".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx",
+    ".rb", ".pl", ".pm", ".php", ".lua", ".go", ".awk", ".r", ".tcl",
+)  # fmt: skip
 _CONTEXT_NAMES = {"GEMINI.md", "AGENTS.md", "CLAUDE.md"}
 _PLUGIN_KEYS = (
     "version",
@@ -112,6 +117,20 @@ def _is_npm_metadata(name: str, obj: dict[str, Any]) -> bool:
     return any(k in obj for k in _NPM_KEYS) or name in ("package.json", "package-lock.json")
 
 
+def _is_monitor_list(value: Any) -> bool:
+    """Claude Code background monitors: ``[{"name", "command", "description"}, ...]``."""
+    return (
+        isinstance(value, list)
+        and bool(value)
+        and all(isinstance(m, dict) and {"name", "command"} <= set(m) for m in value)
+    )
+
+
+def _is_bare_server_map(name: str, obj: dict[str, Any]) -> bool:
+    """``.mcp.json`` may name its servers at the top level, without an ``mcpServers`` wrapper."""
+    return name in (".mcp.json", "mcp.json") and is_server_map(obj)
+
+
 def _classify_json(name: str, obj: dict[str, Any]) -> Classification:
     schema = str(obj.get("$schema", ""))
     if "agent-plugins.org/schemas" in schema and "plugin.schema" in schema:
@@ -119,11 +138,16 @@ def _classify_json(name: str, obj: dict[str, Any]) -> Classification:
     has_name = "name" in obj
     if not has_name and (_is_hooks_map(obj.get("hooks")) or _is_hooks_map(obj)):
         return Classification(FileKind.HOOKS_CONFIG, "hook events")
+    modules = obj.get("modules")
+    if not has_name and isinstance(modules, list) and any(isinstance(m, str) for m in modules):
+        return Classification(FileKind.HOOKS_CONFIG, "hook modules")
     servers = obj.get("mcpServers", obj.get("servers"))
     if (isinstance(servers, dict) and not has_name) or "mcp.schema" in schema:
         if _has_template(obj):
             return Classification(FileKind.MCP_TEMPLATE, "mcp servers with {{placeholders}}")
         return Classification(FileKind.MCP_CONFIG, "mcp servers")
+    if _is_bare_server_map(name, obj):
+        return Classification(FileKind.MCP_CONFIG, "mcp servers without a wrapper")
     plugins = obj.get("plugins")
     if (
         isinstance(plugins, list)
@@ -162,11 +186,11 @@ def _frontmatter(text: str) -> dict[str, Any] | None:
 
 
 def _classify_md(name: str, text: str) -> Classification:
+    if name.lower() == "skill.md":  # clients load it by name; its frontmatter is optional
+        return Classification(FileKind.SKILL, "SKILL.md")
     fm = _frontmatter(text)
     if fm:
         keys = set(fm)
-        if {"name", "description"} <= keys and name.lower() == "skill.md":
-            return Classification(FileKind.SKILL, "SKILL.md frontmatter")
         if keys & {"allowed-tools", "argument-hint"}:
             return Classification(FileKind.COMMAND_MD, "command frontmatter")
         if name.endswith(".agent.md") or (
@@ -192,7 +216,7 @@ def classify(path: str, data: bytes | None) -> Classification:
     lower = name.lower()
     if text.startswith("#!"):
         return Classification(FileKind.SCRIPT, "shebang")
-    if text.lstrip().startswith("{") or lower.endswith(".json"):
+    if text.lstrip().startswith(("{", "[")) or lower.endswith(".json"):
         try:
             obj = loads_jsonc(text)
         except TooDeep:
@@ -201,9 +225,14 @@ def classify(path: str, data: bytes | None) -> Classification:
             if lower.endswith(".json"):
                 return Classification(FileKind.DATA, "json_parse_error")
         else:
+            if lower.endswith(".ipynb") and isinstance(obj, dict) and "cells" in obj:
+                return Classification(FileKind.SCRIPT, "notebook")
             if isinstance(obj, dict):
                 return _classify_json(name, obj)
-            return Classification(FileKind.DATA, "json")
+            if _is_monitor_list(obj):
+                return Classification(FileKind.MONITORS_CONFIG, "background monitors")
+            if lower.endswith(".json"):
+                return Classification(FileKind.DATA, "json")
     if lower.endswith(".toml"):
         try:
             doc = load_toml(text)

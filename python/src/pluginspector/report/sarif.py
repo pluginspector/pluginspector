@@ -11,7 +11,7 @@ from pluginspector.report.sanitize import clean
 from pluginspector.rules.registry import load_rules
 
 SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
-INFORMATION_URI = "https://pluginspector.github.io"
+INFORMATION_URI = "https://pluginspector.github.io/pluginspector/"
 SECURITY_SEVERITY = {
     Severity.CRITICAL: "9.0",
     Severity.HIGH: "7.0",

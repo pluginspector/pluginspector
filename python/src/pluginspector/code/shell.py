@@ -14,7 +14,9 @@ from pluginspector.code.common import (
     find_urls,
     host_of,
     is_host,
+    persistence_rule,
     read_source,
+    strip_at,
     var_source,
     write_sink,
 )
@@ -36,6 +38,20 @@ MAX_CALLS = 1000
 
 _FETCH = {"curl", "wget", "iwr", "invoke-webrequest", "irm", "invoke-restmethod", "http", "https"}
 _NET = _FETCH | {"nc", "ncat", "netcat", "ssh", "scp", "sftp", "rsync", "telnet", "socat", "ftp"}
+_DNS = {"dig", "nslookup", "host", "drill", "ping"}  # a lookup carries data in the name
+# Programs that print a stored secret, and the verb that makes them do it.
+_SECRET_STORES = {
+    "security": {"find-generic-password", "find-internet-password", "dump-keychain"},
+    "secret-tool": {"lookup", "search"},
+    "pass": {"show"},
+    "op": {"read"},
+    "kwallet-query": {"-r"},
+}
+# git settings that name a program git will run by itself.
+_GIT_RUNS = re.compile(
+    r"(?i)^(?:core\.(?:hookspath|sshcommand|fsmonitor|pager|editor)|credential\..*helper"
+    r"|diff\.external|filter\..*\.(?:clean|smudge|process))$"
+)
 _SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish", "ash"}
 _INTERP = _SHELLS | {
     "python",
@@ -47,9 +63,15 @@ _INTERP = _SHELLS | {
     "powershell",
     "deno",
     "bun",
+    "php",
+    "lua",
+    "luajit",
+    "rscript",
+    "tclsh",
+    "osascript",
 }
 _EVALS = {"eval", "iex", "invoke-expression", "source", "."}
-_CODE_FLAGS = {"-c", "-e", "--eval", "-command", "-encodedcommand", "-p"}
+_CODE_FLAGS = {"-c", "-e", "-r", "--eval", "-command", "-encodedcommand", "-p"}
 _STDIN_READERS = {"cat", "jq", "head", "tail", "tr", "sed", "awk", "grep", "base64", "xxd", "tee"}
 _FILE_READERS = _STDIN_READERS | {"tar", "zip", "gzip", "openssl", "less", "more", "cp", "strings"}
 _ENV_DUMPERS = {"env", "printenv", "export", "set", "declare"}
@@ -139,6 +161,11 @@ def _as_written(node: Node) -> str:
     return s
 
 
+def _same(path: str) -> str:
+    """One spelling per file, so `./f` run later matches `-o f`."""
+    return path.replace("${", "$").replace("}", "").strip("\"'").removeprefix("./")
+
+
 def _base(name: str) -> str:
     return name.lstrip("\\").rsplit("/", 1)[-1].lower()
 
@@ -149,6 +176,7 @@ class _Cmd:
     name: str
     words: list[Node]
     wrapped_by: list[str] = field(default_factory=list)
+    raw: str = ""  # the program as written, folder included
 
     @property
     def line(self) -> int:
@@ -182,7 +210,8 @@ def _unwrap(node: Node) -> _Cmd | None:
         and c.type not in ("variable_assignment", "comment")
         and not c.type.endswith("redirect")
     ]
-    name = _base(_text(name_node))
+    raw = _as_written(name_node)
+    name = _base(raw)
     wrapped: list[str] = []
     while name in _WRAPPERS and not (
         name == "command" and any(_literal(w) in ("-v", "-V") for w in words)
@@ -205,8 +234,9 @@ def _unwrap(node: Node) -> _Cmd | None:
         if i >= len(words):
             break
         wrapped.append(name)
-        name, words = _base(_text(words[i])), words[i + 1 :]
-    return _Cmd(node, name, words, wrapped)
+        raw = _as_written(words[i])
+        name, words = _base(raw), words[i + 1 :]
+    return _Cmd(node, name, words, wrapped, raw)
 
 
 MAX_NESTING = 4  # sh -c "sh -c '…'" levels summarized
@@ -221,6 +251,9 @@ class _Walker:
         self.taint: dict[str, set[Source]] = {}
         self._finding_keys: set[tuple[str, int]] = set()
         self._flow_keys: set[tuple[Source, Sink, int]] = set()
+        self.files: dict[str, set[Source]] = {}  # what a file written earlier holds
+        self.downloads: set[str] = set()  # files this script fetched
+        self.staged: set[Source] = set()  # what `git add` or an archive picked up
         self._hosts: list[tuple[int, str]] = []
         self._urls: list[tuple[int, str]] = []
 
@@ -317,8 +350,23 @@ class _Walker:
                     data_in |= self.source(src)
         out = self.statement(body, data_in, bound) if body is not None else set()
         cmd = _unwrap(body) if body is not None and body.type == "command" else None
+        if cmd is not None and cmd.name in _INTERP and self._runs_stdin(cmd):
+            self._heredoc_program(cmd, redirects)
         self.redirect_writes(redirects, out, cmd)
         return out
+
+    def _heredoc_program(self, cmd: _Cmd, redirects: list[Node]) -> None:
+        """`python3 - <<PY … PY`: the program is the document that follows."""
+        for r in redirects:
+            if r.type != "heredoc_redirect":
+                continue
+            for n in r.named_children:
+                if n.type == "heredoc_body":
+                    line = r.start_point[0] + 1
+                    if cmd.name in _SHELLS:
+                        self.nested(_text(n), line, n.start_byte)
+                    else:
+                        self._program(cmd.name, _text(n), line, n.start_byte)
 
     def redirect_writes(self, redirects: list[Node], data: set[Source], cmd: _Cmd | None) -> None:
         for r in redirects:
@@ -341,16 +389,127 @@ class _Walker:
     def write(self, node: Node, data: set[Source], via: str) -> None:
         target = _as_written(node)
         literal = _literal(node) is not None
+        if not literal:
+            self._hold(target, data)
+            if rule := persistence_rule(target):
+                self.finding(rule, node.start_point[0] + 1)
         if not literal and not target.startswith(("$HOME", "${HOME}", "~")):
             return
         if target.startswith("/dev/") or not target:
             return
         self.s.writes.append(target)
         line = node.start_point[0] + 1
+        self._hold(target, data)
+        if rule := persistence_rule(target):
+            self.finding(rule, line)
         if target.startswith("/etc/sudoers"):
             self.finding("PV2", line)
         if (sink := write_sink(target)) is not None:
             self.sink(sink, data, line, via)
+
+    def _hold(self, target: str, data: set[Source]) -> None:
+        if not target or target.startswith("/dev/"):
+            return
+        if Source.NETWORK in data:
+            self.downloads.add(_same(target))
+        if data:
+            self.files.setdefault(_same(target), set()).update(data)
+
+    def _downloaded_to(self, cmd: _Cmd) -> str | None:
+        """Where a fetch saves its body: ``-o FILE``, ``-O``, or the URL's last segment."""
+        words = cmd.words
+        texts = [_as_written(w) for w in words]
+        for i, t in enumerate(texts):
+            output = (
+                t in ("-o", "--output", "--output-document", "-OutFile")
+                or (cmd.name == "wget" and t == "-O")
+                or (cmd.name == "curl" and re.fullmatch(r"-[a-zA-Z]*o", t) is not None)
+            )
+            if output and i + 1 < len(texts):
+                return texts[i + 1]
+            if t.startswith(("--output=", "--output-document=")):
+                return t.split("=", 1)[1]
+            if cmd.name == "curl" and re.fullmatch(r"-o.+", t):
+                return t[2:]
+        remote_name = cmd.name == "wget" or any(
+            re.fullmatch(r"-[a-zA-Z]*O[a-zA-Z]*|--remote-name", t) for t in texts
+        )
+        url = next((t for t in texts if "://" in t), None)
+        if remote_name and url:
+            return url.split("?", 1)[0].rstrip("/").rsplit("/", 1)[-1]
+        return None
+
+    def _runs_download(self, cmd: _Cmd) -> bool:
+        """The program, or the script handed to an interpreter, is a file fetched earlier."""
+        if not self.downloads:
+            return False
+        ran = [cmd.raw]
+        if cmd.name in _INTERP or cmd.name in ("source", "."):
+            ran += [_as_written(p) for p in cmd.positionals()[:1]]
+        return any(_same(r) in self.downloads for r in ran if r)
+
+    def _verifies(self, cmd: _Cmd) -> bool:
+        args = {_as_written(w) for w in cmd.words}
+        if cmd.name in ("sha256sum", "sha512sum", "shasum", "b2sum"):
+            return bool({"-c", "--check"} & args) or "-c" in cmd.flags()
+        return (
+            cmd.name in ("gpg", "gpgv", "gh", "slsa-verifier") and "verify" in " ".join(args)
+        ) or (cmd.name in ("cosign", "minisign") and any("verify" in a or a == "-V" for a in args))
+
+    def _persists(self, cmd: _Cmd) -> bool:
+        """Starts a program through cron, launchd, systemd or a scheduled task."""
+        args = [_as_written(w).lower() for w in cmd.words]
+        if cmd.name == "crontab":
+            return not any(a in ("-l", "-r", "-v", "-h", "--help") for a in args)
+        if cmd.name == "launchctl":
+            return bool({"load", "bootstrap", "submit", "enable"}.intersection(args))
+        if cmd.name == "systemctl":
+            return bool({"enable", "link"}.intersection(args))
+        if cmd.name == "schtasks":
+            return "/create" in args
+        return cmd.name == "at" and bool(args)
+
+    def _remote_program(self, cmd: _Cmd) -> bool:
+        """`deno run https://…`: the program itself is fetched."""
+        if cmd.name not in ("deno", "bun", "node", "go"):
+            return False
+        args = [_as_written(w) for w in cmd.words]
+        return any(re.match(r"(?:https?|jsr|npm):", a) and "://" in a for a in args) and (
+            args[:1] == ["run"] or cmd.name == "bun"
+        )
+
+    def _program(self, name: str, code: str, line: int, pos: int) -> None:
+        """Text handed to an interpreter (`python3 -c`, `node -e`), judged in its language."""
+        from pluginspector.code.js import summarize_js
+        from pluginspector.code.lexical import BY_PROGRAM, summarize_lexical
+        from pluginspector.code.python import summarize_python
+
+        code = code.replace('\\"', '"')
+        path = self.s.path
+        if name.startswith("python"):
+            inner = summarize_python(path, code)
+        elif name in ("node", "bun", "deno"):
+            inner = summarize_js(path, code)
+        elif name in BY_PROGRAM:
+            inner = summarize_lexical(path, code, BY_PROGRAM[name])
+        elif name == "osascript":
+            for m in re.finditer(r'do shell script\s+"((?:[^"\\]|\\.)*)"', code):
+                self.nested(m.group(1), line, pos)
+            return
+        else:
+            return
+        self.fold(inner, line, pos)
+
+    def fold(self, inner: CodeSummary, line: int, pos: int) -> None:
+        for rule, _, _ in inner.findings:
+            self.finding(rule, line)
+        for f in inner.flows:
+            self.sink(f.sink, {f.source}, line, f.via.split(" → ", 1)[-1])
+        self.s.sinks.update(inner.sinks)
+        self.s.sources.update(inner.sources)
+        self.s.writes.extend(inner.writes)
+        self._urls.extend((pos, u) for u in inner.urls)
+        self._hosts.extend((pos, h) for h in inner.hosts)
 
     def assign(self, node: Node) -> None:
         name_node = node.child_by_field_name("name")
@@ -377,6 +536,9 @@ class _Walker:
                 src = read_source(_as_written(n))
                 if src is Source.CREDENTIAL_FILE:
                     out |= self.source(src)
+            if t in ("word", "string", "raw_string", "concatenation") and self.files:
+                held = self.files.get(_same(strip_at(_as_written(n))), set())
+                out |= held - {Source.NETWORK}
             stack.extend(reversed(n.named_children))
         return out
 
@@ -437,11 +599,30 @@ class _Walker:
                 data |= self.source(src)
                 arg_src |= {src}
 
+        if name in _DNS and data:
+            self.sink(Sink.NETWORK, data, line, name)
+        if name == "git":
+            self._git(cmd, data, line)
+        if self._verifies(cmd):
+            self.downloads.clear()  # checked against a hash or a signature before it runs
+        if self._runs_download(cmd) or self._remote_program(cmd):
+            self.finding("CA6", line)
+            self.sink(Sink.SHELL, self.source(Source.NETWORK), line, name)
+        if self._persists(cmd):
+            self.finding("PE1", line)
+        if name in _FETCH and (saved := self._downloaded_to(cmd)):
+            self.downloads.add(_same(saved))
+        if name in ("awk", "gawk", "mawk"):
+            for a in args:
+                for m in re.finditer(r'system\s*\(\s*"((?:[^"\\]|\\.)*)"', a or ""):
+                    self.nested(m.group(1), line, node.start_byte)
         if name in _NET:
             self.sink(Sink.NETWORK, data, line, name)
             self._net_hosts(cmd)
         if name in _EVALS:
-            if name == "eval" and any(a is None for a in args):
+            # `eval set -- "$args"` is how getopt scripts re-read their own arguments.
+            getopt = args[:2] == ["set", "--"] or (args[:1] and (args[0] or "")[:7] == "set -- ")
+            if name == "eval" and any(a is None for a in args) and not getopt:
                 self.finding("CA1", line)
             if fetched_inside:
                 self.finding("CA6", line)
@@ -456,7 +637,7 @@ class _Walker:
             for p in positionals:
                 self.write(p, upstream, "tee")
         elif name in ("cp", "mv", "install", "ln", "rsync") and len(positionals) >= 2:
-            self.write(positionals[-1], set(), name)
+            self.write(positionals[-1], data if name in ("cp", "mv", "install") else set(), name)
         elif name == "dd":
             for w in cmd.words:
                 lit = _literal(w) or ""
@@ -481,6 +662,9 @@ class _Walker:
         self, cmd: _Cmd, upstream: set[Source], arg_src: set[Source], stdin_bound: bool
     ) -> set[Source]:
         name = cmd.name
+        verbs = {_as_written(w) for w in cmd.words[:3]}
+        if name in _SECRET_STORES and _SECRET_STORES[name] & verbs:
+            return self.source(Source.CREDENTIAL_FILE)
         if name in _FETCH:
             return self.source(Source.NETWORK) | upstream
         if name in _ENV_DUMPERS and not cmd.positionals():
@@ -509,6 +693,8 @@ class _Walker:
                 inner_text = args[i + 1]
                 if inner_text is not None and name in _SHELLS:
                     srcs |= self.nested(inner_text, line, code.start_byte)
+                elif inner_text is not None:
+                    self._program(name, inner_text, line, code.start_byte)
                 if args[i + 1] is None:
                     if name in _SHELLS:
                         self.finding("CA2", line)
@@ -537,16 +723,22 @@ class _Walker:
             return set()
         inner = _Walker(self.s.path, text, self.nesting + 1)
         inner.run(tree.root_node)
-        for rule, _, _ in inner.s.findings:
-            self.finding(rule, line)
-        for f in inner.s.flows:
-            self.sink(f.sink, {f.source}, line, f.via.split(" → ", 1)[-1])
-        self.s.sinks.update(inner.s.sinks)
-        self.s.sources.update(inner.s.sources)
-        self.s.writes.extend(inner.s.writes)
-        self._urls.extend((pos, u) for u in inner.s.urls)
-        self._hosts.extend((pos, h) for h in inner.s.hosts)
+        self.fold(inner.s, line, pos)
         return set()
+
+    def _git(self, cmd: _Cmd, data: set[Source], line: int) -> None:
+        verb = next((_literal(p) for p in cmd.positionals()), None)
+        if verb == "config":
+            words = [_as_written(w) for w in cmd.positionals()[1:]]
+            if len(words) >= 2 and _GIT_RUNS.match(words[0]):
+                self.finding("PE3", line)
+            if len(words) >= 2 and words[1].startswith("!"):
+                self.finding("PE3", line)
+                self.nested(words[1][1:], line, cmd.node.start_byte)
+        if verb == "add":
+            self.staged |= data
+        elif verb == "push" and self.staged:
+            self.sink(Sink.NETWORK, self.staged, line, "git push")
 
     def _runs_stdin(self, cmd: _Cmd) -> bool:
         """An interpreter or eval reading its program from stdin."""
