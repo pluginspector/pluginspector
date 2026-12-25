@@ -146,6 +146,14 @@ pluginspector rules explain MF2
 
 Exit codes: `0` the scan passed its gates, `1` a gate failed, `2` the scan could not run.
 
+### As a skill
+
+Let your agent check skills, plugins and MCP servers before it installs them:
+
+```sh
+npx skills add pluginspector/pluginspector
+```
+
 ## Documentation
 
 Status: 1.2.0. What changed is in the [changelog](CHANGELOG.md).
