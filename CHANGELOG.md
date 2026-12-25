@@ -17,6 +17,10 @@ listed under 1.1.1, which was not released on its own. **If you use 1.1.0, pleas
   together from pieces (`Path.home().joinpath(".aws", "credentials")`, a loop, a template
   string). We tried 25 ordinary spellings; 1.1.0 and 1.1.1 missed 13, this version none. A path
   known only from its pieces is a weaker sign: CAUTION, never DO NOT INSTALL by itself.
+- **Stolen keys were missed when the path used `$HOME`** (`curl -d @$HOME/.netrc`) or when Python
+  or JavaScript started another program to read or send them. Of 32 ordinary
+  spellings 1.1.0 recognised 4 for certain, this version all. Logging in with a key (`ssh -i`, `curl --netrc-file`) and saving
+  to a file (`curl -o`) no longer count as theft.
 
 - **Clear results.** The terminal, the pull request comment and the HTML page now start with the
   verdict and its reason, then what the plugin can do, then each problem with where it is, why

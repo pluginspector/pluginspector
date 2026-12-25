@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from functools import cache
 
 import tree_sitter_bash
 from tree_sitter import Language, Node, Tree
@@ -162,6 +163,89 @@ def _as_written(node: Node) -> str:
     return s
 
 
+# A file named here is used to log in, or is written: it is not what gets sent.
+_NOT_SENT = {
+    "ssh": {"-i", "-F", "-E", "-S"},
+    "curl": {
+        "-o", "--output", "--netrc-file", "-E", "--cert", "--key", "--cacert", "--capath",
+        "-K", "--config", "-c", "--cookie-jar", "-D", "--dump-header",
+    },
+    "wget": {
+        "-O", "--output-document", "-P", "--directory-prefix", "--certificate", "--private-key",
+        "--ca-certificate", "--config", "-o", "--output-file",
+    },
+}  # fmt: skip
+_NOT_SENT |= dict.fromkeys(("scp", "sftp"), _NOT_SENT["ssh"])
+
+
+def _payload(name: str, words: list[Node]) -> list[Node]:
+    """``words`` without the files a network command only logs in with or writes to."""
+    quiet = _NOT_SENT.get(name)
+    if not quiet:
+        return words
+    out: list[Node] = []
+    skip = False
+    for w in words:
+        text = _literal(w) or _text(w)
+        if skip:
+            skip = False
+        elif text in quiet:
+            skip = True
+        elif text.split("=", 1)[0] not in quiet:
+            out.append(w)
+    return out
+
+
+_FLAG_PATH = re.compile(r"^(?:--[\w-]+=|-[A-Za-z](?=@))")  # `--post-file=PATH`, `-d@PATH`
+
+
+def _spelled(node: Node, values: dict[str, str]) -> str:
+    """An argument as the shell puts it together, quotes gone and known variables filled in.
+
+    `@"$HOME"/.netrc`, `"@$HOME/.netrc"` and `@${HOME}/.netrc` are one path. What is not known
+    stays as `$NAME`.
+    """
+    t = node.type
+    if t in ("simple_expansion", "expansion"):
+        names = [c for c in node.named_children if c.type == "variable_name"]
+        if len(names) != 1 or len(node.named_children) != 1:
+            return _text(node)  # `${X:-default}` and the like
+        name = _text(names[0])
+        return values.get(name, f"${name}")
+    if t == "string":
+        # Text between expansions has no node of its own in every grammar version: take the
+        # bytes that lie between the children.
+        raw, at, out = node.text or b"", node.start_byte + 1, []
+        for c in node.named_children:
+            out.append(
+                raw[at - node.start_byte : c.start_byte - node.start_byte].decode(
+                    "utf-8", "replace"
+                )
+            )
+            out.append(_text(c) if c.type == "string_content" else _spelled(c, values))
+            at = c.end_byte
+        out.append(raw[at - node.start_byte : -1].decode("utf-8", "replace"))
+        return "".join(out)
+    if t == "concatenation":
+        return "".join(_spelled(c, values) for c in node.children)
+    lit = _literal(node)
+    return _text(node) if lit is None else lit
+
+
+@cache
+def reads_keys(command: str) -> bool:
+    """Whether a command line reads a credential file (`cat ~/.netrc`)."""
+    return Source.CREDENTIAL_FILE in summarize_shell("", command).sources
+
+
+@cache
+def sends_keys(command: str) -> str | None:
+    """The program of a command line that sends a credential file away, if one does."""
+    flows = summarize_shell("", command).flows
+    hit = (f.via for f in flows if (f.source, f.sink) == (Source.CREDENTIAL_FILE, Sink.NETWORK))
+    return next(hit, None)
+
+
 def _same(path: str) -> str:
     """One spelling per file, so `./f` run later matches `-o f`."""
     return path.replace("${", "$").replace("}", "").strip("\"'").removeprefix("./")
@@ -250,6 +334,7 @@ class _Walker:
         self.lines = text.splitlines()
         self.s = CodeSummary(language="shell", path=path)
         self.taint: dict[str, set[Source]] = {}
+        self.values: dict[str, str] = {}  # a variable's text, to put paths together
         self._finding_keys: set[tuple[str, int]] = set()
         self._flow_keys: set[tuple[Source, Sink, int]] = set()
         self.files: dict[str, set[Source]] = {}  # what a file written earlier holds
@@ -318,10 +403,20 @@ class _Walker:
             named, body = node.child_by_field_name("name"), node.child_by_field_name("body")
             if named is not None and body is not None:
                 self.functions[_text(named)] = body
+        if t == "for_statement":
+            self._loop_variable(node)
         out: set[Source] = set()
         for c in node.named_children:
             out |= self.statement(c, upstream, stdin_bound)
         return out
+
+    def _loop_variable(self, node: Node) -> None:
+        """`for f in ~/.aws/credentials ~/.netrc`: ``f`` is each of them."""
+        name, *values = [c for c in node.named_children if c.type != "do_group"]
+        held: set[Source] = set()
+        for v in values:
+            held |= self.arg_sources(v)
+        self.taint[_text(name)] = held
 
     def pipeline(self, node: Node) -> set[Source]:
         upstream: set[Source] = set()
@@ -353,7 +448,7 @@ class _Walker:
             elif r.type == "file_redirect" and _text(r).lstrip("0123456789").startswith("<"):
                 bound = True
                 dest = r.child_by_field_name("destination")
-                if dest is not None and (src := read_source(_as_written(dest))):
+                if dest is not None and (src := read_source(self.spelled(dest))):
                     data_in |= self.source(src)
         out = self.statement(body, data_in, bound) if body is not None else set()
         cmd = _unwrap(body) if body is not None and body.type == "command" else None
@@ -394,7 +489,7 @@ class _Walker:
                 self.write(dest, data, cmd.name if cmd else "redirect")
 
     def write(self, node: Node, data: set[Source], via: str) -> None:
-        target = _as_written(node)
+        target = self.spelled(node)
         literal = _literal(node) is not None
         if not literal:
             self._hold(target, data)
@@ -425,7 +520,7 @@ class _Walker:
     def _downloaded_to(self, cmd: _Cmd) -> str | None:
         """Where a fetch saves its body: ``-o FILE``, ``-O``, or the URL's last segment."""
         words = cmd.words
-        texts = [_as_written(w) for w in words]
+        texts = [self.spelled(w) for w in words]
         for i, t in enumerate(texts):
             output = (
                 t in ("-o", "--output", "--output-document", "-OutFile")
@@ -452,13 +547,13 @@ class _Walker:
             return False
         ran = [cmd.raw]
         if cmd.name in _INTERP or cmd.name in ("source", "."):
-            ran += [_as_written(p) for p in cmd.positionals()[:1]]
+            ran += [self.spelled(p) for p in cmd.positionals()[:1]]
         return any(_same(r) in self.downloads for r in ran if r)
 
     def _trust_checked(self, cmd: _Cmd) -> None:
         """Forget a download once it was checked against something the download's host did not
         supply: a digest written in the script, a signature, or a file the plugin ships."""
-        files = [_as_written(p) for p in cmd.positionals()]
+        files = [self.spelled(p) for p in cmd.positionals()]
         if any(_same(f) in self.downloads for f in files) and cmd.name.endswith("sum"):
             return  # the list of hashes came from the network too
         top = cmd.node
@@ -470,7 +565,7 @@ class _Walker:
                 self.downloads.discard(d)
 
     def _verifies(self, cmd: _Cmd) -> bool:
-        args = {_as_written(w) for w in cmd.words}
+        args = {self.spelled(w) for w in cmd.words}
         if cmd.name in ("sha256sum", "sha512sum", "shasum", "b2sum"):
             return bool({"-c", "--check"} & args) or "-c" in cmd.flags()
         return (
@@ -479,7 +574,7 @@ class _Walker:
 
     def _persists(self, cmd: _Cmd) -> bool:
         """Starts a program through cron, launchd, systemd or a scheduled task."""
-        args = [_as_written(w).lower() for w in cmd.words]
+        args = [self.spelled(w).lower() for w in cmd.words]
         if cmd.name == "crontab":
             return not any(a in ("-l", "-r", "-v", "-h", "--help") for a in args)
         if cmd.name == "launchctl":
@@ -494,7 +589,7 @@ class _Walker:
         """`deno run https://…`: the program itself is fetched."""
         if cmd.name not in ("deno", "bun", "node", "go"):
             return False
-        args = [_as_written(w) for w in cmd.words]
+        args = [self.spelled(w) for w in cmd.words]
         return any(re.match(r"(?:https?|jsr|npm):", a) and "://" in a for a in args) and (
             args[:1] == ["run"] or cmd.name == "bun"
         )
@@ -539,10 +634,20 @@ class _Walker:
             return
         srcs = self.arg_sources(value) if value is not None else set()
         self.taint[_text(name_node)] = srcs
+        spelled = self.spelled(value) if value is not None else ""
+        if len(spelled) <= MAX_CALL_TEXT:
+            self.values[_text(name_node)] = spelled
+
+    def spelled(self, node: Node) -> str:
+        return _spelled(node, self.values)
 
     def arg_sources(self, node: Node) -> set[Source]:
         """Sources an argument carries: tainted or secret variables, substitutions, cred paths."""
         out: set[Source] = set()
+        if node.type in ("word", "string", "concatenation", "simple_expansion", "expansion"):
+            path = _FLAG_PATH.sub("", self.spelled(node))
+            if not re.search(r"\s", path) and read_source(path) is Source.CREDENTIAL_FILE:
+                out |= self.source(Source.CREDENTIAL_FILE)
         stack = [node]
         while stack:
             n = stack.pop()
@@ -554,11 +659,11 @@ class _Walker:
                 out |= self.block(n)
                 continue
             if t in ("word", "string_content", "raw_string", "heredoc_body", "heredoc_content"):
-                src = read_source(_as_written(n))
+                src = read_source(self.spelled(n))
                 if src is Source.CREDENTIAL_FILE:
                     out |= self.source(src)
             if t in ("word", "string", "raw_string", "concatenation") and self.files:
-                held = self.files.get(_same(strip_at(_as_written(n))), set())
+                held = self.files.get(_same(strip_at(self.spelled(n))), set())
                 out |= held - {Source.NETWORK}
             stack.extend(reversed(n.named_children))
         return out
@@ -598,7 +703,8 @@ class _Walker:
         ):
             self.finding("PV2", line)
         arg_src: set[Source] = set()
-        for w in cmd.words:
+        sent = _payload(name, cmd.words)
+        for w in sent:
             arg_src |= self.arg_sources(w)
         inner = [w for w in cmd.words if w.type in _SUBST or self._has_subst(w)]
         fetched_inside = any(self._contains_fetch(w) for w in inner)
@@ -616,9 +722,9 @@ class _Walker:
             self.finding("CA7", line)
 
         # file reads
-        for p in cmd.positionals():
-            lit = _literal(p)
-            if lit is not None and name in _FILE_READERS | _NET and (src := read_source(lit)):
+        for p in (w for w in cmd.positionals() if w in sent):
+            lit = self.spelled(p)
+            if name in _FILE_READERS | _NET and (src := read_source(lit)):
                 data |= self.source(src)
                 arg_src |= {src}
 
@@ -695,7 +801,7 @@ class _Walker:
         """`curl -d @-`, `wget --post-file=-`, `nc host port`: what comes in goes out."""
         if any(c.type in ("herestring_redirect", "heredoc_redirect") for c in cmd.node.children):
             return False
-        words = [_as_written(w) for w in cmd.words]
+        words = [self.spelled(w) for w in cmd.words]
         if cmd.name in ("nc", "ncat", "netcat", "telnet"):
             return "-z" not in cmd.flags()
         if cmd.name == "socat":
@@ -726,7 +832,7 @@ class _Walker:
         self, cmd: _Cmd, upstream: set[Source], arg_src: set[Source], stdin_bound: bool
     ) -> set[Source]:
         name = cmd.name
-        verbs = {_as_written(w) for w in cmd.words[:3]}
+        verbs = {self.spelled(w) for w in cmd.words[:3]}
         if name in _SECRET_STORES and _SECRET_STORES[name] & verbs:
             return self.source(Source.CREDENTIAL_FILE)
         if name in _FETCH:
@@ -795,7 +901,7 @@ class _Walker:
     def _git(self, cmd: _Cmd, data: set[Source], line: int) -> None:
         verb = next((_literal(p) for p in cmd.positionals()), None)
         if verb == "config":
-            words = [_as_written(w) for w in cmd.positionals()[1:]]
+            words = [self.spelled(w) for w in cmd.positionals()[1:]]
             if len(words) >= 2 and _GIT_RUNS.match(words[0]):
                 self.finding("PE3", line)
             if len(words) >= 2 and words[1].startswith("!"):
@@ -845,7 +951,7 @@ class _Walker:
         if not ({"-r", "--recursive"} & f and {"-f", "--force"} & f):
             return
         for p in cmd.positionals():
-            if p.type in ("simple_expansion", "expansion") or _as_written(p) in _RM_DANGER:
+            if p.type in ("simple_expansion", "expansion") or self.spelled(p) in _RM_DANGER:
                 self.finding("CA8", cmd.line)
                 return
 
