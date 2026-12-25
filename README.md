@@ -45,7 +45,7 @@ release and publish what happens, misses included.
 
 | Test | Result |
 |---|---|
-| Attack plugins written to evade it | **119 of 121** flagged |
+| Attack plugins written to evade it | **125 of 127** flagged |
 | New attacks, on first sight | **24 of 39** flagged; the misses then became fixes |
 | Real plugins from 23 public repositories | **1 of 254** wrongly rated DO NOT INSTALL |
 | Automated tests | more than **1,500**, plus fuzzing of every parser |

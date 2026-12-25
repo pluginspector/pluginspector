@@ -17,7 +17,18 @@ from pluginspector.code.common import (
     read_source,
     write_sink,
 )
-from pluginspector.code.model import DYNAMIC, MAX_CALL_TEXT, Call, CodeSummary, Flow, Sink, Source
+from pluginspector.code.model import (
+    CARRY_ROUNDS,
+    DYNAMIC,
+    MAX_CALL_TEXT,
+    Call,
+    CodeSummary,
+    Flow,
+    Sink,
+    Source,
+    arrives,
+    carried,
+)
 from pluginspector.code.shell import summarize_shell
 
 MAX_CALLS = 1000
@@ -79,7 +90,11 @@ _DECODERS = {
     "marshal.loads",
 }
 _ENV_CALLS = {"os.getenv", "os.environ.get", "os.environ.copy", "os.environ.items"}
-_STDIN_CALLS = {"input", "sys.stdin.read", "sys.stdin.readline", "sys.stdin.readlines"}
+_STDIN_CALLS = {
+    "input", "sys.stdin.read", "sys.stdin.readline", "sys.stdin.readlines",
+    "fileinput.input", "fileinput.FileInput",
+}  # fmt: skip
+_NAMED_FUNC = (ast.FunctionDef, ast.AsyncFunctionDef)
 _READ_METHODS = {"read_text", "read_bytes", "open"}
 _WRITE_METHODS = {"write_text", "write_bytes"}
 _SETUID = {"os.setuid", "os.seteuid", "os.setgid", "os.setegid", "os.setreuid", "os.setresuid"}
@@ -151,6 +166,9 @@ class _Module:
         self._modules: set[str] = set()
         self.attributes: dict[str, set[Source]] = {}  # what `self.x` was set to
         self.constants: dict[str, str] = {}  # names bound once, to text known here
+        self.local: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
+        self.returns: dict[str, set[Source]] = {}  # function -> what it hands back
+        self.params: dict[str, dict[str, set[Source]]] = {}  # function -> what it is given
 
     # --- names -------------------------------------------------------------------------
     def collect_sockets(self) -> None:
@@ -225,8 +243,8 @@ class _Module:
 
     def sink(self, sink: Sink, data: set[Source], line: int, via: str) -> None:
         self.s.sinks.add(sink)
-        for src in sorted(data):
-            if src is Source.NETWORK and sink is Sink.NETWORK:
+        for held in sorted(data):
+            if (src := arrives(held, sink)) is None:
                 continue
             if (src, sink, line) not in self._flow_keys:
                 self._flow_keys.add((src, sink, line))
@@ -300,8 +318,16 @@ class _Module:
         out: set[Source] = set()
         if name in _ENV_CALLS:
             out.add(Source.ENV)
-        if name in _STDIN_CALLS:
+        if name in _STDIN_CALLS or (
+            name in ("open", "io.open", "os.fdopen", "os.read", "pathlib.Path", "Path")
+            and call.args
+            and isinstance(call.args[0], ast.Constant)
+            and call.args[0].value in (0, "/dev/stdin", "/dev/fd/0")
+            and call.args[0].value is not False
+        ):
             out.add(Source.STDIN)
+        if name.count(".") <= 1:
+            out |= self.returns.get(name.rsplit(".", 1)[-1], set())
         if self.is_http(name):
             out.add(Source.NETWORK)
         path: str | None = None
@@ -350,8 +376,21 @@ class _Module:
         self.collect_imports()
         self.collect_sockets()
         self.collect_constants()
-        for scope in _scopes(self.tree):
-            self.scope(scope)
+        scopes = list(_scopes(self.tree))
+        self.local = {s.name: s for s in scopes if isinstance(s, _NAMED_FUNC)}
+        for _ in range(CARRY_ROUNDS):
+            blank = self.s.model_copy(deep=True)
+            keys = set(self._flow_keys), set(self._finding_keys)
+            known = self._carried_size()
+            for scope in scopes:
+                self.scope(scope)
+            if self._carried_size() == known:
+                break
+            self.s = blank  # go again, now knowing what the functions carry
+            self._flow_keys, self._finding_keys = keys
+        else:
+            for scope in scopes:
+                self.scope(scope)
         if self._dup2_line:
             spawns = any(
                 c.name.startswith(("subprocess.", "pty.", "os.exec")) for c in self.s.calls
@@ -360,8 +399,28 @@ class _Module:
                 self.finding("CA7", self._dup2_line)
         self.collect_literals()
 
+    def _carried_size(self) -> int:
+        by_param = (srcs for params in self.params.values() for srcs in params.values())
+        return sum(map(len, self.returns.values())) + sum(map(len, by_param))
+
+    def _hand_over(self, name: str, call: ast.Call, taint: dict[str, set[Source]]) -> None:
+        """What a call gives the parameters of a function of this file."""
+        fn = self.local.get(name.rsplit(".", 1)[-1])
+        if fn is None or name.count(".") > 1:
+            return
+        names = [a.arg for a in (*fn.args.posonlyargs, *fn.args.args)]
+        if names[:1] in (["self"], ["cls"]):
+            names = names[1:]
+        given = [*zip(names, call.args, strict=False)]
+        given += [(k.arg, k.value) for k in call.keywords if k.arg]
+        for param, value in given:
+            if handed := carried(self.sources(value, taint)):
+                self.params.setdefault(fn.name, {}).setdefault(param, set()).update(handed)
+
     def scope(self, scope: ast.AST) -> None:
         taint: dict[str, set[Source]] = {}
+        if isinstance(scope, _NAMED_FUNC):
+            taint = {p: set(s) for p, s in self.params.get(scope.name, {}).items()}
         decoded_names: set[str] = set()
         self._tool_unchecked = False
         if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)) and self.is_tool(scope):
@@ -395,6 +454,12 @@ class _Module:
                             decoded_names.add(name)
             elif isinstance(n, ast.Call):
                 self.call(n, taint, decoded_names)
+        if isinstance(scope, _NAMED_FUNC):
+            for r in _children_in_scope(scope):
+                if not isinstance(r, (ast.Return, ast.Yield)) or r.value is None:
+                    continue
+                if handed := carried(self.sources(r.value, taint)):
+                    self.returns.setdefault(scope.name, set()).update(handed)
 
     def is_tool(self, fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
         for d in fn.decorator_list:
@@ -418,6 +483,7 @@ class _Module:
         first = call.args[0] if call.args else None
         notable = False
 
+        self._hand_over(name, call, taint)
         if self.is_http(name):
             notable = True
             self.sink(Sink.NETWORK, data, line, name)

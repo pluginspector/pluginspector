@@ -18,6 +18,7 @@ class Source(StrEnum):
     STDIN = "stdin"
     TOOL_INPUT = "tool_input"
     NETWORK = "network"
+    HANDED_STDIN = "handed_stdin"  # stdin that came through a function: see `carried`
 
 
 class Sink(StrEnum):
@@ -27,6 +28,32 @@ class Sink(StrEnum):
     FILE_WRITE_OUTSIDE_ROOT = "file_write_outside_root"
     AGENT_CONFIG = "agent_config"
     MEMORY_FILE = "memory_file"
+
+
+# What is followed through the functions of a file: hook input and stolen keys. The rest stays
+# within one function, where a path from source to sink is rarely a coincidence.
+_CARRIED = {
+    Source.STDIN: Source.HANDED_STDIN,
+    Source.HANDED_STDIN: Source.HANDED_STDIN,
+    Source.CREDENTIAL_FILE: Source.CREDENTIAL_FILE,
+}
+CARRY_ROUNDS = 4  # calls deep
+
+
+def carried(data: set[Source]) -> set[Source]:
+    """What of ``data`` is followed into and out of a function.
+
+    Handed-on stdin only counts when it is sent away. A hook that passes a file name from its
+    input to `git` through a helper is ordinary; without the helper TF2 still looks at it.
+    """
+    return {_CARRIED[s] for s in data if s in _CARRIED}
+
+
+def arrives(source: Source, sink: Sink) -> Source | None:
+    """The source to report for data that reaches ``sink``, or None when it does not count."""
+    if source is Source.HANDED_STDIN:
+        return Source.STDIN if sink is Sink.NETWORK else None
+    return None if source is Source.NETWORK and sink is Sink.NETWORK else source
 
 
 class Call(BaseModel):

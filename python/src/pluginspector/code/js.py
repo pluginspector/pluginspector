@@ -22,7 +22,18 @@ from pluginspector.code.common import (
     read_source,
     write_sink,
 )
-from pluginspector.code.model import DYNAMIC, MAX_CALL_TEXT, Call, CodeSummary, Flow, Sink, Source
+from pluginspector.code.model import (
+    CARRY_ROUNDS,
+    DYNAMIC,
+    MAX_CALL_TEXT,
+    Call,
+    CodeSummary,
+    Flow,
+    Sink,
+    Source,
+    arrives,
+    carried,
+)
 from pluginspector.code.shell import summarize_shell
 
 _Lang = Literal["javascript", "typescript"]
@@ -37,6 +48,7 @@ MAX_DEPTH = 1000
 MAX_CALLS = 1000
 TIMEOUT_MS = 2000
 
+_GROWS = {"push", "unshift", "add", "set", "append", "write"}
 _FUNCS = {
     "function_declaration",
     "function_expression",
@@ -172,6 +184,10 @@ class _File:
         self.s = CodeSummary(language=language, path=path)
         self.alias: dict[str, str] = {}
         self.handlers: dict[int, Source] = {}  # callback node id -> what its parameters carry
+        self.local: dict[str, Node] = {}  # functions of this file, by name
+        self.names: dict[int, str] = {}  # and their names, by node id
+        self.returns: dict[str, set[Source]] = {}  # function -> what it hands back
+        self.params: dict[str, dict[str, set[Source]]] = {}  # function -> what it is given
         self._finding_keys: set[tuple[str, int]] = set()
         self._flow_keys: set[tuple[Source, Sink, int]] = set()
 
@@ -289,8 +305,8 @@ class _File:
 
     def sink(self, sink: Sink, data: set[Source], line: int, via: str) -> None:
         self.s.sinks.add(sink)
-        for src in sorted(data):
-            if src is Source.NETWORK and sink is Sink.NETWORK:
+        for held in sorted(data):
+            if (src := arrives(held, sink)) is None:
                 continue
             if (src, sink, line) not in self._flow_keys:
                 self._flow_keys.add((src, sink, line))
@@ -362,14 +378,17 @@ class _File:
                 name = self.full(n) or ""
                 if name.startswith("process.env"):
                     out.add(Source.ENV)
-                elif name.startswith("process.stdin"):
+                elif name.startswith(("process.stdin", "Bun.stdin", "Deno.stdin")):
                     out.add(Source.STDIN)
             elif t in ("call_expression", "new_expression"):
                 name = self.call_name(n)
+                out |= self.returns.get(name.removeprefix("this."), set())
                 if self.is_network(name):
                     out.add(Source.NETWORK)
                 elif name.startswith("fs.") and name.rsplit(".", 1)[-1] in _READS:
                     args = _args(n)
+                    if args and _text(args[0]).strip("\"'`") in ("0", "/dev/stdin", "/dev/fd/0"):
+                        out.add(Source.STDIN)
                     path = self.const_path(args[0]) if args else None
                     if path is not None and (src := read_source(path)):
                         out.add(src)
@@ -402,24 +421,91 @@ class _File:
     def run(self, root: Node) -> None:
         self.collect_aliases(root)
         self.collect_handlers(root)
+        self.collect_local(root)
+        for i in range(CARRY_ROUNDS + 1):
+            blank = self.s.model_copy(deep=True)
+            keys = set(self._flow_keys), set(self._finding_keys)
+            known = self._carried_size()
+            self.scopes(root)
+            if self._carried_size() == known or i == CARRY_ROUNDS:
+                break
+            self.s = blank  # go again, now knowing what the functions carry
+            self._flow_keys, self._finding_keys = keys
+        self.collect_literals(root)
+
+    def _carried_size(self) -> int:
+        by_param = (srcs for params in self.params.values() for srcs in params.values())
+        return sum(map(len, self.returns.values())) + sum(map(len, by_param))
+
+    def collect_local(self, root: Node) -> None:
+        for n in _walk(root):
+            name, fn = n.child_by_field_name("name"), n
+            if n.type == "variable_declarator":
+                value = n.child_by_field_name("value")
+                if value is None or value.type not in _FUNCS:
+                    continue
+                fn = value
+            elif n.type not in _FUNCS:
+                continue
+            if name is not None:
+                self.local[_text(name)] = fn
+                self.names[fn.id] = _text(name)
+
+    def _hand_over(self, name: str, args: list[Node], taint: dict[str, set[Source]]) -> None:
+        """What a call gives the parameters of a function of this file."""
+        fn = self.local.get(name.removeprefix("this."))
+        if fn is None:
+            return
+        single = fn.child_by_field_name("parameter")
+        many = fn.child_by_field_name("parameters")
+        params = [single] if single is not None else (many.named_children if many else [])
+        for param, value in zip(params, args, strict=False):
+            if handed := carried(self.sources(value, taint)):
+                for ident in _walk(param):
+                    if ident.type in ("identifier", "shorthand_property_identifier_pattern"):
+                        given = self.params.setdefault(self.names[fn.id], {})
+                        given.setdefault(_text(ident), set()).update(handed)
+
+    def scopes(self, root: Node) -> None:
         work: list[tuple[Node, dict[str, set[Source]]]] = [(root, {})]
         while work:
             scope, inherited = work.pop()
-            nested = self.scope(scope, dict(inherited))
+            nested = self.scope(scope, dict(inherited), inherited)
             work.extend(reversed(nested))
-        self.collect_literals(root)
+
+    def _returned(self, scope: Node, taint: dict[str, set[Source]]) -> None:
+        name = self.names.get(scope.id)
+        body = scope.child_by_field_name("body")
+        if name is None or body is None:
+            return
+        values, stack = [], [body]
+        if body.type != "statement_block":  # an arrow function that is one expression
+            values = [body]
+            stack = []
+        while stack:
+            n = stack.pop()
+            if n.type == "return_statement":
+                values.append(n)
+            elif n.type not in _FUNCS:
+                stack.extend(n.named_children)
+        for v in values:
+            if handed := carried(self.sources(v, taint)):
+                self.returns.setdefault(name, set()).update(handed)
 
     def scope(
-        self, scope: Node, taint: dict[str, set[Source]]
+        self, scope: Node, taint: dict[str, set[Source]], outer: dict[str, set[Source]]
     ) -> list[tuple[Node, dict[str, set[Source]]]]:
-        if (carried := self.handlers.get(scope.id)) is not None:
+        """``outer`` is what the enclosing function knows: a callback may fill its variables."""
+        given = self.params.get(self.names.get(scope.id, ""), {})
+        taint.update({p: set(srcs) for p, srcs in given.items()})
+        if (brought := self.handlers.get(scope.id)) is not None:
             params = scope.child_by_field_name("parameters") or scope.child_by_field_name(
                 "parameter"
             )
             for n in _walk(params) if params is not None else ():
                 if n.type in ("identifier", "shorthand_property_identifier_pattern"):
-                    taint[_text(n)] = {carried}
-                    self.s.sources.add(carried)
+                    taint[_text(n)] = {brought}
+                    self.s.sources.add(brought)
         decoded_names: set[str] = set()
         nested: list[Node] = []
         nodes: list[Node] = []
@@ -432,6 +518,8 @@ class _File:
             if n.type in (
                 "variable_declarator",
                 "assignment_expression",
+                "augmented_assignment_expression",
+                "for_in_statement",
                 "call_expression",
                 "new_expression",
             ):
@@ -439,7 +527,13 @@ class _File:
             stack.extend(reversed(n.named_children))
         nodes.sort(key=lambda n: n.start_byte)
         for n in nodes:
-            if n.type in ("variable_declarator", "assignment_expression"):
+            if n.type in ("augmented_assignment_expression", "for_in_statement"):
+                left, value = n.child_by_field_name("left"), n.child_by_field_name("right")
+                added = self.sources(value, taint)
+                for ident in _walk(left) if left is not None and added else ():
+                    if ident.type in ("identifier", "shorthand_property_identifier_pattern"):
+                        self._fill(_text(ident), added, taint, outer)
+            elif n.type in ("variable_declarator", "assignment_expression"):
                 left = n.child_by_field_name("name" if n.type == "variable_declarator" else "left")
                 value = n.child_by_field_name(
                     "value" if n.type == "variable_declarator" else "right"
@@ -453,11 +547,32 @@ class _File:
                 for ident in _walk(left):
                     if ident.type in ("identifier", "shorthand_property_identifier_pattern"):
                         taint[_text(ident)] = srcs
+                        if n.type == "assignment_expression":
+                            self._fill(_text(ident), srcs, taint, outer)
                         if is_decoded:
                             decoded_names.add(_text(ident))
             else:
                 self.call(n, taint, decoded_names)
+                fn = n.child_by_field_name("function")
+                if fn is not None and fn.type == "member_expression":  # chunks.push(c)
+                    kept, how = fn.child_by_field_name("object"), fn.child_by_field_name("property")
+                    if kept is not None and kept.type == "identifier" and _text(how) in _GROWS:
+                        given_now = {s for a in _args(n) for s in self.sources(a, taint)}
+                        self._fill(_text(kept), given_now, taint, outer)
+        self._returned(scope, taint)
         return [(fn, taint) for fn in nested]
+
+    def _fill(
+        self,
+        name: str,
+        srcs: set[Source],
+        taint: dict[str, set[Source]],
+        outer: dict[str, set[Source]],
+    ) -> None:
+        """Add to a variable, also for the functions that run after this one."""
+        taint[name] = taint.get(name, set()) | srcs
+        if handed := carried(srcs):
+            outer[name] = outer.get(name, set()) | handed
 
     def call(self, n: Node, taint: dict[str, set[Source]], decoded_names: set[str]) -> None:
         name = self.call_name(n)
@@ -476,6 +591,7 @@ class _File:
         if name.startswith("process.stdin."):
             self.s.sources.add(Source.STDIN)
 
+        self._hand_over(name, args, taint)
         if self.is_network(name) or (n.type == "new_expression" and name == "WebSocket"):
             notable = True
             self.sink(Sink.NETWORK, data, line, name)

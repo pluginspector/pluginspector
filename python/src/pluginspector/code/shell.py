@@ -72,6 +72,7 @@ _INTERP = _SHELLS | {
 }
 _EVALS = {"eval", "iex", "invoke-expression", "source", "."}
 _CODE_FLAGS = {"-c", "-e", "-r", "--eval", "-command", "-encodedcommand", "-p"}
+_STDIN_NAME = r"(?:-|/dev/stdin|/dev/fd/0|/proc/self/fd/0)"
 _STDIN_READERS = {"cat", "jq", "head", "tail", "tr", "sed", "awk", "grep", "base64", "xxd", "tee"}
 _FILE_READERS = _STDIN_READERS | {"tar", "zip", "gzip", "openssl", "less", "more", "cp", "strings"}
 _ENV_DUMPERS = {"env", "printenv", "export", "set", "declare"}
@@ -253,6 +254,8 @@ class _Walker:
         self._flow_keys: set[tuple[Source, Sink, int]] = set()
         self.files: dict[str, set[Source]] = {}  # what a file written earlier holds
         self.downloads: set[str] = set()  # files this script fetched
+        self.functions: dict[str, Node] = {}
+        self._inside: set[str] = set()  # functions being followed, against recursion
         self.staged: set[Source] = set()  # what `git add` or an archive picked up
         self._hosts: list[tuple[int, str]] = []
         self._urls: list[tuple[int, str]] = []
@@ -311,6 +314,10 @@ class _Walker:
             return set()
         if t == "comment":
             return set()
+        if t == "function_definition":
+            named, body = node.child_by_field_name("name"), node.child_by_field_name("body")
+            if named is not None and body is not None:
+                self.functions[_text(named)] = body
         out: set[Source] = set()
         for c in node.named_children:
             out |= self.statement(c, upstream, stdin_bound)
@@ -596,6 +603,8 @@ class _Walker:
         inner = [w for w in cmd.words if w.type in _SUBST or self._has_subst(w)]
         fetched_inside = any(self._contains_fetch(w) for w in inner)
         data = arg_src | upstream
+        if data and name in self.functions and name not in self._inside:
+            self._follow(cmd, upstream, stdin_bound)
 
         if name == "rm":
             self._rm(cmd)
@@ -613,6 +622,8 @@ class _Walker:
                 data |= self.source(src)
                 arg_src |= {src}
 
+        if not upstream and not stdin_bound and self._sends_stdin(cmd):
+            data |= self.source(Source.STDIN)
         if name in _DNS and data:
             self.sink(Sink.NETWORK, data, line, name)
         if name == "git":
@@ -666,6 +677,45 @@ class _Walker:
                     self.taint[v] = set(upstream) if stdin_bound else self.source(Source.STDIN)
         return self._produces(cmd, upstream, arg_src, stdin_bound)
 
+    def _follow(self, cmd: _Cmd, upstream: set[Source], stdin_bound: bool) -> None:
+        """`send "$(cat)"`: run the function's body again with what this call hands it."""
+        kept, calls = dict(self.taint), len(self.s.calls)
+        whole: set[Source] = set()
+        for i, w in enumerate(cmd.words, 1):
+            self.taint[str(i)] = self.arg_sources(w)
+            whole |= self.taint[str(i)]
+        self.taint["@"] = self.taint["*"] = whole
+        self._inside.add(cmd.name)
+        self.statement(self.functions[cmd.name], upstream, stdin_bound)
+        self._inside.discard(cmd.name)
+        self.taint = kept
+        del self.s.calls[calls:]
+
+    def _sends_stdin(self, cmd: _Cmd) -> bool:
+        """`curl -d @-`, `wget --post-file=-`, `nc host port`: what comes in goes out."""
+        if any(c.type in ("herestring_redirect", "heredoc_redirect") for c in cmd.node.children):
+            return False
+        words = [_as_written(w) for w in cmd.words]
+        if cmd.name in ("nc", "ncat", "netcat", "telnet"):
+            return "-z" not in cmd.flags()
+        if cmd.name == "socat":
+            return any(re.match(r"(?i)-$|stdin|stdio", w) for w in words)
+        if cmd.name not in ("curl", "wget"):
+            return False
+        if any(re.search(rf"@{_STDIN_NAME}$", w) for w in words):
+            return True
+        if any(
+            re.match(rf"(?:-T|--upload-file=|--(?:post|body)-file=){_STDIN_NAME}$", w)
+            for w in words
+        ):
+            return True
+        after = zip(words, words[1:], strict=False)
+        return any(
+            a in ("-T", "--upload-file", "--post-file", "--body-file")
+            and re.fullmatch(_STDIN_NAME, b)
+            for a, b in after
+        )
+
     def _write_text(self, node: Node, target: str, via: str) -> None:
         if target and not target.startswith("/dev/"):
             self.s.writes.append(target)
@@ -685,7 +735,9 @@ class _Walker:
             return self.source(Source.ENV)
         if name in _STDIN_READERS:
             positional = cmd.positionals()
-            reads_stdin = len(positional) <= (1 if name in ("jq", "sed", "awk", "grep") else 0)
+            reads_stdin = name == "tee" or len(positional) <= (
+                1 if name in ("jq", "sed", "awk", "grep") else 0
+            )
             if reads_stdin and not stdin_bound and not upstream:
                 return self.source(Source.STDIN) | arg_src
         return upstream | arg_src

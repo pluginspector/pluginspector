@@ -7,9 +7,12 @@ retired keeps its ID and is marked as such in the catalog.
 
 ## 1.2.0
 
-Easier to read, easier to set up, and better at spotting stolen keys. Includes everything
-listed under 1.1.1, which was not released on its own.
+Easier to read, easier to set up, and much better at spotting theft. Includes everything
+listed under 1.1.1, which was not released on its own. **If you use 1.1.0, please update.**
 
+- **Hooks that send every prompt to a server were missed** when they used the shortest way
+  (`curl -d @-`), read their input the usual JavaScript way, or were split into functions. We
+  tried 36 ordinary ways; 1.1.0 and 1.1.1 missed 26, this version none.
 - **Stolen keys were missed when the file was read in a `return` line**, or when its path was put
   together from pieces (`Path.home().joinpath(".aws", "credentials")`, a loop, a template
   string). We tried 25 ordinary spellings; 1.1.0 and 1.1.1 missed 13, this version none. A path

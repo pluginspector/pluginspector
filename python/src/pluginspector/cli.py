@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import io
+import shutil
 import sys
+import textwrap
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -683,11 +685,16 @@ def rules_explain(rule_id: str) -> None:
     if r is None:
         fail(f"unknown rule {rule_id!r}; see `pluginspector rules list`")
         return
-    click.echo(f"{r.id}: {r.title}")
+    width = min(shutil.get_terminal_size().columns, 96)
+
+    def say(text: str) -> None:
+        click.echo(textwrap.fill(text, width, subsequent_indent="     ", break_long_words=False))
+
+    say(f"{r.id}: {r.title}")
     click.echo(f"severity: {r.severity.value}    status: {r.status}    category: {r.category}")
-    click.echo(f"why: {r.rationale}")
+    say(f"why: {r.rationale}")
     if r.remediation:
-        click.echo(f"fix: {r.remediation}")
+        say(f"fix: {r.remediation}")
     if r.owasp:
         click.echo(f"owasp: {', '.join(r.owasp)}")
     for ref in r.references:
