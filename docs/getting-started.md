@@ -8,7 +8,6 @@ Any one of these gives you the `pluginspector` command:
 |---|---|---|
 | Run without installing | `uvx pluginspector …` | [uv](https://docs.astral.sh/uv/) |
 | Install the Python package | `pipx install pluginspector` | Python 3.12+ |
-| Homebrew (macOS, Linux) | `brew install pluginspector/tap/pluginspector` | Homebrew |
 | Run through npm | `npx pluginspector …` | Node 18+ |
 | Standalone binary | download from the [releases page](https://github.com/pluginspector/pluginspector/releases) | nothing |
 | Container image | `docker run … ghcr.io/pluginspector/pluginspector:1.1.0 …` | Docker or Podman |
@@ -19,7 +18,7 @@ your platform from the matching GitHub release, checks its SHA-256, caches it un
 it runs the Python package through `uvx` instead. Set `PLUGINSPECTOR_BINARY` to use a
 binary you already have (air-gapped machines).
 
-Binaries exist for Linux (x64, arm64) and Windows (x64); on macOS, use Homebrew, `uvx` or `pipx`.
+Binaries exist for Linux (x64, arm64) and Windows (x64); on macOS, use `uvx` or `pipx`.
 Each comes with a `.sha256` file and a Sigstore bundle. To check a download by hand:
 
 ```sh

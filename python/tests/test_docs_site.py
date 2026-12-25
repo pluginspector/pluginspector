@@ -84,8 +84,14 @@ def test_site_config_is_private_and_strict() -> None:
     assert "superpowers/" in cfg["exclude_docs"]
 
 
-def test_pages_workflow_deploys_only_from_tags() -> None:
+def test_pages_workflow_deploys_only_for_releases() -> None:
     doc = yaml.safe_load((REPO / ".github/workflows/pages.yml").read_text(encoding="utf-8"))
     triggers = doc.get("on", doc.get(True))
-    assert set(triggers) == {"push", "workflow_dispatch"}
-    assert set(triggers["push"]) == {"tags"}
+    # Not `push`: the github-pages environment refuses tags unless someone changes its settings.
+    assert set(triggers) == {"workflow_run", "workflow_dispatch"}
+    assert triggers["workflow_run"] == {"workflows": ["release"], "types": ["requested"]}
+    checkout = doc["jobs"]["build"]["steps"][0]
+    assert "github.event.workflow_run.head_branch" in checkout["with"]["ref"]
+    release = yaml.safe_load((REPO / ".github/workflows/release.yml").read_text(encoding="utf-8"))
+    assert release["name"] == "release"
+    assert set(release.get("on", release.get(True))["push"]) == {"tags"}

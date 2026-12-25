@@ -1,11 +1,14 @@
 name: pages
 
-# The docs site follows releases: it is built and deployed from a release tag (or by hand),
-# never from a push to main. Pull requests build it in ci.yml (job docs) without deploying.
+# The docs site follows releases: a release starts this workflow, which builds the pages of the
+# release's tag. A push to main never deploys. Pull requests build the site in ci.yml (job docs).
+# It is not triggered by the tag itself: the github-pages environment accepts only the default
+# branch out of the box, and a workflow_run job runs there. Run by hand, it builds main.
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_run:
+    workflows: [release]
+    types: [requested]
   workflow_dispatch:
 
 permissions:
@@ -21,6 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
         with:
+          ref: ${{ github.event.workflow_run.head_branch || github.ref }} # the release tag
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: make site

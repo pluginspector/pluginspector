@@ -57,7 +57,7 @@ Release and quality:
 | Performance budgets: 100-file plugin < 5 s, inventory of 50 < 60 s | `make perf` | `python/tests/perf/` |
 | Benchmarks per release: detection rate, false-positive rate, scan time | `make benchmark` | `scripts/benchmark.py` ([benchmarks](benchmarks.md)) |
 | Docs site, one page per rule and per client | `make site` | `mkdocs.yml`, `.github/workflows/pages.yml` |
-| Homebrew formula | `brew install pluginspector/tap/pluginspector` | `scripts/gen_homebrew.py` |
+| Homebrew formula, attached to each release | `pluginspector.rb` on the release page | `scripts/gen_homebrew.py` |
 | Signed release artifacts, SBOMs, build provenance | `gh attestation verify FILE --repo pluginspector/pluginspector` | `.github/workflows/release.yml` |
 | Reproducible builds (sdist, wheel, npm launcher) | `make repro` | `scripts/repro_check.sh` |
 | Security response process | [security response](security-response.md) | `SECURITY.md` |

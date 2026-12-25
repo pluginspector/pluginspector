@@ -42,8 +42,10 @@ there).
 Settings → Pages: set the source to **GitHub Actions**. Do this before the first tag: without
 it the `deploy` job fails with a 404. The root address, `pluginspector.github.io`, belongs to
 the landing page in its own repository; the docs live one level below it. The docs site
-(`https://pluginspector.github.io/pluginspector/`) is deployed by `pages.yml` from each release tag. In
-Settings → Environments → `github-pages`, limit deployment to tags matching `v*`.
+(`https://pluginspector.github.io/pluginspector/`) is built by `pages.yml` from
+each release's tag. The job runs on `main`, which is what the `github-pages` environment allows
+by default, so leave its deployment branches as they are. To deploy by hand, run the `pages`
+workflow from the Actions tab.
 
 ### 3. Allow the actions the workflows use
 
@@ -79,7 +81,8 @@ Create the public repository `pluginspector/homebrew-tap` with an empty `Formula
 Then create a fine-grained token with Contents read and write on that repository only, and
 save it as `HOMEBREW_TAP_TOKEN` in the `homebrew` environment. Without it, the release still
 attaches `pluginspector.rb` and logs a notice. Run `brew install pluginspector/tap/pluginspector`
-once after the first release to check it.
+once after the first release to check it, then add that line to the install sections of
+`README.md` and `docs/getting-started.md`: they leave Homebrew out until the tap is real.
 
 ### 6. PyPI trusted publisher
 
