@@ -19,4 +19,4 @@
 
 <sub>Risk 11/100, judged for claude.</sub>
 
-<sub>PluginSpector <version> read <root>. Nothing was run.</sub>
+<sub>PluginSpector <version> · target: <root> · nothing was run</sub>
