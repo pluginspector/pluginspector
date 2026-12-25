@@ -263,7 +263,7 @@
                 "location": {
                   "end_line": null,
                   "path": "skills/a/SKILL.md",
-                  "start_line": 1
+                  "start_line": 3
                 },
                 "origin": "skill.description",
                 "text": "Says hello."

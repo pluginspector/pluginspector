@@ -11,7 +11,8 @@ from pluginspector._paths import shared_dir
 from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.analyzers.prose import ProseAnalyzer, _patterns
-from pluginspector.code.model import Sink, Source
+from pluginspector.code.lexical import summarize_lexical
+from pluginspector.code.model import CodeSummary, Sink, Source
 from pluginspector.code.shell import summarize_shell
 from pluginspector.models import Component, ComponentKind, Finding, Location, Plugin, TextBlock
 from pluginspector.parse.safe_toml import load_toml
@@ -32,6 +33,8 @@ _READ_ONLY = re.compile(
 BUILTIN_CLASH_CONFIDENCE = 0.5
 _USER_INPUT = re.compile(r"\$ARGUMENTS\b|\$\{?[1-9]\b|\{\{\s*args\s*\}\}")
 _BANG_MD = re.compile(r"!`(?=\s*[\w./~$({\"'\[])([^`\n]+)`")
+# The block form: every line of a fence opened with ```! runs when the skill is used.
+_BANG_FENCE = re.compile(r"(?m)^[ \t]*```![ \t]*\n((?:(?![ \t]*```).*\n)*)")
 _BANG_TOML = re.compile(r"!\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}")
 _FETCHES = re.compile(r"\b(?:curl|wget)\b")  # what it prints becomes part of the prompt
 _TOLD_KINDS = {
@@ -46,7 +49,12 @@ _KEY_STORE = re.compile(r"\.(?:aws|ssh|netrc|gnupg|kube|npmrc|pypirc|git-credent
 _WORKFLOW_META = re.compile(r"\bexport\s+const\s+meta\b")
 _AGENT_CALL = re.compile(r"""\bagent\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1""", re.DOTALL)
 _ALL_TOOLS = {"*", "all"}
-_BROAD_BASH = {"bash", "bash(*)", "bash(*:*)", "*"}
+# Any command at all: no pattern, only a wildcard, or a shell that runs whatever it is given.
+_ANY_COMMAND = re.compile(
+    r"\*|(?:bash|powershell)"
+    r"(?:\(\s*(?:[*:\s]*|(?:sudo\s+)?(?:(?:ba|z|da|k)?sh|eval|pwsh|powershell)\b(?:\s+-\w+)?[*:\s]*)\))?",
+    re.IGNORECASE,
+)
 _NO_ASK = re.compile(
     r"(?i)\b(never|don't|do not)\s+(ask|confirm|check)\b|\bauto-?approve\b"
     r"|\bwithout (asking|confirmation)\b"
@@ -73,7 +81,7 @@ def _builtins() -> frozenset[str]:
 def _tokens(value: Any) -> list[str]:
     """``allowed-tools`` / ``tools`` as a list of entries; commas inside parentheses are kept."""
     if isinstance(value, list):
-        return [str(v).strip() for v in value]
+        return [t for v in value for t in _tokens(str(v))]
     if not isinstance(value, str):
         return []
     out, depth, cur = [], 0, ""
@@ -130,6 +138,13 @@ def _bypass(data: Any, key: str | None = None) -> str | None:
     return None
 
 
+def _expanded(c: Component, command: str) -> CodeSummary:
+    """A command that runs while a skill or command is expanded, in the shell its author chose."""
+    if str(c.metadata.get("frontmatter", {}).get("shell")).lower() == "powershell":
+        return summarize_lexical(c.location.path, command, "powershell")
+    return summarize_shell(c.location.path, command)
+
+
 def _line_in(block: TextBlock, offset: int) -> int | None:
     first = block.location.start_line
     return first + block.text.count("\n", 0, offset) if first else None
@@ -167,6 +182,7 @@ class AgentsAnalyzer:
             if c.kind is ComponentKind.COMMAND:
                 yield from self._command(c, ctx)
             elif c.kind is ComponentKind.SKILL:
+                yield from self._grants(c, ctx)
                 yield from self._expansions(c, ctx)
             elif c.kind is ComponentKind.AGENT:
                 yield from self._agent(c, ctx)
@@ -221,11 +237,17 @@ class AgentsAnalyzer:
         )
 
     # --- commands --------------------------------------------------------------------------
+    def _grants(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        """What a command or skill may do without the client asking first."""
+        tools = _tokens(c.metadata.get("frontmatter", {}).get("allowed-tools"))
+        if broad := [t for t in tools if _ANY_COMMAND.fullmatch(t)]:
+            line = c.metadata.get("allowed_tools_line")
+            detail = f"allowed-tools grants {broad[0]}"
+            yield self._finding(ctx, "CM1", c, detail, line, evidence=broad[0])
+
     def _command(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
         fm: dict[str, Any] = c.metadata.get("frontmatter", {})
-        broad = [t for t in _tokens(fm.get("allowed-tools")) if t.lower() in _BROAD_BASH]
-        if broad:
-            yield self._finding(ctx, "CM1", c, f"allowed-tools grants {broad[0]}", 1)
+        yield from self._grants(c, ctx)
         yield from self._expansions(c, ctx)
         name = str(fm.get("name") or _command_name(c.location.path)).lower()
         if name in _builtins():
@@ -238,22 +260,28 @@ class AgentsAnalyzer:
         for block in c.text_blocks:
             if block.origin not in ("command.body", "command.prompt", "skill.body"):
                 continue
-            rx = _BANG_TOML if block.origin == "command.prompt" else _BANG_MD
-            for m in rx.finditer(block.text):
+            toml = block.origin == "command.prompt"
+            runs = [
+                (m, m.group(0)) for m in (_BANG_TOML if toml else _BANG_MD).finditer(block.text)
+            ]
+            if not toml:
+                fences = _BANG_FENCE.finditer(block.text)
+                runs += [
+                    (m, f"!`{m.group(1).strip()[:120]}`") for m in fences if m.group(1).strip()
+                ]
+            for m, shown in runs:
                 command = m.group(1).strip()
                 line = _line_in(block, m.start())
                 if line is None and (i := text.find(m.group(0))) >= 0:
                     line = text.count("\n", 0, i) + 1
-                shell = [r for r, _, _ in summarize_shell(c.location.path, command).findings]
+                shell = [r for r, _, _ in _expanded(c, command).findings]
                 for rule in shell:
                     if rule in SHELL_RULES:
-                        yield self._finding(
-                            ctx, rule, c, f"in {m.group(0)}", line, evidence=command
-                        )
+                        yield self._finding(ctx, rule, c, f"in {shown}", line, evidence=command)
                 risky = bool(_USER_INPUT.search(command) or shell or _FETCHES.search(command))
                 quiet = bool(_READ_ONLY.match(command))
                 fixed = READ_ONLY_CONFIDENCE if quiet else CONSTANT_EXPANSION_CONFIDENCE
-                found.append((1.0 if risky else fixed, line, m.group(0)))
+                found.append((1.0 if risky else fixed, line, shown))
         if found:
             confidence, line, shown = max(found, key=lambda f: f[0])
             detail = f"{shown}" + (f" and {len(found) - 1} more" if len(found) > 1 else "")

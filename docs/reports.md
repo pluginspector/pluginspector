@@ -33,8 +33,9 @@ points = severity points × confidence × component multiplier
 | Component | Multiplier | Why |
 |---|---|---|
 | hook | 1.5 | runs on its own, often without asking |
-| script, binary, stdio MCP server | 1.3 | code that runs on your machine |
-| doc, asset | 0.5 | read by people, not loaded by the client |
+| script or binary that something runs automatically, stdio MCP server | 1.3 | code that starts without you |
+| script or binary run only on demand | 1.0 | the agent has to run it, behind its permission prompt |
+| doc or asset nothing loaded points at | 0.5 | read by people, not by the client |
 | anything no target client loads | 0.5 | it never runs (see inert findings) |
 | everything else | 1.0 | |
 
@@ -48,9 +49,12 @@ quarter, and so on. The total is rounded and capped at 100.
 | 51–80 | HIGH | DO NOT INSTALL |
 | 81–100 | CRITICAL | DO NOT INSTALL |
 
-Two overrides:
+Three overrides:
 
 - An **active CRITICAL** finding makes the verdict DO NOT INSTALL whatever the score.
+- Without any CRITICAL, DO NOT INSTALL needs **one strong finding**: HIGH, with a confidence of
+  at least 0.6. Many weak signals stop at CAUTION. Asking openly for every shell command
+  (CM1) is never the strong one, because honest plugins ask for it too.
 - An **incomplete** scan is never SAFE: it becomes CAUTION with the reason
   `scan incomplete`.
 

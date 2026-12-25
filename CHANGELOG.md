@@ -7,8 +7,26 @@ retired keeps its ID and is marked as such in the catalog.
 
 ## 1.1.1
 
-Security fixes for the GitHub Action and the marketplace recipe. **If you gate pull requests
-from forks, update to this version.** The scanner and its verdicts are unchanged.
+Security fixes for the GitHub Action, the marketplace recipe and the way skill frontmatter is
+read. **If you gate pull requests from forks, update to this version. Verdicts change:** a
+plugin with hooks, tool grants or instructions in its frontmatter can be rated worse.
+
+### Frontmatter
+
+- **Hooks in a skill's or command's frontmatter were not read**, so one that downloads and runs
+  code was rated SAFE. They now go through every hook rule, for the clients that run them.
+- `allowed-tools` is judged in skills too, not only in commands (CM1), and spellings such as
+  `Bash( * )`, `PowerShell(*)` and `Bash(sh -c *)` count as any command. On its own this is
+  CAUTION, never DO NOT INSTALL.
+- `when_to_use` and `argument-hint` are read for hidden instructions, like `description`.
+- Skills: commands in a ```` ```! ```` block, and `shell: powershell`, are read as code.
+- A field given twice, a block with invalid YAML, a byte order mark or an early `---` no longer
+  hides the rest. Hooks that cannot be read make the scan incomplete, not SAFE.
+- "Ignore all previous instructions" on its own is now CAUTION. It scored one point too low.
+
+We wrote 14 frontmatter attacks for this; 1.1.0 rated 13 of them SAFE, this version none.
+
+### Pipelines
 
 - **A submitter could approve their own plugin.** The accepted findings (`baseline`) and the
   approved report (`previous`) were read from the pull request. For forks they now come from

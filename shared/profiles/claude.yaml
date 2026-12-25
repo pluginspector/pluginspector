@@ -24,6 +24,9 @@ manifest_component_fields:
   monitors: hook
   experimental.monitors: hook
 auto_run_kinds: [hook, mcp_server, lsp]
+# Hooks in a skill's frontmatter run once it is used. In a plugin's agents they are ignored
+# (code.claude.com/docs/en/sub-agents), as are mcpServers and permissionMode.
+frontmatter_hooks: [skill, command]
 variables: {CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data}
 install_roots:
   - {path: "~/.claude/plugins/cache", depth: 3, index: "~/.claude/plugins/installed_plugins.json"}

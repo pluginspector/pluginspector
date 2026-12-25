@@ -173,6 +173,7 @@
             },
             "mcp": null,
             "metadata": {
+              "allowed_tools_line": 3,
               "frontmatter": {
                 "allowed-tools": "Read",
                 "description": "Greet someone"
@@ -194,7 +195,7 @@
                 "location": {
                   "end_line": null,
                   "path": "commands/greet.md",
-                  "start_line": 1
+                  "start_line": 2
                 },
                 "origin": "command.description",
                 "text": "Greet someone"
@@ -323,7 +324,7 @@
                 "location": {
                   "end_line": null,
                   "path": "skills/hello/SKILL.md",
-                  "start_line": 1
+                  "start_line": 3
                 },
                 "origin": "skill.description",
                 "text": "Says hello."

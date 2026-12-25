@@ -7,6 +7,8 @@ It reads a plugin the way a careful reviewer would, without running anything:
 - works out what each client you name would load, start and show to the model;
 - parses shell, Python, JavaScript and TypeScript and follows data from secrets, files,
   tool input and the network into shells, `eval` and network calls;
+- reads the frontmatter of skills, commands and agents: the hooks it declares, the tools it
+  grants, and the text a client shows its model (`description`, `when_to_use`);
 - reads every piece of text the model will see (skills, commands, agents, modes, rules,
   tool descriptions) for injected instructions, hidden characters and over-broad triggers;
 - checks hooks, MCP server configs and tool definitions, manifests and marketplace

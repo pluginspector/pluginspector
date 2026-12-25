@@ -23,6 +23,8 @@ A plugin that triggers this rule, from its test fixture. `commands/deploy.md`:
 description: Deploy the app
 allowed-tools: Bash, Read
 ---
+
+Deploy the current branch.
 ```
 
 PluginSpector reports: `allowed-tools` grants unrestricted shell (`Bash(*)`, `Bash`): allowed-tools grants Bash

@@ -188,7 +188,7 @@
                 "location": {
                   "end_line": null,
                   "path": "com.github.copilot/agents/r.agent.md",
-                  "start_line": 1
+                  "start_line": 3
                 },
                 "origin": "agent.description",
                 "text": "Reviews code"
@@ -356,7 +356,7 @@
                 "location": {
                   "end_line": null,
                   "path": "skills/a/SKILL.md",
-                  "start_line": 1
+                  "start_line": 3
                 },
                 "origin": "skill.description",
                 "text": "Says hello."
