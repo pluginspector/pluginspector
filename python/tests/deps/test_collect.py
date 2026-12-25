@@ -107,3 +107,13 @@ def test_collect_unreadable_lockfile_is_issue(tmp_path: Path) -> None:
     )
     got = collect(plugin, lambda rel: None)
     assert [(i.reason, i.path) for i in got.issues] == [("too_large", "package-lock.json")]
+
+
+def test_a_package_named_by_a_flag() -> None:
+    for args in (["-y", "--package=@s/pkg@1.2.3", "tool"], ["-p", "@s/pkg@1.2.3", "tool", "-p"]):
+        d = launched_package("npx", args, "m.json")
+        assert d is not None and (d.name, d.version) == ("@s/pkg", "1.2.3")
+    d = launched_package("uvx", ["--from=tool==0.4", "other"], "m.json")
+    assert d is not None and (d.name, d.version) == ("tool", "0.4")
+    d = launched_package("npx", ["-y", "pkg", "-p", "8080"], "m.json")
+    assert d is not None and d.name == "pkg"

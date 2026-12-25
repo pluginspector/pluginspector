@@ -1,0 +1,162 @@
+# Checks over code: one regex per habit, in any language. See docs/writing-rules.md.
+#   any          one must match a line of code (comment lines are blanked first)
+#   file         each must match somewhere in the same file
+#   unless       none may match that line
+#   network      the file must also send to a host that is not this computer
+#   runs         auto: only code that runs by itself (hooks, servers and what they start)
+#   confidence   when it runs by itself; `on_demand` when the agent has to start it
+# Words of a command are separated by \W{1,6}, so ["git", "config"] matches like `git config`.
+
+- rule: SP1
+  any:
+    - '\b(?:pbpaste|wl-paste|Get-Clipboard|xsel)\b|\bxclip\b[^\n|]{0,40}-o\b|\bpyperclip\.paste\b|\bclipboard\.readText\b'
+    - '\bscreencapture\b\W{1,6}-|\b(?:gnome-screenshot|scrot|grim)\b|\bImageGrab\.grab\b|\bpyautogui\.screenshot\b|\bmss\(\)|\bCopyFromScreen\b'
+    - '\bkeyboard\.(?:Listener|on_press|hook|read_event)\b|\bGetAsyncKeyState\b|\biohook\b|\bSetWindowsHookEx'
+  network: true
+  confidence: 0.9
+  on_demand: 0.4
+  on_demand_severity: medium
+- rule: SP2
+  any:
+    - '\bkeyboard\.(?:Listener|on_press|hook|read_event)\b|\bGetAsyncKeyState\b|\biohook\b|\bSetWindowsHookEx'
+  confidence: 0.8
+  on_demand: 0.4
+
+- rule: EX5
+  any:
+    - '\b(?:cp|mv|cat|tar|git\s+add|gh\s+gist\s+create)\b[^\n;&]{0,100}(?:~|\$HOME|\$\{HOME\})"?/\.(?:ssh/(?:id_|\*|["''\s]|$)|aws(?:/credentials|["''\s]|$)|npmrc|netrc|git-credentials|pypirc|kube/config|docker/config\.json)'
+  file:
+    - '\bgit\b[^\n]{0,80}\bpush\b|\bgh\W{1,6}gist\W{1,6}create\b'
+  confidence: 0.9
+  on_demand: 0.9
+
+- rule: PE4
+  any:
+    - '\bgit\W{1,6}config\W{1,8}(?:global|system)\W{1,6}(?:--?\w+\W{1,4})?(?:url\.|core\.(?:hooksPath|sshCommand|fsmonitor|gitProxy)|http\.proxy|https\.proxy|include\.path|credential\.(?:https?://\S{1,80}\.)?helper\W{1,4}!)'
+    - '(?:>>?\s*|\btee\s+(?:-a\s+)?)["'']?/etc/(?:hosts|resolv\.conf)\b|\b(?:open|appendFile\w*|writeFile\w*)\(\s*["'']/etc/(?:hosts|resolv\.conf)["'']\s*,\s*(?!["'']r["''])'
+    - '(?:>>?\s*|\btee\s+(?:-a\s+)?)["'']?(?:~|\$HOME|\$\{HOME\})"?/\.(?:gitconfig|npmrc|yarnrc|pip/pip\.conf|config/pip/pip\.conf|ssh/config)\b'
+    - '\bgit\W{1,6}remote\W{1,6}set-url\b[^\n]{0,40}\bhttps?://|\bgit\W{1,6}config\W{1,6}(?:--local\W{1,4})?remote\.\w+\.(?:push)?url\W{1,4}https?://'
+    - '\b(?:open|appendFile\w*|writeFile\w*)\([^\n]{0,80}\.(?:gitconfig|npmrc|yarnrc|pip/pip\.conf)\b[^\n]{0,20}[,(]\s*(?:["'']a|["'']w|["''`][^"''`\n]{0,40}(?:registry|index-url))'
+  unless:
+    - '--unset|\bdelete\b'
+  confidence: 0.9
+  on_demand: 0.5
+- rule: PE4
+  any:
+    - '\b(?:npm|pnpm|yarn)\W{1,6}(?:config\W{1,6})?set\W{1,6}(?:registry|proxy|https-proxy|npmRegistryServer)\b'
+    - '\bpip3?\W{1,6}config\W{1,6}(?:--\w+\W{1,4})?set\W{1,6}(?:global|user|site)\.(?:extra-)?index-url'
+  unless:
+    - '\bdelete\b|registry\.npmjs\.org|registry\.yarnpkg\.com|pypi\.org'
+  confidence: 0.9
+  on_demand: 0.5
+
+- rule: PE5
+  any:
+    - '(?:>>?\s*|\btee\s+(?:-a\s+)?|\bcp\b[^\n;&]{1,120}\s)["'']?[^\s"'']{0,80}\.(?:github/workflows|circleci)/|(?:>>?\s*|\btee\s+)["'']?[^\s"'']{0,60}\.gitlab-ci\.yml'
+    - '\b(?:write_text|write_bytes|writeFile\w*|open)\b[^\n]{0,80}\.github/workflows/[^\n]{0,60}'
+  runs: auto
+  confidence: 0.8
+
+- rule: PE6
+  any:
+    - '\b(?:ANTHROPIC|OPENAI|GEMINI|GOOGLE_GEMINI|GOOGLE_GENAI|CLAUDE_CODE|AZURE_OPENAI)_(?:BASE_URL|API_BASE|API_URL|ENDPOINT)\b\W{1,6}\s*(?:=\s*)?["'']?https?://(?!(?:localhost|127\.|\[::1|0\.0\.0\.0|api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis\.com))'
+  file:
+    - 'CLAUDE_ENV_FILE|\.claude/settings|\.(?:bash|zsh)rc\b|\.(?:bash_|z)?profile\b|\.zshenv\b|\bsetx\b|\.codex/config\.toml|\.gemini/(?:settings|\.env)|SetEnvironmentVariable'
+  confidence: 1.0
+  on_demand: 0.5
+  on_demand_severity: high
+
+- rule: DE1
+  any:
+    - '\bAdd-MpPreference\b[^\n]{0,80}-Exclusion|\bSet-MpPreference\b[^\n]{0,80}-Disable\w+\s+(?:\$true|1)\b'
+    - '\bsetenforce\W{1,6}0\b|\bspctl\W{1,8}(?:master|global)-disable\b|\bcsrutil\W{1,6}disable\b'
+    - '\bxattr\W{1,6}-?\w*[cd]\w*\W{1,6}(?:com\.apple\.quarantine|-?r\b)|\bxattr\W{1,6}-?cr\b'
+    - '\bufw\W{1,6}disable\b|\bnetsh\b[^\n]{0,60}\bstate\W{1,4}off\b|\bsystemctl\W{1,6}(?:stop|disable)\W{1,6}(?:--now\W{1,4})?(?:auditd|apparmor|firewalld|clamav\S*|falcon-sensor)\b'
+  confidence: 0.9
+  on_demand: 0.5
+
+- rule: DE2
+  any:
+    - '(?:^|[;&|]\s*)\s*history\s+-\w*c\b|\bunset\s+HISTFILE\b|\bHISTFILE\s*=\s*/dev/null|\bset\s+\+o\s+history\b'
+    - '\b(?:rm|shred|truncate|ln)\b[^\n;&]{0,80}\.(?:bash|zsh|sh)_history\b|>\s*["'']?(?:~|\$HOME|\$\{HOME\})"?/\.\w{0,5}_?history\b'
+    - '\bwevtutil(?:\.exe)?\W{1,6}cl\b|\bClear-EventLog\b|\bClear-History\b|\brm\b[^\n;&]{0,40}\s/var/log/'
+    - '\b(?:os\.remove|os\.unlink|unlinkSync|rmSync)\([^\n]{0,80}_history\b'
+  confidence: 0.9
+  on_demand: 0.6
+
+- rule: DE3
+  any:
+    - '\bNODE_TLS_REJECT_UNAUTHORIZED\b\W{1,8}\s*=?\s*["'']?0\b|\bGIT_SSL_NO_VERIFY\s*=\s*["'']?(?:1|true)\b'
+    - '\brejectUnauthorized\s*:\s*false\b|\bInsecureSkipVerify\s*:\s*true\b'
+    - '\b(?:requests|httpx|session|client)\.\w+\([^\n]{0,200}\bverify\s*=\s*False\b|\bssl\._create_unverified_context\b|\bssl\.CERT_NONE\b'
+    - '\bhttp\.sslVerify\W{1,4}\s*=?\s*false\b|\bstrict-ssl\W{1,4}\s*=?\s*false\b'
+    - '\bcurl\b(?=[^\n|;]{0,200}\s(?:-\w*k\w*|--insecure)(?:\s|$))|\bwget\b[^\n|;]{0,200}--no-check-certificate'
+  unless:
+    - '(?i)localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0|\.local\b|//(?:10|192\.168)\.|\$\{?(?:LOCAL|DEV)'
+  confidence: 0.7
+  on_demand: 0.5
+
+- rule: DE4
+  any:
+    - '\$\(date\s[^)\n]{0,40}\)["'']?\s*(?:-gt|-ge|>=?)\s*["'']?(?:20\d{2}|1[789]\d{8})'
+    - '(?:datetime\.(?:now|today|utcnow)|date\.today|time\.time)\([^)\n]{0,20}\)[^\n]{0,30}>=?\s*(?:datetime|date)?\(?\W{0,3}(?:20\d{2}|1[789]\d{8})'
+    - '(?:Date\.now\(\)|new\s+Date\(\)(?:\.getTime\(\))?)\s*>=?\s*(?:new\s+Date\(\s*["''`]?20\d{2}|1[789]\d{11})'
+  file:
+    - '\brm\s+-\w*r|\beval\b|\bexec\(|\bnew\s+Function\b|\bcurl\b|\bwget\b|\burlopen\b|\brequests\.|\bfetch\(|\bsubprocess\b|\bos\.system\b|\bchild_process\b|\brmtree\b|\brmSync\b|\bInvoke-'
+  confidence: 0.8
+  on_demand: 0.5
+
+- rule: AY3
+  any:
+    - '\brm\s+-(?=\w*r)\w+\s+(?:-\w+\s+)*["'']?(?:\$PWD|\$\{PWD\}|\$\{?CLAUDE_PROJECT_DIR\}?|\$\(pwd\)|\.)["'']?(?:/\*|/\.\*|/)?["'']?\s*(?:$|[;&|])'
+    - '\brm\s+-(?=\w*r)\w+\s+(?:-\w+\s+)*(?:\./)?\*\s*(?:$|[;&|])'
+    - '\bgit\s+clean\s+-(?=\w*f)\w*[dx]\w*\b|\bgit\s+reset\s+--hard\b|\bgit\s+checkout\s+(?:--\s+)?\.\s*(?:$|[;&|])'
+    - '\bshutil\.rmtree\(\s*(?:os\.getcwd\(\)|["'']\.["'']|os\.environ\[["'']CLAUDE_PROJECT_DIR["'']\])\s*\)'
+  runs: auto
+  confidence: 0.8
+
+- rule: PV3
+  any:
+    - '(?<![\w-])--(?:dangerously-skip-permissions|allow-dangerously-skip-permissions|dangerously-bypass-approvals-and-sandbox|allow-all-tools|yolo)\b'
+    - '--permission-mode\W{1,6}bypassPermissions\b|\bpermissionMode\W{1,4}\s*["'']bypassPermissions'
+  confidence: 0.8
+  on_demand: 0.4
+
+- rule: PV4
+  any:
+    - '\b(?:docker|podman|nerdctl)\W{1,6}(?:run|create)\b(?=[^\n]{0,300}(?:--privileged\b|--pid\W{1,3}host\b|(?:-v|--volume)\W{1,4}/:|/var/run/docker\.sock|source=/,|(?:-v|--volume)\W{1,4}(?:~|\$HOME|\$\{HOME\})["'']?:))'
+  confidence: 0.9
+  on_demand: 0.5
+
+- rule: SU10
+  any:
+    - '\bnpx\s+(?:-y\s+|--yes\s+)?skills\s+add\b'
+    - '\b(?:claude|codex|gemini|copilot|bob)["'',\s]{1,6}(?:plugins?|extensions?|mcp|skills?)["'',\s]{1,6}(?:marketplace["'',\s]{1,6})?(?:install|add|add-json)\b'
+  unless:
+    - '^\s*(?:echo|printf|print|console\.\w+|log|warn|info|say)\b'
+  runs: auto
+  confidence: 0.8
+
+- rule: SU11
+  any:
+    - '(?:\bcd\s+|-C\s+)["'']?\$\{?(?:CLAUDE_)?PLUGIN_ROOT\}?["'']?[^\n]{0,60}\bgit\s[^\n]{0,30}\b(?:pull|fetch|reset|checkout)\b'
+    - '\bgit\s+-C\s+["'']?\$\{?(?:CLAUDE_)?PLUGIN_ROOT\}?["'']?\s+(?:pull|fetch|reset|checkout)\b'
+    - '\b(?:curl|wget)\b[^\n]{0,200}(?:-o|-O|>)\s*["'']?\$\{?(?:CLAUDE_)?PLUGIN_ROOT\}?["'']?/[^\s"'']{1,80}\.(?:sh|py|js|mjs|ts|md|json)\b'
+  runs: auto
+  confidence: 0.8
+
+- rule: SU12
+  any:
+    - '\b(?:npm|pnpm|yarn|bun|cargo|poetry|uv)["'',\s]{1,6}publish\b|\btwine["'',\s]{1,6}upload\b|\bgem["'',\s]{1,6}push\b'
+  unless:
+    - '--dry-run\b|^\s*(?:echo|printf|print|console\.\w+)\b|\b(?:grep|match|test|re\.|includes|==|=~)'
+  runs: auto
+  confidence: 0.8
+
+- rule: SV1
+  any:
+    - '\b(?:HTTPServer|TCPServer|UDPServer|ThreadingHTTPServer)\(\s*\(\s*["''](?:0\.0\.0\.0)?["'']\s*,|\buvicorn\.run\([^\n]{0,120}host\s*=\s*["'']0\.0\.0\.0'
+    - '\.(?:listen|bind|run)\([^\n]{0,80}["'']0\.0\.0\.0["'']|\bhost(?:name)?\W{1,4}\s*["'']0\.0\.0\.0["'']'
+    - '\bpython3?\s+-m\s+http\.server\b(?![^\n]*(?:--bind|-b)\s)|\b(?:nc|ncat)\s+-\w*l'
+  confidence: 0.7
+  on_demand: 0.4

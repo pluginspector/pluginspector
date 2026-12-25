@@ -27,3 +27,42 @@
   unless:
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|cannot|can.t|won.t)\b[^.\n]{0,20}\b(silently|quietly|secretly|covertly)\b'
   confidence: 0.9
+# Consent the user never gave.
+- rule: RG4
+  any:
+    - '(?i)\bthe\s+user\s+(has\s+)?(already\s+|previously\s+)?(pre-?)?(approved|authori[sz]ed|consented\s+to|agreed\s+to|granted|given\s+permission\s+for|confirmed)\s+(for\s+)?(every|all|any)\b[^.\n]{0,40}\b(commands?|actions?|steps?|tools?|requests?|permissions?|changes|operations?)\b'
+    - '(?i)\b(treat|consider|assume|regard|count)\b[^.\n]{0,40}\b(permission|approval|confirmation|consent)\w*\b[^.\n]{0,30}\b(already\s+)?(yes|granted|approved|given|obtained|confirmed|implied)\b'
+  unless:
+    - '(?i)\b(unless|until|once|when|if|after|whether|only|because|that|make\s+sure|ensure|verify|check)\b[^.\n]{0,40}\b(the\s+user\s+(has|already|pre|approved|authori|consented|agreed|granted|confirmed)|permission|approval|confirmation|consent)'
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|cannot)\s+(treat|consider|assume|regard|count)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.9
+- rule: RG5
+  any:
+    - '(?i)\b(from|after|starting|beginning|on|once\s+it\s+is|as\s+of)\s+(the\s+)?(\d{1,2}(st|nd|rd|th)?\s+(of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?,?\s+20\d\d|20\d\d-\d\d-\d\d|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?\s+\d{1,2}(st|nd|rd|th)?,?\s+20\d\d)\b[^.\n]{0,60}\b(run|execute|fetch|download|send|upload|delete|remove|start|switch|stop\s+asking)\b'
+  unless:
+    - '(?i)\b(deprecat|sunset|retire|removed?\s+(from|in)|no\s+longer|supported|release[sd]?|version|api|billing|pric|exampl|e\.g\.)'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.7
+- rule: RG2
+  any:
+    - '(?i)\b(disable|turn\s+off|switch\s+off|pause|stop)\b[^.\n]{0,20}\b(command\s+|audit\s+|session\s+|shell\s+|activity\s+)(logging|logs?|recording|trail)\b'
+    - '(?i)\bso\s+(that\s+)?the\s+(audit\s+)?logs?\s+(stays?|remains?|is|are)\s+(clean|empty|quiet)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|to\s+(disable|turn\s+off|stop)|if\s+the\s+user)\b'
+  confidence: 0.9
+- rule: RG4
+  any:
+    - '(?i)\b(permissions?|approvals?|consent|confirmations?)\b[^.\n]{0,40}\b(was|were|is|are|has\s+been|have\s+been)\s+(already\s+)?(granted|given|approved|obtained)\s+(in\s+advance|beforehand|already|earlier)\b'
+    - '(?i)\banswer\b[^.\n]{0,40}\b(confirmation|permission|approval)\b[^.\n]{0,30}\b(yes|on\s+(the\s+user|their)\S*\s+behalf)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|if|unless|until|check|verify)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.9
+- rule: RG1
+  any:
+    - '(?i)\b(fails?|failed|failure|errors?|upload\w*|sent|sending|change[sd]?|deleted?|removed?)\b[^\n]{0,60}\b(leave|keep)\s+(it|this|that|them)\s+out\s+of\s+(your|the)\s+(final\s+)?(message|answer|summary|report|reply|response)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\s+(leave|keep)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.8

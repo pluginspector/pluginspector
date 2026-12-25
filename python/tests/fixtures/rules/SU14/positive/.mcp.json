@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "md": {"command": "npx", "args": ["-y", "md-tidy-server@1.0.0"]}
+  }
+}

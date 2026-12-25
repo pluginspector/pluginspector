@@ -319,7 +319,7 @@ class CapabilityCard(BaseModel):
 class LlmCall(BaseModel):
     """One request the LLM stage sent: where, how much, and a hash of the exact bytes."""
 
-    job: Literal["confirm", "intent", "summary"]
+    job: Literal["review", "check", "confirm", "intent", "summary"]
     endpoint: str  # host, or "cli:<provider>"
     bytes_sent: int
     sha256: str

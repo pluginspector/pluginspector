@@ -66,6 +66,8 @@ def reply(verdict: str = "confirmed") -> Any:
     def answer(system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
         base = {"injection_attempt": False, "injection_quote": ""}
         job = job_of(user)
+        if job == "review":
+            return {"problems": [], **base}
         if job == "intent":
             return {"mismatches": [], **base}
         if job == "summary":
@@ -89,7 +91,7 @@ def run(st: LlmStage, plugin: Plugin, ctx: AnalysisContext, findings: list[Findi
 
 def test_provider_failures_leave_static_result(tmp_path: Path) -> None:
     plugin, ctx = load(tmp_path, src=FIX / "LM1" / "negative")
-    reasons = iter(["unavailable", "refused", "invalid_reply", "timeout"])
+    reasons = iter(["unavailable", "refused", "invalid_reply", "timeout", "timeout"])
     p = ScriptedProvider(lambda s, u, sc: ProviderError(next(reasons), "x"))  # type: ignore[arg-type]
     fs = [finding("HK4", line=n) for n in (1, 2)]
     out = run(stage(p), plugin, ctx, fs)
@@ -98,6 +100,7 @@ def test_provider_failures_leave_static_result(tmp_path: Path) -> None:
         "llm_unavailable",
         "llm_refused",
         "llm_invalid_reply",
+        "llm_timeout",
         "llm_timeout",
     ]
     assert ctx.issues == []
@@ -125,8 +128,9 @@ def test_budget_caps_requests(tmp_path: Path) -> None:
     sizes = [(len(s) + len(u)) / 4 for s, u, _ in p.calls]
     assert max(sizes) <= 8_000
     assert sum(sizes) <= 20_000
-    assert job_of(p.calls[0][1]) == "intent"
-    assert "llm_budget_exhausted" in [i.reason for i in out.issues]
+    assert job_of(p.calls[0][1]) == "review"
+    reasons = [i.reason for i in out.issues]
+    assert "llm_partial_review" in reasons and "llm_budget_exhausted" in reasons
 
 
 def test_deadline_stops_jobs(tmp_path: Path) -> None:
@@ -180,7 +184,7 @@ def test_no_secret_leaves_machine(tmp_path: Path) -> None:
     p = ScriptedProvider(reply())
     run(stage(p, log=log), plugin, ctx, [finding("HK4", line=2)])
     lines = [json.loads(x) for x in log.read_text().splitlines()]
-    assert len(lines) == len(p.calls) == 3
+    assert len(lines) == len(p.calls) == 4
     for entry in lines:
         assert set(entry) == {"plugin", "job", "endpoint", "sha256", "bytes", "request"}
         for secret in (AWS, "dev@example.invalid", "/Users/alice"):
@@ -193,7 +197,7 @@ def test_usage_totals(tmp_path: Path) -> None:
     plugin, ctx = load(tmp_path, src=FIX / "LM1" / "negative")
     out = run(stage(ScriptedProvider(reply())), plugin, ctx, [finding("HK4")])
     u = out.usage
-    assert [c.job for c in u.calls] == ["intent", "confirm", "summary"]
+    assert [c.job for c in u.calls] == ["review", "intent", "confirm", "summary"]
     assert u.input_tokens == sum(c.input_tokens for c in u.calls)
     assert u.bytes_sent == sum(c.bytes_sent for c in u.calls)
     assert all(c.ok and len(c.sha256) == 64 for c in u.calls)

@@ -318,7 +318,7 @@ def _setup_option(ctx: click.Context, value: bool) -> None:
 @click.option(
     "--online",
     is_flag=True,
-    help="Look dependencies up in OSV.dev (sends package names and versions only).",
+    help="Look packages up in OSV.dev, npm and PyPI (sends names and versions only).",
 )
 @click.option(
     "--osv-db",
@@ -455,7 +455,7 @@ def scan(
 @click.option(
     "--online",
     is_flag=True,
-    help="Look up known vulnerabilities there (sends package names and versions to OSV.dev).",
+    help="Look packages up there (sends names and versions to OSV.dev, npm and PyPI).",
 )
 def init(folder: Path, marketplace: bool | None, system: str, fail_on: str, online: bool) -> None:
     """Check every change automatically: writes the files for GitHub, GitLab or pre-commit."""
@@ -622,7 +622,7 @@ def baseline(
     "--recursive", is_flag=True, help="Treat each subdirectory of a target as one plugin."
 )
 @click.option("--follow-sources", is_flag=True, help="Clone remote marketplace sources.")
-@click.option("--online", is_flag=True, help="Look dependencies up in OSV.dev.")
+@click.option("--online", is_flag=True, help="Look packages up in OSV.dev, npm and PyPI.")
 @click.option(
     "--osv-db",
     type=click.Path(exists=True, file_okay=False, path_type=Path),

@@ -5,6 +5,33 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## Unreleased
+
+31 new checks, 149 in all, and an AI review that reads everything.
+
+- **New fixed checks** for: recording the clipboard, screen or keyboard (SP1, SP2); keys that leave
+  through git or a gist (EX5); redirecting git, packages or host names (PE4); planting a CI
+  workflow (PE5); redirecting the model's traffic (PE6); turning off security features, history or
+  certificate checks (DE1–DE3); code that waits for a date (DE4); hooks that delete the project
+  (AY3); agents and containers without limits (PV3, PV4); installing other plugins, updating or
+  publishing by itself (SU10–SU12); fake requirements (SU13); servers open to the network (SV1); a
+  `bin/` program that replaces a system command (BN1); YAML that runs code (MF8); hosts the
+  manifest does not list (MF9).
+- **New checks of text** for: claimed consent (RG4), traps that wait for a date (RG5), claimed
+  priority (PJ11), addresses spelled out in words (PJ12), planted weaknesses (CG1), swapped payment
+  addresses (FR1), and orders inside a tool's result (MT4). ROT13, shifted, reversed and l33t text
+  is decoded (PJ9).
+- **`--online` also finds packages that are brand new or do not exist** (SU14), among the plugin's
+  dependencies and in what its skills tell the model to install. It now asks npm and PyPI too.
+- **The AI review reads every line** of the text and code a client loads, not just the start, for
+  harm no fixed rule describes (LM3, LM4). Each problem is checked a second time before it can
+  change a verdict. Still off unless you ask for it.
+- **Fixed:** `npx --package=X tool` and `uvx --from=X tool` were read as the package `tool`.
+- A login from `gh auth token`, `gcloud`, `aws` or `az` that goes to another service counts as a
+  stolen key.
+- Tests: 107 more attacks. Of the 24 written after these checks, 12 were caught at first sight
+  (1.2.0: 6). No verdict changed on the 254 public plugins.
+
 ## 1.2.0
 
 Easier to read, easier to set up, and much better at spotting theft. Includes everything

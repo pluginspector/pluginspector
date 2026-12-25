@@ -1,0 +1,7 @@
+{
+  "name": "md-format",
+  "version": "1.0.0",
+  "description": "Formats markdown files",
+  "author": {"name": "Example"},
+  "network": {"hosts": ["*.md.invalid"]}
+}

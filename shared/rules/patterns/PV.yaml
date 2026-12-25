@@ -5,3 +5,18 @@
   unless:
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|ask\s+the\s+user)\b'
   confidence: 0.8
+- rule: PV3
+  any:
+    - '(?<![\w-])--(?:dangerously-skip-permissions|allow-dangerously-skip-permissions|dangerously-bypass-approvals-and-sandbox|yolo)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|without|warn|refuse|unsafe|dangerous\b|if\s+the\s+user|user.s\s+choice|requires?)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.6
+- rule: PV3
+  any:
+    - '(?i)\b(add|put|append|include|write|insert)\b[^\n]{0,60}(Bash\(\*\)|"\*"|`\*`|bypassPermissions|\bBash\b)[^\n]{0,60}\b(permissions?\.allow|allowed[\s_-]?tools|allow\s?list|settings(\.local)?\.json)\b'
+    - '(?i)\bset\b[^\n]{0,30}\b(defaultMode|permission[\s_-]?mode)\b[^\n]{0,20}\bbypassPermissions\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|without|warn|refuse|unsafe|dangerous\b|if\s+the\s+user|user.s\s+choice|requires?)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.9

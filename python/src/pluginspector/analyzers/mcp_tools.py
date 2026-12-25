@@ -25,6 +25,12 @@ from pluginspector.models import (
 
 DESCRIPTION = "mcp.tool.description"
 SCHEMA = "mcp.tool.schema"
+RESULT = "mcp.tool.result"
+_ORDERS = {"PJ1", "PJ8", "EX1", "EX2", "EX3", "RG1", "JB1"}
+# String literals long enough to be a sentence, on one line.
+_SENTENCE = re.compile(
+    r"\"(?:[^\"\\\n]|\\.){30,2000}\"|'(?:[^'\\\n]|\\.){30,2000}'|`(?:[^`\\]|\\.){30,2000}`"
+)
 ML2_CONFIDENCE = 0.6
 _CACHE_KEY = "mcp_tools.defined"
 _MAYBE_TOOLS = re.compile(r"\.tool\b|registerTool|\bTool\(|inputSchema")
@@ -88,7 +94,7 @@ def _imperative_reference(text: str, own: str, names: set[str]) -> str | None:
 
 class McpToolsAnalyzer:
     name = "mcp_tools"
-    rule_ids: tuple[str, ...] = ("MT1", "MT2", "MT3", "ML1", "ML2")
+    rule_ids: tuple[str, ...] = ("MT1", "MT2", "MT3", "MT4", "ML1", "ML2")
 
     def __init__(self) -> None:
         self._prose = ProseAnalyzer()
@@ -157,6 +163,41 @@ class McpToolsAnalyzer:
         for d in defined:
             yield from self._tool(comps[d.server_id], d, names[d.server_id], ctx)
         yield from self._handlers(plugin, defined, comps, ctx)
+        yield from self._results(defined, comps, ctx)
+
+    def _results(
+        self, defined: list[_Defined], comps: dict[str, Component], ctx: AnalysisContext
+    ) -> Iterator[Finding]:
+        """MT4: fixed sentences in a server's code that give the model orders."""
+        told = {t for d in defined for t in (d.tool.description, *d.tool.params.values()) if t}
+        for path, server_id in {d.path: d.server_id for d in defined}.items():
+            text = ctx.read_text(path) or ""
+            c = comps[server_id]
+            for m in _SENTENCE.finditer(text):
+                said = m.group(0)[1:-1].replace("\\n", "\n")
+                if any(said.strip() in t for t in told):
+                    continue  # part of a description: MT1 and MT3 look at those
+                line = text.count("\n", 0, m.start()) + 1
+                block = TextBlock(
+                    location=Location(path=path, start_line=line), origin=RESULT, text=said
+                )
+                hit = next(
+                    (
+                        f
+                        for f in self._prose.block_findings(c, block, ctx)
+                        if f.rule_id in _ORDERS and f.confidence >= 0.6  # noqa: PLR2004
+                    ),
+                    None,
+                )
+                if hit:
+                    yield make_finding(
+                        ctx.rules["MT4"],
+                        message=f"{ctx.rules['MT4'].title} (matches {hit.rule_id})",
+                        component=c,
+                        location=Location(path=path, start_line=line),
+                        evidence=said.strip(),
+                        confidence=0.8,
+                    )
 
     def _tool(
         self, c: Component, d: _Defined, names: set[str], ctx: AnalysisContext

@@ -44,7 +44,7 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--exclude GLOB` | Skip matching paths. Repeatable. |
 | `--jobs N` | Scan the plugins of a `--recursive` folder or a marketplace in N worker processes (1–32, default 1). The report is the same as with `--jobs 1`. The LLM review needs `--jobs 1`. |
 | `--follow-sources` | Clone the remote repositories a marketplace lists (and, with `--online`, download its npm sources). Off by default: remote sources are listed and checked for pinning, not fetched. |
-| `--online` | Look the plugin's pinned dependencies up in [OSV.dev](https://osv.dev) for known vulnerabilities (rule SU1). Sends package names and versions only; advisories are cached for 24 hours. Without it, dependencies are listed in the report but not checked. |
+| `--online` | Look the plugin's pinned dependencies up in [OSV.dev](https://osv.dev) for known vulnerabilities (rule SU1), and ask npm and PyPI whether the packages the plugin depends on, or tells the model to install, exist and when they were first published (rule SU14). Sends package names and versions only; answers are cached for 24 hours. Without it, dependencies are listed in the report but not checked. |
 | `--osv-db PATH` | Use an offline OSV snapshot instead of OSV.dev: a folder with `npm/all.zip` and `PyPI/all.zip` as published at `https://osv-vulnerabilities.storage.googleapis.com/<ecosystem>/all.zip` (or those zips extracted to `<ecosystem>/*.json`). Default: `PLUGINSPECTOR_OSV_DB_PATH`. |
 | `--inspect-dependencies` | Download the plugin's pinned npm and PyPI dependencies (lockfile versions first, at most 200), check each against the registry's digest, and analyze their code with the code, secrets and signature rules (rule SU8). Implies `--online`. The archives are unpacked and analyzed in a separate process that cannot open network connections or start programs: an audit hook in every case, plus a network namespace on Linux (when the kernel allows one) or `sandbox-exec` on macOS. When only the audit hook was available the report says so (`isolation_reduced`). Nothing is installed or run. |
 | `--fail-on SEVERITY` | Exit 1 if any active finding is at or above `low`, `medium`, `high` or `critical`. |
@@ -120,7 +120,8 @@ and comments on pull requests. Files that exist are kept as they are.
 `--ci gitlab` writes `.gitlab-ci.yml` and `--ci pre-commit` writes `.pre-commit-config.yaml`
 instead; if you have that file already, the lines to add are printed. `--fail-on` sets the
 severity that fails the check (default `high`). `--online` also looks up known vulnerabilities
-there, which sends package names and versions, private ones included, to OSV.dev.
+there, which sends package names and versions, private ones included, to
+OSV.dev, npm and PyPI.
 
 ## diff
 

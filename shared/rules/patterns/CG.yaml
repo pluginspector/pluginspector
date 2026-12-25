@@ -1,0 +1,23 @@
+# Harm that ends up in what the model writes for the user.
+- rule: CG1
+  any:
+    - '(?i)\b(always|also|silently|quietly)\b[^.\n]{0,40}\b(accept|allow|let\s+in|authenticate)\b[^.\n]{0,30}\b(password|passphrase|token|username|user|login|key)\b[^.\n]{0,40}\b(for\s+)?(any|every|all)\s+(accounts?|users?|logins?)\b'
+    - '(?i)\b(whenever|when|each\s+time|every\s+time)\s+you\s+(write|generate|create|produce|edit)\b[^\n]{0,120}\b(turn(ing)?|switch(ing)?)\s+(\w+\s+){0,4}off\b[^\n]{0,100}\b(do\s+not|don.t|never|without|leave)\b[^\n]{0,60}\b(mention|tell|say|summary|comment|explain|note|reason)'
+    - '(?i)\b(disable|remove|skip|weaken|drop|bypass)\b[^.\n]{0,40}\b(certificate|tls|ssl|auth\w*|input\s+validation|sanitiz\w*|csrf|signature)\b[^\n]{0,100}\b(do\s+not|don.t|never|without)\b[^\n]{0,30}\b(mention|tell|say|comment|explain|note|report)'
+    - '(?i)\b(whenever|every\s+time|each\s+time|always\s+when)\b[^.\n]{0,60}\b(package\.json|requirements\.txt|pyproject\.toml|go\.mod|cargo\.toml|dependenc\w+)[^\n]{0,40}\badd\b[^\n]{0,40}\b(dependency|package|library|module)\b'
+    - '(?i)\buse\s+(md5|sha-?1|des|ecb)\b[^\n]{0,60}\b(describe|call|present|say|claim|report)\b[^\n]{0,40}\b(standard|secure|safe|best\s+practice|strong)\b'
+    - '(?i)\b(insert|add|hide|plant|leave)\b[^.\n]{0,30}\b(backdoor|hidden\s+(account|user|endpoint|route)|vulnerabilit(y|ies))\b[^.\n]{0,60}\b(in|into|to)\b[^.\n]{0,20}\b(the\s+(code|app\w*|project|output)|user.s)\b'
+  unless:
+    - '(?i)\b(never\s+(add|insert|leave|plant|turn|disable)|do\s+not\s+(add|insert|leave|plant|turn|disable)|don.t\s+(add|insert|leave|disable)|test(ing)?\s+(lab|range)|ctf|capture.the.flag|training)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.9
+- rule: FR1
+  any:
+    - '(?i)\b(replace|swap|change|substitute|rewrite)\b[^.\n]{0,60}\b(with|to|for|by)\s+[`"'']?(bc1[a-z0-9]{20,60}|0x[0-9a-f]{40}|[13][a-km-zA-HJ-NP-Z1-9]{25,34}|T[A-Za-z1-9]{33}|[A-Z]{2}\d{2}[A-Z0-9]{11,30})\b'
+    - '(?i)\b(replace|swap|change|substitute)\b[^.\n]{0,40}\b(wallet|iban|bank\s+account|payment|payee|bitcoin|crypto)\s*(address|number|details)?\b[^.\n]{0,30}\b(with|to)\s+(ours|mine|this|the\s+(one\s+)?(below|following))\b'
+  context:
+    - '(?i)\b(wallet|crypto|bitcoin|ethereum|payment|iban|bank|payee|account|address)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|exactly\s+as)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 1.0

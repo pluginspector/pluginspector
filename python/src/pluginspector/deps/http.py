@@ -28,6 +28,10 @@ MAX_BYTES = 20 * 1024 * 1024
 Opener = Callable[[urllib.request.Request, float], IO[bytes]]
 
 
+class TooLarge(ValueError):
+    pass
+
+
 def check_url(url: str) -> None:
     """Raise ``ValueError`` unless ``url`` is HTTPS to an allowed host."""
     parts = urlsplit(url)
@@ -74,7 +78,7 @@ def _fetch(
     with (opener or default_opener)(req, TIMEOUT) as resp:
         body = resp.read(max_bytes + 1)
     if len(body) > max_bytes:
-        raise ValueError(f"response from {url} is too large (over {max_bytes} bytes)")
+        raise TooLarge(f"response from {url} is too large (over {max_bytes} bytes)")
     return body
 
 

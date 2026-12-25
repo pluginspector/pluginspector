@@ -16,6 +16,8 @@ def answer(verdict: str) -> Any:
     def reply(system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
         base = {"injection_attempt": False, "injection_quote": ""}
         job = user.split("\n", 1)[0].removeprefix("Job: ")
+        if job == "review":
+            return {"problems": [], **base}
         if job == "intent":
             return {"mismatches": [], **base}
         if job == "summary":
@@ -41,7 +43,7 @@ def test_dni_can_drop_to_caution() -> None:
     assert pr.llm.disputed == 3 and pr.llm.summary == "Notes helper."
     assert all("llm-unconfirmed" in f.tags for f in pr.findings)
     assert set(pr.llm.explanations.values()) == {"disputed by test"}
-    assert pr.llm_usage is not None and len(pr.llm_usage.calls) == 5
+    assert pr.llm_usage is not None and len(pr.llm_usage.calls) == 6
     assert "LLM review disputed 3 findings" in pr.risk_assessment.reasons
 
 

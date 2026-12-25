@@ -107,7 +107,7 @@ _READS = re.compile(
     r"\bopen\s*\(|read_text|read_bytes|readFile|createReadStream|\bread\s*\(|readlines|copyfile"
     r"|Get-Content|File\.read|file_get_contents|io\.lines|slurp|\b(?:cat|cp|tar|base64|scp)\s"
 )
-_COMMENT_LINE = re.compile(r"(?m)^[ \t]*(?:#(?!!)|//|\*|/\*|--[ \t]).*$")
+COMMENT_LINE = re.compile(r"(?m)^[ \t]*(?:#(?!!)|//|\*|/\*|--[ \t]).*$")
 
 
 def assembled_key_path(text: str) -> bool:
@@ -118,7 +118,7 @@ def assembled_key_path(text: str) -> bool:
     """
     if not _STORE_NAME.search(text):
         return False
-    code = _COMMENT_LINE.sub("", text)
+    code = COMMENT_LINE.sub("", text)
     if not (_HOME_WORD.search(code) and _READS.search(code)):
         return False
     stores = {m.group(1) for m in _STORE_NAME.finditer(code)}
@@ -185,6 +185,11 @@ def host_of(url: str) -> str | None:
     except ValueError:
         return None
     return host if host and is_host(host) else None
+
+
+def hosts_in(text: str) -> tuple[str, ...]:
+    """Every host named in a web address in ``text``."""
+    return tuple(sorted({h for _, u in find_urls(text) if (h := host_of(u))}))
 
 
 def is_host(value: str) -> bool:

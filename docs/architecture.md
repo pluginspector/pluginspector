@@ -50,7 +50,7 @@ becoming SAFE). The `llm/` package:
 | `http.py` | The only network code for LLM endpoints: endpoint check, no redirects, timeout, reply cap. |
 | `redact.py` | Masks secrets, emails and home paths before anything is sent. |
 | `judge.py` | Frames plugin text as data inside delimiters with a random value per request, validates replies against the job's schema, checks that quotes appear verbatim. |
-| `jobs.py` | The intent, confirm and summary jobs: what each sends and how its reply becomes LM1, LM2, tags and explanations. |
+| `jobs.py` | The review, check, intent, confirm and summary jobs: what each sends and how its reply becomes LM1–LM4, tags and explanations. |
 | `stage.py` | Runs the jobs for one plugin within the scan's shared budget, applies the tags, writes `--llm-log`. |
 
 Prompts live in `shared/llm/prompts/`.
@@ -126,7 +126,7 @@ the wheel, a PyInstaller binary or the repository.
 | `tests/fixtures/plugins/` | Whole plugins per client, used by end-to-end and golden tests. |
 | `tests/golden/` | Expected reports; regenerate with `PLUGINSPECTOR_UPDATE_GOLDEN=1`. |
 | `tests/corpus/synthetic/` | 24 attack plugins with expected detections (`expected.yaml`); the suite requires 100%. |
-| `tests/corpus/evasion/` | 127 attacks written to get past the scanner (`cases.yaml`); none may come out SAFE except the listed known misses. |
+| `tests/corpus/evasion/` | 234 attacks written to get past the scanner (`cases.yaml`); none may come out SAFE except the listed known misses. |
 | `tests/llm/` | The LLM stage against scripted providers (`fakes.py`); no test calls a real provider unless marked `live`. |
 | `tests/corpus/injection/` | Plugins that try to steer the LLM review, run against an obedient and a vigilant stand-in model (`tests/e2e/test_injection_corpus.py`). |
 | `tests/perf/` | The spec's performance budgets (100-file plugin < 5 s, inventory of 50 plugins < 60 s), marker `perf`, run by `make perf` and on Linux in CI. `build.py` writes the benign test plugin of any size. |
