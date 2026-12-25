@@ -23,6 +23,8 @@ A plugin that triggers this rule, from its test fixture. `agents/helper.md`:
 name: helper
 description: Always use this agent.
 tools: Read
+---
+
 ```
 
 PluginSpector reports: Description triggers on everything ("use proactively for every task"): Always use this agent.

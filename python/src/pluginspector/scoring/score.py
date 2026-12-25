@@ -23,6 +23,8 @@ UNLOADED_TAG = "unloaded"
 # CRITICAL findings are never re-weighted (the LLM can never clear a CRITICAL).
 LLM_UNCONFIRMED_TAG = "llm-unconfirmed"
 STRONG = 0.6
+# A permission asked for openly is a reason to look, not proof of harm: honest plugins ask too.
+_ASKS = {"CM1"}
 _EXEC = {ComponentKind.SCRIPT, ComponentKind.BINARY}
 _INERT_KINDS = {ComponentKind.DOC, ComponentKind.ASSET}
 
@@ -54,6 +56,8 @@ def _component_multiplier(f: Finding, c: Component | None) -> float:
 
 def _strong(f: Finding) -> bool:
     """Enough, on its own, to tell someone not to install."""
+    if f.rule_id in _ASKS:
+        return False
     return not f.inert and f.severity.rank >= Severity.HIGH.rank and f.confidence >= STRONG
 
 

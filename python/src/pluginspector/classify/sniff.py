@@ -176,7 +176,7 @@ def _classify_json(name: str, obj: dict[str, Any]) -> Classification:
 
 def _frontmatter(text: str) -> dict[str, Any] | None:
     """Frontmatter keys, ``{}`` for an empty or invalid block, ``None`` when there is none."""
-    if not text.startswith("---"):
+    if not text.removeprefix("\ufeff").startswith("---"):
         return None
     try:
         fm, _, line = parse_frontmatter(text)

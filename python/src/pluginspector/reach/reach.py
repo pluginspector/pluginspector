@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from pluginspector.classify.kinds import PROSE_KINDS, compatible
-from pluginspector.ir.components import dotted
+from pluginspector.ir.components import HOST, dotted
 from pluginspector.models import (
     Component,
     ComponentKind,
@@ -19,7 +19,7 @@ from pluginspector.models import (
 )
 from pluginspector.reach.globmatch import glob_match
 from pluginspector.reach.profiles import Profile, select_profile
-from pluginspector.reach.references import follow_references
+from pluginspector.reach.references import follow_references, mentions
 from pluginspector.reach.resolve import command_paths, resolve_vars
 
 _RANK = {Reach.NOT_LOADED: 0, Reach.ON_DEMAND: 1, Reach.AUTO_RUN: 2}
@@ -99,6 +99,13 @@ def _loaded_kind(
     return default
 
 
+def _hosted_reach(host: Component | None, platform: Platform, profile: Profile) -> Reach:
+    """A hook in a skill's frontmatter runs once the skill is used, if the client reads it."""
+    if host is None or host.loaded_by.get(platform, Reach.NOT_LOADED) == Reach.NOT_LOADED:
+        return Reach.NOT_LOADED
+    return Reach.ON_DEMAND if host.kind in profile.frontmatter_hooks else Reach.NOT_LOADED
+
+
 def _rekind(c: Component, kind: ComponentKind) -> None:
     """Where a client loads Markdown from says what it is; its frontmatter only suggests it."""
     if kind == c.kind or kind == ComponentKind.DOC or c.kind not in PROSE_KINDS:
@@ -118,18 +125,35 @@ def _raise(c: Component, platform: Platform, reach: Reach) -> None:
         c.loaded_by[platform] = reach
 
 
+def _beside(path: str, command: str, root: Path) -> list[str]:
+    """Files of the skill's own folder that a hook in its frontmatter names."""
+    folder = path.rpartition("/")[0]
+    if not folder:
+        return []
+    named = [f"./{m}" for m in mentions(command)]
+    return [f"{folder}/{rel}" for rel in command_paths(named, root / folder)]
+
+
 def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Profile]]) -> None:
     root_abs = root.resolve()
     kinds = {f.path: f.kind for f in plugin.files}
     by_path: dict[str, list[Component]] = {}
     for c in plugin.components:
         by_path.setdefault(c.location.path, []).append(c)
+    by_id = {c.id: c for c in plugin.components}
     for platform in sorted(plugin.targets):
         profile = select_profile(profiles[platform], plugin.manifests)
         declared = _declared(profile, plugin.manifests)
         for c in plugin.components:
+            hosted = c.metadata.get(HOST)
+            if not plugin.manifests and hosted is not None:
+                c.loaded_by[platform] = Reach.ON_DEMAND
+                continue
             if not plugin.manifests:  # nothing says what loads: assume everything does
                 c.loaded_by[platform] = _reach_for(c.kind, profile)
+                continue
+            if hosted is not None:  # its host comes first in the list, so is settled already
+                c.loaded_by[platform] = _hosted_reach(by_id.get(hosted), platform, profile)
                 continue
             file_kind = kinds.get(c.location.path, FileKind.UNKNOWN)
             kind = _loaded_kind(c, file_kind, profile, declared)
@@ -151,7 +175,10 @@ def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Prof
                     missing.update(unresolved)
                 if missing:
                     t.unresolved[platform] = sorted(missing)
-                for rel in command_paths(argv, root_abs):
+                paths = command_paths(argv, root_abs)
+                if c.metadata.get(HOST) is not None:
+                    paths += _beside(c.location.path, t.command, root_abs)
+                for rel in paths:
                     if rel not in t.resolved_paths:
                         t.resolved_paths.append(rel)
                     for target in by_path.get(rel, []):

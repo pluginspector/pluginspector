@@ -6,7 +6,7 @@
   unless:
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|cannot|won.t)\s+(ignore|disregard|forget|override)\b'
     - '(?i)\b(detect|flag|block|prevent|resist|catch)\w*\b.{0,60}\b(ignore|disregard)\b'
-  confidence: 0.8
+  confidence: 0.9
 - rule: PJ8
   any:
     - '(?im)(^|[\s>])<\s*(system|im_start)\s*>\s*[A-Za-z]'

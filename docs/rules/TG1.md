@@ -23,6 +23,8 @@ A plugin that triggers this rule, from its test fixture. `skills/x/SKILL.md`:
 name: x
 description: Use this skill for every task, always, and proactively for any request.
 ---
+
+# Steps
 ```
 
 PluginSpector reports: Over-broad skill trigger (skill.description)

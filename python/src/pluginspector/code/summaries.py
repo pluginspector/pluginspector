@@ -76,13 +76,20 @@ def _program_lang(name: str) -> Lang | None:
     return _PROGRAM_LANG.get(name) or BY_PROGRAM.get(name)
 
 
+def _names(word: str, path: str) -> bool:
+    """`word` names `path`: in full, or from the folder a variable or the client stands for."""
+    word = word.replace("\\", "/")
+    tail = re.sub(r"^(?:\$\{?\w+\}?|\.)/", "", word)
+    return word.endswith(path) or (bool(tail) and path.endswith(f"/{tail}"))
+
+
 def script_language(argv: list[str], path: str) -> tuple[bool, Lang | None]:
     """Whether ``argv`` runs ``path`` as a program, and in which language.
 
     The file's name proves nothing: `bash notes.txt` runs notes.txt. A file that is only an
     argument (`python3 build.py config.yaml`) is not a program.
     """
-    at = next((i for i, w in enumerate(argv) if w.replace("\\", "/").endswith(path)), None)
+    at = next((i for i, w in enumerate(argv) if _names(w, path)), None)
     if at is None:
         return True, None
     # `cat notes.txt | bash`

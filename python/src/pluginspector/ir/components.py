@@ -31,7 +31,7 @@ from pluginspector.parse.hooks import MODULE_EVENT, ParsedHook, parse_hooks, par
 from pluginspector.parse.issues import ParseIssue
 from pluginspector.parse.jsonc import loads_jsonc
 from pluginspector.parse.manifest import parse_manifest
-from pluginspector.parse.markdown import parse_frontmatter
+from pluginspector.parse.markdown import Frontmatter, read_frontmatter
 from pluginspector.parse.mcp import ParsedMcpServer, parse_mcp
 from pluginspector.parse.modes import parse_modes
 from pluginspector.parse.safe_toml import load_toml
@@ -51,6 +51,7 @@ _INLINE_MCP_FIELDS = ("mcpServers",)
 _INLINE_MONITOR_FIELDS = ("experimental.monitors", "monitors")
 _BUNDLE_EXT = (".mcpb", ".dxt")
 HEADERS_HELPER = "mcp.headers_helper"
+HOST = "host"  # hook metadata: the component whose frontmatter declares it
 _DEFAULT_PROMPT_KEYS = {"default-prompt", "defaultPrompt"}
 
 
@@ -306,23 +307,47 @@ class _Builder:
 
     def markdown(self, path: str, kind: ComponentKind, text: str) -> None:
         try:
-            fm, body, line = parse_frontmatter(text)
+            read = read_frontmatter(text)
         except TooDeep:
             self.issues.append(CompletenessIssue(reason=TOO_DEEP, path=path))
-            fm, body, line = {}, text, 1
-        blocks = [_block(path, f"{kind.value}.body", body, line)]
-        desc = fm.get("description")
-        if isinstance(desc, str):
-            blocks.append(_block(path, f"{kind.value}.description", desc, 1))
+            read = Frontmatter({}, text)
+        fm = read.data
+        blocks = [_block(path, f"{kind.value}.body", read.body, read.body_line)]
+        # `when_to_use` is appended to the description a client shows its model.
+        for key in ("description", "when_to_use"):
+            if isinstance(fm.get(key), str):
+                line = read.line_of(key)
+                blocks.append(_block(path, f"{kind.value}.description", fm[key], line))
+        if isinstance(fm.get("argument-hint"), str):
+            line = read.line_of("argument-hint")
+            blocks.append(_block(path, f"{kind.value}.argument_hint", fm["argument-hint"], line))
         name = fm.get("name")
-        meta = {"frontmatter": fm} if fm else {}
-        self.simple(
+        meta: dict[str, Any] = {"frontmatter": fm} if fm else {}
+        if "allowed-tools" in fm:
+            meta["allowed_tools_line"] = read.line_of("allowed-tools")
+        host = self.simple(
             path,
             kind,
             name=str(name) if name else path.rsplit("/", 1)[-1],
             text_blocks=blocks,
             metadata=meta,
         )
+        for key in read.unread:
+            self.issue(path, f"frontmatter: {key} is there but cannot be read")
+        if fm.get("hooks"):
+            self.frontmatter_hooks(path, host, fm["hooks"], read.line_of("hooks"))
+
+    def frontmatter_hooks(self, path: str, host: Component, value: Any, line: int) -> None:
+        """Hooks a skill or command brings along: they run once it has been used."""
+        docs = value if isinstance(value, list) else [value]
+        hooks, issues = parse_hooks([{"hooks": v} for v in docs])
+        if host.kind is not ComponentKind.DOC:  # any document may have a field of that name
+            self.parse_issues(path, issues)
+        meta = {"inline_field": "frontmatter.hooks", HOST: host.id}
+        for h in hooks:
+            c = _hook_component(path, h, meta)
+            c.location = Location(path=path, start_line=line)
+            self.components.append(c)
 
     def catalog(self, path: str, text: str) -> None:
         doc = load_yaml(text)

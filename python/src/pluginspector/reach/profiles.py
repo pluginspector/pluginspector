@@ -56,6 +56,8 @@ class Profile(BaseModel):
     manifest_component_fields: dict[str, ComponentKind] = {}
     replace_defaults_when_declared: set[ComponentKind] = set()
     auto_run_kinds: set[ComponentKind]
+    # Components whose own frontmatter may declare hooks this client runs.
+    frontmatter_hooks: set[ComponentKind] = set()
     variables: dict[str, Literal["root", "data", "sep"]]
     hooks_gate: Literal["none", "trust", "setting"] = "none"
     hoist_dirs: list[str] = []
