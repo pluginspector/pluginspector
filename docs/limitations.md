@@ -25,10 +25,10 @@ It reads a plugin the way a careful reviewer would, without running anything:
   TypeScript are parsed. PowerShell, batch, Ruby, Perl, PHP, Lua, Go, awk, R and Tcl are read
   line by line, which finds plain theft and downloads but not logic spread over functions.
   Code in any other language that runs by itself makes the scan incomplete (CAUTION).
-- **New tricks get through.** Of 39 attacks written after the checks were finished, 24 were
-  flagged on first sight ([benchmarks](benchmarks.md)). Those misses are fixed; the next
-  attacker will have others. Still missed today: instructions hidden with a cipher such as
-  ROT13. A skill that pipes an installer into a shell is reported (SU9) but does not change the
+- **New tricks get through.** Of 63 attacks written after the checks they were tried on, 36 were
+  flagged on first sight ([benchmarks](benchmarks.md)). Most of those misses are fixed; the
+  next attacker will have others. Still missed today: harmful orders in plain, official-sounding
+  sentences, or split over several files. Only the AI review reads for meaning. A skill that pipes an installer into a shell is reported (SU9) but does not change the
   verdict on its own, because many honest skills do it.
 - **Packaged MCP servers are not opened.** A `.mcpb` or `.dxt` bundle makes the scan
   incomplete.
@@ -51,9 +51,9 @@ It reads a plugin the way a careful reviewer would, without running anything:
   counting until their entry expires or the evidence changes. Keep baselines in the
   repository that runs the gate, review changes to them like code, and set expiry dates.
 - **Prose detection is pattern-based.** It catches the common and the known; a novel
-  phrasing of an injection can get through. The optional [LLM review](llm.md) reads the
-  plugin's prose for text aimed at reviewers (LM2) and for behaviour its description does
-  not mention (LM1), but it is off by default.
+  phrasing of an injection can get through. The optional [LLM review](llm.md) reads all
+  text and code for harm no pattern describes (LM3, LM4), for text aimed at reviewers (LM2) and
+  for behaviour the description does not mention (LM1), but it is off by default.
 - **The LLM review is an adviser, not a judge.** It reads text the plugin author wrote and
   can be misled, so it can only add HIGH findings and soften non-critical ones; it never
   clears a CRITICAL and never makes a non-SAFE plugin SAFE. Its answers vary between

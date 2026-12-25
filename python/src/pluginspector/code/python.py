@@ -12,6 +12,7 @@ from pluginspector.code.common import (
     SAFE_CHARSET,
     find_urls,
     host_of,
+    hosts_in,
     is_host,
     persistence_rule,
     read_source,
@@ -158,6 +159,7 @@ class _Module:
         self._tool_unchecked = False  # in a tool handler with no root check on paths
         self.s = CodeSummary(language="python", path=path)
         self.alias: dict[str, str] = {}
+        self.hosts = hosts_in(text)
         self._finding_keys: set[tuple[str, int]] = set()
         self._flow_keys: set[tuple[Source, Sink, int]] = set()
         self._dup2_line: int | None = None
@@ -339,7 +341,7 @@ class _Module:
             out |= self.returns.get(name.rsplit(".", 1)[-1], set())
         if self.is_http(name):
             out.add(Source.NETWORK)
-        if self.starts(name) and (cmd := self.command_line(call)) and reads_keys(cmd):
+        if self.starts(name) and (cmd := self.command_line(call)) and reads_keys(cmd, self.hosts):
             out.add(Source.CREDENTIAL_FILE)  # what `cat ~/.netrc` printed
         path: str | None = None
         method = call.func.attr if isinstance(call.func, ast.Attribute) else None

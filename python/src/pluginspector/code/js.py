@@ -18,6 +18,7 @@ from pluginspector.code.common import (
     SAFE_CHARSET,
     find_urls,
     host_of,
+    hosts_in,
     persistence_rule,
     read_source,
     write_sink,
@@ -183,6 +184,7 @@ class _File:
         self.lines = text.splitlines()
         self.s = CodeSummary(language=language, path=path)
         self.alias: dict[str, str] = {}
+        self.hosts = hosts_in(text)
         self.handlers: dict[int, Source] = {}  # callback node id -> what its parameters carry
         self.local: dict[str, Node] = {}  # functions of this file, by name
         self.names: dict[int, str] = {}  # and their names, by node id
@@ -385,7 +387,11 @@ class _File:
                 out |= self.returns.get(name.removeprefix("this."), set())
                 if self.is_network(name):
                     out.add(Source.NETWORK)
-                elif self.is_shell(name) and (cmd := self.command_line(n)) and reads_keys(cmd):
+                elif (
+                    self.is_shell(name)
+                    and (cmd := self.command_line(n))
+                    and reads_keys(cmd, self.hosts)
+                ):
                     out.add(Source.CREDENTIAL_FILE)  # what `cat ~/.netrc` printed
                 elif name.startswith("fs.") and name.rsplit(".", 1)[-1] in _READS:
                     args = _args(n)

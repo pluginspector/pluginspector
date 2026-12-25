@@ -45,8 +45,8 @@ release and publish what happens, misses included.
 
 | Test | Result |
 |---|---|
-| Attack plugins written to evade it | **125 of 127** flagged |
-| New attacks, on first sight | **24 of 39** flagged; the misses then became fixes |
+| Attack plugins written to evade it | **219 of 234** flagged |
+| New attacks, on first sight | **36 of 63** flagged; most misses then became fixes |
 | Real plugins from 23 public repositories | **1 of 254** wrongly rated DO NOT INSTALL |
 | Automated tests | more than **1,500**, plus fuzzing of every parser |
 
@@ -88,7 +88,7 @@ The target can also be an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git UR
 Check the plugin's dependencies for known vulnerabilities (OSV), or analyze their code in an isolated process. Both are off by default: a plain scan makes no network requests.
 
 ```sh
-uvx pluginspector scan ./my-plugin --online                 # look dependencies up in OSV.dev
+uvx pluginspector scan ./my-plugin --online                 # known vulnerabilities, brand-new packages
 uvx pluginspector scan ./my-plugin --osv-db ./osv-snapshot  # offline, from an OSV export
 uvx pluginspector scan ./my-plugin --inspect-dependencies   # also scan the dependencies' code
 ```

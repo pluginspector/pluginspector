@@ -58,6 +58,8 @@ def test_llm_precision_fields() -> None:
     def disputes(system: str, user: str, schema: dict[str, object]) -> dict[str, object]:
         base = {"injection_attempt": False, "injection_quote": ""}
         job = user.split("\n", 1)[0].removeprefix("Job: ")
+        if job == "review":
+            return {"problems": [], **base}
         if job == "intent":
             return {"mismatches": [], **base}
         if job == "summary":

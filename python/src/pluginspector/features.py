@@ -203,8 +203,8 @@ def _provider(spec: ProviderSpec) -> Feature:
 
 # Said once, under the group's name.
 GROUP_NOTES = {
-    "AI review": "A second opinion on the findings, and a check that the plugin does what it "
-    "says. It sends plugin text, with secrets masked, to the service you name, so it is never "
+    "AI review": "Reads all text and code for harm that no fixed rule describes, checks that the plugin "
+    "does what it says, and gives a second opinion on the findings. It sends plugin text, with secrets masked, to the service you name, so it is never "
     "saved as a default: you ask for it on each scan.",
 }
 MCP_COMMAND = f"npx -y pluginspector@{__version__} mcp"
@@ -224,7 +224,7 @@ def features() -> list[Feature]:
         Feature(scan, "Scan a package or a listed MCP server", "Something on npm, PyPI or the MCP Registry, before you install it.", "Internet, and --online.", "the package name, to its registry", "pluginspector scan npm:some-mcp-server --online", ("cmd:scan",)),
         Feature(scan, "Scan many plugins at once", "A folder of plugins, a marketplace, or a list in a file. Several at a time, with some paths left out.", "For a list: a file with one plugin per line.", NOTHING, "pluginspector scan ./plugins --recursive --jobs 4", ("scan --recursive", "scan --jobs", "scan --max-plugins", "scan --exclude", "cmd:batch")),
         Feature(scan, "Follow a marketplace to other repositories", "Also downloads and scans the plugins that a marketplace only links to.", "Git and internet.", "the addresses, to their hosts", "pluginspector scan ./marketplace --follow-sources", ("scan --follow-sources",), program("git")),
-        Feature(vuln, "Known vulnerabilities, looked up online", "Finds packages of the plugin with a published security problem.", "Internet, and packages pinned to exact versions.", "package names and versions, to OSV.dev", "pluginspector ./my-plugin --online", ("scan --online", "env:XDG_CACHE_HOME", "env:PLUGINSPECTOR_CACHE_DIR"), _online),
+        Feature(vuln, "Known vulnerabilities, looked up online", "Finds packages of the plugin with a published security problem, and packages that are brand new or do not exist.", "Internet, and packages pinned to exact versions.", "package names and versions, to OSV.dev, npm and PyPI", "pluginspector ./my-plugin --online", ("scan --online", "env:XDG_CACHE_HOME", "env:PLUGINSPECTOR_CACHE_DIR"), _online),
         Feature(vuln, "Known vulnerabilities, without internet", "The same check against a copy of the database on your disk.", "A folder with npm/all.zip and PyPI/all.zip from https://osv-vulnerabilities.storage.googleapis.com, renewed now and then.", NOTHING, "pluginspector ./my-plugin --osv-db ~/osv", ("scan --osv-db", "env:PLUGINSPECTOR_OSV_DB_PATH"), _snapshot),
         Feature(vuln, "Look inside the packages too", "Downloads the plugin's packages and scans their code, without installing or running them. Slower.", "Internet, and packages pinned to exact versions.", "package names and versions, to OSV.dev, npm and PyPI", "pluginspector ./my-plugin --inspect-dependencies", ("scan --inspect-dependencies",), saved("inspect-dependencies")),
         Feature(vuln, "Your own malware signatures", "Your YARA rules, next to the built-in ones.", "A folder of *.yar files, named in PLUGINSPECTOR_SIGNATURES_DIR.", NOTHING, "PLUGINSPECTOR_SIGNATURES_DIR=~/yara pluginspector ./my-plugin", ("env:PLUGINSPECTOR_SIGNATURES_DIR",), _signatures),

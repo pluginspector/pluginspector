@@ -290,7 +290,7 @@ export interface LlmCall {
   duration_ms: number;
   endpoint: string;
   input_tokens: number;
-  job: "confirm" | "intent" | "summary";
+  job: "review" | "check" | "confirm" | "intent" | "summary";
   ok: boolean;
   output_tokens: number;
   sha256: string;

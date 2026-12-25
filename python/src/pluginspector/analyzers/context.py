@@ -12,6 +12,7 @@ from pluginspector.reach.profiles import Profile
 from pluginspector.rules.registry import Rule
 
 if TYPE_CHECKING:
+    from pluginspector.deps.age import Age
     from pluginspector.deps.collect import Collected
 
 
@@ -29,5 +30,7 @@ class AnalysisContext:
     dependencies: Collected | None = None
     # Advisories per ``Dependency.key``, when the scan looked them up (``--online``/``--osv-db``).
     vulnerabilities: dict[str, list[Vulnerability]] = field(default_factory=dict)
+    # When each package was first published, per (ecosystem, name) (``--online``).
+    ages: dict[tuple[str, str], Age] = field(default_factory=dict)
     # Findings inside each dependency package, per ``Dependency.key`` (--inspect-dependencies).
     inspected: dict[str, list[Finding]] = field(default_factory=dict)
