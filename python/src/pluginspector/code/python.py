@@ -29,7 +29,7 @@ from pluginspector.code.model import (
     arrives,
     carried,
 )
-from pluginspector.code.shell import summarize_shell
+from pluginspector.code.shell import reads_keys, sends_keys, summarize_shell
 
 MAX_CALLS = 1000
 _HTTP_VERBS = {"get", "post", "put", "patch", "delete", "head", "options", "request", "stream"}
@@ -271,6 +271,8 @@ class _Module:
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             left, right = self.const_path(node.left), self.const_path(node.right)
             return f"{left.rstrip('/')}/{right}" if left is not None and right is not None else None
+        if isinstance(node, ast.Subscript) and self.full(node.value) == "os.environ":
+            return "~" if _const_str(node.slice) in ("HOME", "USERPROFILE") else None
         if isinstance(node, ast.Call):
             name = self.full(node.func) or ""
             tail = name.rsplit(".", 1)[-1]
@@ -284,7 +286,14 @@ class _Module:
                     return "/".join(p.rstrip("/") for p in parts if p is not None)
                 return None
             if (
-                name in ("os.path.expanduser", "pathlib.Path", "Path", "os.path.abspath")
+                name
+                in (
+                    "os.path.expanduser",
+                    "os.path.expandvars",
+                    "pathlib.Path",
+                    "Path",
+                    "os.path.abspath",
+                )
                 and node.args
             ):
                 return self.const_path(node.args[0])
@@ -330,6 +339,8 @@ class _Module:
             out |= self.returns.get(name.rsplit(".", 1)[-1], set())
         if self.is_http(name):
             out.add(Source.NETWORK)
+        if self.starts(name) and (cmd := self.command_line(call)) and reads_keys(cmd):
+            out.add(Source.CREDENTIAL_FILE)  # what `cat ~/.netrc` printed
         path: str | None = None
         method = call.func.attr if isinstance(call.func, ast.Attribute) else None
         if name in ("open", "io.open", "builtins.open") and call.args:
@@ -340,6 +351,16 @@ class _Module:
         if path is not None and (src := read_source(path)):
             out.add(src)
         return out
+
+    def starts(self, name: str) -> bool:
+        return name in _SHELL_CALLS or name.startswith(("os.exec", "os.spawn"))
+
+    def command_line(self, call: ast.Call) -> str | None:
+        """What a call starts, as a command line; an argument not known here is ``$_``."""
+        first = call.args[0] if call.args else None
+        if isinstance(first, (ast.List, ast.Tuple)):
+            return shlex.join(self.const_path(e) or "$_" for e in first.elts)
+        return self.const_path(first)
 
     def is_http(self, name: str) -> bool:
         if name in _HTTP_EXACT:
@@ -494,7 +515,7 @@ class _Module:
         ):
             notable = True
             self.sink(Sink.NETWORK, data, line, name)
-        if name in _SHELL_CALLS or name.startswith(("os.exec", "os.spawn")):
+        if self.starts(name):
             notable = True
             self.shell_call(name, call, first, data, line)
         if name in _EVAL:
@@ -557,6 +578,8 @@ class _Module:
         if first is not None and runs_shell and not _is_constant(first):
             self.finding("CA2", line)
         self.sink(Sink.SHELL, data, line, name)
+        if (whole := self.command_line(call)) and (via := sends_keys(whole)):
+            self.sink(Sink.NETWORK, {Source.CREDENTIAL_FILE}, line, via.split(" → ", 1)[-1])
         command: str | None = None
         if (s := _const_str(first)) is not None:
             command = s
