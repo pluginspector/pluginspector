@@ -121,6 +121,11 @@ def _prose(console: Console, label: str, text: str) -> None:
         _line(console, " " * 12, line)
 
 
+def _sentence(console: Console, text: str) -> None:
+    for line in textwrap.wrap(text, max(min(console.width, _WIDTH) - 2, 40)):
+        _line(console, f"  {line}")
+
+
 def _brief_card(console: Console, pr: PluginReport) -> None:
     rows = []
     for label, items in abilities(pr.capability_card):
@@ -128,7 +133,7 @@ def _brief_card(console: Console, pr: PluginReport) -> None:
         if len(items) > _SHOWN:
             rows.append(("", f"and {len(items) - _SHOWN} more"))
     if not rows:
-        _line(console, "  It runs nothing by itself, contacts no server and reads no secrets.")
+        _sentence(console, "It runs nothing by itself, contacts no server and reads no secrets.")
         return
     _line(console, ("  What it can do", "bold"))
     width = max(len(label) for label, _ in rows)
@@ -189,9 +194,7 @@ def _head(console: Console, pr: PluginReport) -> None:
 def _plugin(console: Console, pr: PluginReport) -> None:
     risk = pr.risk_assessment
     _head(console, pr)
-    reason = f"{headline(pr)} {advice(risk.verdict)}"
-    for line in textwrap.wrap(reason, max(min(console.width, _WIDTH) - 2, 40)):
-        _line(console, f"  {line}")
+    _sentence(console, f"{headline(pr)} {advice(risk.verdict)}")
     done = pr.analysis_completeness
     if not done.complete:
         reasons = ", ".join(sorted({clean(i.reason) for i in done.issues})) or "unknown"
@@ -262,7 +265,7 @@ def _result(console: Console, report: Report, gates: Gates, details: bool) -> No
         note = " Add --fail-on high to be stricter." if risky and gates.fail_on is None else ""
         _line(console, ("Check passed", "bold green"), f" (exit 0).{note}")
     if not details and any(pr.findings for pr in report.plugins):
-        _line(console, ("Everything it found: add --details, or --report html=report.html", "dim"))
+        _line(console, ("More: --details, or --report html=report.html", "dim"))
 
 
 def render_terminal(

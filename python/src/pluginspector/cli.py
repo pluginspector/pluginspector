@@ -402,11 +402,14 @@ def init(folder: Path, marketplace: bool | None) -> None:
     click.echo("\nNext:")
     if done.approved is not None:
         click.echo(
-            f"  1. Everything here now counts as approved ({tally(done.approved)}).\n"
-            "     Run `pluginspector .` and read the result before you commit that."
+            f"  1. This approves what is here now ({tally(done.approved)}).\n"
+            "     Read what `pluginspector .` says before you commit it."
         )
         click.echo("  2. Commit these files to your main branch.")
-        click.echo("  3. Make the `intake` check required, and require review for .github/.")
+        click.echo(
+            "  3. Make the `intake` check required for merging, and\n"
+            "     require a review for changes to .github/."
+        )
     else:
         click.echo("  1. Commit these files. The next pull request gets a report.")
 

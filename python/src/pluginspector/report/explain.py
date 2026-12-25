@@ -62,7 +62,9 @@ def found(f: Finding) -> str:
     said, proof = detail(f), f.evidence or ""
     if not proof or all(word in said for word in proof.split() if len(word) > 1):
         return said
-    return f"{said}: {proof}" if said else proof
+    if said.lower() in short_title(f.title).lower():  # "downloads and runs code", once more
+        return proof
+    return f"{said}: {proof}"
 
 
 def place(f: Finding) -> str:

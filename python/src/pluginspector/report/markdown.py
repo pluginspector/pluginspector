@@ -204,8 +204,6 @@ def to_markdown(report: Report, gates: Gates | None = None) -> str:
         ]
     if report.errors:
         out += ["", "**Notes**", ""] + [f"- {clean_md(e)}" for e in report.errors]
-    out += [
-        "",
-        f"<sub>PluginSpector {__version__} · target: {clean_md(report.target)} · nothing was run</sub>",
-    ]
+    target = clean_md(report.target)
+    out += ["", f"<sub>PluginSpector {__version__} · target: {target} · nothing was run</sub>"]
     return "\n".join(out) + "\n"
