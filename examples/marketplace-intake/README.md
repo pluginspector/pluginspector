@@ -27,23 +27,41 @@ Plugins with remote sources (git, GitHub, npm) are listed and checked for pinnin
 
 ## Set it up
 
-1. Copy [`workflow.yml`](workflow.yml) to `.github/workflows/pluginspector-intake.yml`.
-2. Approve the current state once:
+1. Copy [`workflow.yml`](workflow.yml) to `.github/workflows/pluginspector-intake.yml` and
+   [`comment.yml`](comment.yml) to `.github/workflows/pluginspector-comment.yml`. The first
+   scans; the second posts the report on the pull request, including those from forks.
+2. Approve the current state once, with nothing accepted yet:
 
    ```sh
    mkdir -p approved
    pluginspector scan . --format json --output approved/pluginspector.json
+   printf 'version: 1\nentries: []\n' > .pluginspector-baseline.yaml
    ```
 
-   Read the report (`pluginspector scan .` prints it), then commit `approved/pluginspector.json`.
-   Until this file exists, leave out the `previous:` input.
+   Read the report (`pluginspector scan .` prints it), then commit both files.
+3. Make the `intake` check required on your main branch, and require a maintainer's review for
+   changes to `.github/`, `approved/` and `.pluginspector-baseline.yaml` (a `CODEOWNERS` file
+   does both).
+
+## What a submitter cannot do
+
+- **Accept their own findings.** On a pull request from a fork, the baseline and the approved
+  report are read from the base branch. A copy in the pull request is ignored.
+- **Swap the scanner.** It is installed in an empty folder, away from any `.npmrc` or
+  `node_modules` the pull request brings.
+- **Write their own report.** A pull request that edits `.github/` could change the scan, so
+  its comment says "Not verified" whatever the check shows. Do not merge on a green check
+  there: review those changes and scan the plugin yourself.
+
+People who can push branches to the repository itself are trusted with these files.
 
 ## When a pull request fails
 
 1. Open the PR comment or the code scanning alerts: each finding names the plugin, file and
    line, and `pluginspector rules explain <ID>` says why it matters.
 2. If the change is not acceptable, ask the author to fix it.
-3. If it is acceptable, accept exactly those findings with a reason:
+3. If it is acceptable, check the pull request out (`gh pr checkout <number>`) and accept
+   exactly those findings with a reason:
 
    ```sh
    pluginspector baseline . --previous approved/pluginspector.json \
@@ -51,7 +69,8 @@ Plugins with remote sources (git, GitHub, npm) are listed and checked for pinnin
      --output .pluginspector-baseline.yaml
    ```
 
-   Review the file (delete any entry you did not mean to accept) and commit it to the PR.
+   Review the file (delete any entry you did not mean to accept), commit it to the main
+   branch, and re-run the failed check.
 
 ## After merging
 

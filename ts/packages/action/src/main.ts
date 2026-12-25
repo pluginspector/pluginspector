@@ -3,16 +3,22 @@
  * upload SARIF to code scanning and keep one comment on the pull request up to date.
  * The scan's exit code decides the step; upload and comment failures (for example a
  * read-only token on a fork PR) are warnings.
+ *
+ * The workspace is whatever is being scanned, so nothing in it may choose the scanner, the
+ * accepted findings or the report that gets posted.
  */
 
 import { spawn as nodeSpawn } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { commentBody } from "./comment.js";
 import { makeApi, uploadSarif, upsertComment } from "./github.js";
-import { buildArgs, command, readInputs } from "./inputs.js";
+import { buildArgs, type Inputs, installArgs, readInputs } from "./inputs.js";
+import { postSaved } from "./saved.js";
+import { fromBase, readPullRequest } from "./trust.js";
 
 type Env = Record<string, string | undefined>;
 
@@ -20,7 +26,9 @@ export interface Deps {
   cwd: string;
   platform: NodeJS.Platform;
   log: (line: string) => void;
-  spawn: (cmd: string, args: string[]) => Promise<number>;
+  /** An empty folder outside the workspace. */
+  tempDir: () => string;
+  spawn: (cmd: string, args: string[], cwd: string) => Promise<number>;
   fetchImpl: typeof fetch;
 }
 
@@ -54,44 +62,83 @@ function output(env: Env, values: Record<string, string>): void {
   appendFileSync(env.GITHUB_OUTPUT, Object.entries(values).map(([k, v]) => `${k}=${v}\n`).join(""));
 }
 
-function prNumber(env: Env): number | null {
-  if (!env.GITHUB_EVENT_PATH || !env.GITHUB_EVENT_NAME?.startsWith("pull_request")) return null;
-  try {
-    const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8")) as { pull_request?: { number?: number } };
-    return event.pull_request?.number ?? null;
-  } catch {
-    return null;
-  }
-}
-
 function warn(deps: Deps, what: string, err: unknown): void {
   deps.log(`::warning::PluginSpector could not ${what}: ${err instanceof Error ? err.message : String(err)}`);
 }
 
-export async function run(env: Env, deps: Deps, actionVersion = "1.1.0"): Promise<number> {
-  let inputs;
+/**
+ * The program to run and its leading arguments. The launcher is installed in an empty folder:
+ * `npx` in the workspace would obey the .npmrc and node_modules of whatever is being scanned.
+ */
+async function scanner(inputs: Inputs, deps: Deps): Promise<[string, string[]]> {
+  if (inputs.binary) {
+    // A relative binary path is relative to the workspace, like every other input path.
+    return [/[\\/]/.test(inputs.binary) ? resolve(deps.cwd, inputs.binary) : inputs.binary, []];
+  }
+  if (deps.platform === "win32") {
+    // npm is a .cmd script on Windows, which Node only starts through a shell.
+    throw new Error("on Windows runners set the binary input to a pluginspector executable");
+  }
+  const dir = deps.tempDir();
+  writeFileSync(join(dir, "package.json"), "{}\n"); // or npm looks for a project in the folders above
+  const code = await deps.spawn("npm", installArgs(inputs.version), dir);
+  if (code !== 0) throw new Error(`could not install pluginspector@${inputs.version} from npm (exit ${code})`);
+  const root = join(dir, "node_modules", "pluginspector");
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { bin?: string | Record<string, string> };
+  const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.pluginspector;
+  if (!bin) throw new Error(`pluginspector@${inputs.version} has no command`);
+  return [process.execPath, [join(root, bin)]];
+}
+
+export async function run(env: Env, deps: Deps, actionVersion = "1.1.1"): Promise<number> {
+  const fail = (err: unknown): number => {
+    deps.log(`::error::${err instanceof Error ? err.message : String(err)}`);
+    return 2;
+  };
+  let inputs: Inputs;
   try {
     inputs = readInputs(env, actionVersion);
   } catch (err) {
-    deps.log(`::error::${err instanceof Error ? err.message : String(err)}`);
-    return 2;
+    return fail(err);
   }
+  const repo = env.GITHUB_REPOSITORY ?? "";
+  const api = makeApi(inputs.token, deps.fetchImpl, env.GITHUB_API_URL || "https://api.github.com");
+
+  if (inputs.commentFrom) {
+    try {
+      deps.log(`PluginSpector: ${await postSaved(env, api, repo, resolve(deps.cwd, inputs.commentFrom))}`);
+      return 0;
+    } catch (err) {
+      return fail(err);
+    }
+  }
+
   const files = {
     sarif: resolve(deps.cwd, inputs.sarif),
     json: resolve(deps.cwd, "pluginspector.json"),
     markdown: resolve(deps.cwd, "pluginspector.md"),
   };
+  // Reports that came with the checkout would be posted as ours if the scan failed.
+  for (const f of Object.values(files)) rmSync(f, { force: true });
+
+  const pr = readPullRequest(env);
   let program: string;
   let lead: string[];
   try {
-    [program, lead] = command(inputs, deps.platform);
+    if (pr?.fromFork) {
+      for (const name of ["baseline", "previous"] as const) {
+        const asked = inputs[name];
+        inputs[name] = await fromBase(api, repo, pr.baseRef, deps.cwd, asked, deps.tempDir());
+        if (asked && !inputs[name]) {
+          deps.log(`::warning::PluginSpector ignored ${name}: ${asked} is only in this pull request, not on ${pr.baseRef}`);
+        }
+      }
+    }
+    [program, lead] = await scanner(inputs, deps);
   } catch (err) {
-    deps.log(`::error::${err instanceof Error ? err.message : String(err)}`);
-    return 2;
+    return fail(err);
   }
-  // A relative binary path is relative to the workspace, like every other input path.
-  if (inputs.binary && /[\\/]/.test(program)) program = resolve(deps.cwd, program);
-  const code = await deps.spawn(program, [...lead, ...buildArgs(inputs, files)]);
+  const code = await deps.spawn(program, [...lead, ...buildArgs(inputs, files)], deps.cwd);
   const summary = summarize(files.json);
   output(env, {
     "exit-code": String(code),
@@ -102,21 +149,19 @@ export async function run(env: Env, deps: Deps, actionVersion = "1.1.0"): Promis
   const markdown = existsSync(files.markdown) ? readFileSync(files.markdown, "utf8") : "";
   if (markdown && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, markdown);
 
-  if (summary && inputs.token && env.GITHUB_REPOSITORY) {
-    const api = makeApi(inputs.token, deps.fetchImpl, env.GITHUB_API_URL || "https://api.github.com");
+  if (summary && inputs.token && repo) {
     if (inputs.uploadSarif && env.GITHUB_SHA && env.GITHUB_REF && existsSync(files.sarif)) {
       try {
-        await uploadSarif(api, env.GITHUB_REPOSITORY, readFileSync(files.sarif, "utf8"), env.GITHUB_SHA, env.GITHUB_REF);
+        await uploadSarif(api, repo, readFileSync(files.sarif, "utf8"), env.GITHUB_SHA, env.GITHUB_REF);
       } catch (err) {
         warn(deps, "upload SARIF (needs permissions: security-events: write)", err);
       }
     }
-    const pr = prNumber(env);
-    if (inputs.comment && pr !== null && markdown) {
+    if (inputs.comment && pr && pr.number !== null && markdown) {
       try {
-        await upsertComment(api, env.GITHUB_REPOSITORY, pr, commentBody(markdown));
+        await upsertComment(api, repo, pr.number, commentBody(markdown));
       } catch (err) {
-        warn(deps, "comment on the pull request (needs permissions: pull-requests: write)", err);
+        warn(deps, "comment on the pull request (needs permissions: pull-requests: write; for forks, a comment-from workflow)", err);
       }
     }
   }
@@ -150,9 +195,10 @@ if (invokedDirectly()) {
     cwd: process.env.GITHUB_WORKSPACE ?? process.cwd(),
     platform: process.platform,
     log: (line) => process.stdout.write(`${line}\n`),
-    spawn: (cmd, args) =>
+    tempDir: () => mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), "pluginspector-")),
+    spawn: (cmd, args, cwd) =>
       new Promise((done) => {
-        const child = nodeSpawn(cmd, args, { stdio: "inherit", cwd: process.env.GITHUB_WORKSPACE ?? process.cwd() });
+        const child = nodeSpawn(cmd, args, { stdio: "inherit", cwd });
         child.on("error", (err) => {
           process.stdout.write(`::error::could not start ${cmd}: ${err.message}\n`);
           done(127);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- No change in the extension.
+
 ## 1.1.0
 
 - No change in the extension. It shows whatever the installed `pluginspector` finds, so update

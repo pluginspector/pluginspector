@@ -1,4 +1,4 @@
-/** The two GitHub REST calls the Action makes: upload SARIF, and create or update a comment. */
+/** The GitHub REST calls the Action makes: upload SARIF, and create or update a comment. */
 
 import { gzipSync } from "node:zlib";
 
@@ -8,7 +8,7 @@ export interface ApiResponse {
 }
 
 export interface Api {
-  request(method: string, path: string, body?: unknown): Promise<ApiResponse>;
+  request(method: string, path: string, body?: unknown, accept?: string): Promise<ApiResponse>;
 }
 
 export class HttpError extends Error {
@@ -20,12 +20,12 @@ export class HttpError extends Error {
 
 export function makeApi(token: string, fetchImpl: typeof fetch, base = "https://api.github.com"): Api {
   return {
-    async request(method, path, body) {
+    async request(method, path, body, accept = "application/vnd.github+json") {
       const res = await fetchImpl(`${base}${path}`, {
         method,
         headers: {
           authorization: `Bearer ${token}`,
-          accept: "application/vnd.github+json",
+          accept,
           "x-github-api-version": "2022-11-28",
           "user-agent": "pluginspector-action",
           ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -44,7 +44,7 @@ export function makeApi(token: string, fetchImpl: typeof fetch, base = "https://
   };
 }
 
-async function call(api: Api, method: string, path: string, body?: unknown): Promise<unknown> {
+export async function call(api: Api, method: string, path: string, body?: unknown): Promise<unknown> {
   const res = await api.request(method, path, body);
   if (res.status >= 400) {
     const message = (res.json as { message?: unknown } | null)?.message;
@@ -62,19 +62,39 @@ export async function uploadSarif(api: Api, repo: string, sarif: string, sha: st
   });
 }
 
+interface Comment {
+  id: number;
+  body?: string;
+  user?: { login?: string; type?: string } | null;
+}
+
+/**
+ * The marked comment that is ours. Anyone can post a comment that starts with the marker, and
+ * its author can edit it after we fill it in, so the author must be a bot or this token's user.
+ */
+async function findOwn(api: Api, marked: Comment[]): Promise<Comment | undefined> {
+  const bot = marked.find((c) => c.user?.type === "Bot");
+  if (bot || marked.length === 0) return bot;
+  const me = await api.request("GET", "/user"); // refused for a workflow's own token
+  const login = me.status === 200 ? (me.json as { login?: string } | null)?.login : undefined;
+  return login === undefined ? undefined : marked.find((c) => c.user?.login === login);
+}
+
 export async function upsertComment(api: Api, repo: string, issue: number, body: string): Promise<"created" | "updated"> {
   const marker = body.split("\n", 1)[0] ?? body;
+  const marked: Comment[] = [];
   for (let page = 1; page <= 10; page++) {
     const comments = (await call(api, "GET", `/repos/${repo}/issues/${issue}/comments?per_page=100&page=${page}`)) as
-      | { id: number; body?: string }[]
+      | Comment[]
       | null;
     if (!Array.isArray(comments) || comments.length === 0) break;
-    const mine = comments.find((c) => typeof c.body === "string" && c.body.startsWith(marker));
-    if (mine) {
-      await call(api, "PATCH", `/repos/${repo}/issues/comments/${mine.id}`, { body });
-      return "updated";
-    }
+    marked.push(...comments.filter((c) => typeof c.body === "string" && c.body.startsWith(marker)));
     if (comments.length < 100) break;
+  }
+  const mine = await findOwn(api, marked);
+  if (mine) {
+    await call(api, "PATCH", `/repos/${repo}/issues/comments/${mine.id}`, { body });
+    return "updated";
   }
   await call(api, "POST", `/repos/${repo}/issues/${issue}/comments`, { body });
   return "created";

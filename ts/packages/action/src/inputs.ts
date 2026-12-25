@@ -13,6 +13,7 @@ export interface Inputs {
   sarif: string;
   uploadSarif: boolean;
   comment: boolean;
+  commentFrom: string;
   token: string;
 }
 
@@ -61,6 +62,7 @@ export function readInputs(env: Env, actionVersion: string): Inputs {
     sarif: get(env, "sarif", "pluginspector.sarif"),
     uploadSarif: bool(env, "upload-sarif", true),
     comment: bool(env, "comment", true),
+    commentFrom: get(env, "comment-from"),
     token: get(env, "token"),
   };
 }
@@ -80,12 +82,7 @@ export function buildArgs(i: Inputs, files: Files): string[] {
   return [...args, ...i.args];
 }
 
-/** The program to run and its leading arguments. */
-export function command(i: Inputs, platform: NodeJS.Platform): [string, string[]] {
-  if (i.binary) return [i.binary, []];
-  if (platform === "win32") {
-    // npx is a .cmd script on Windows, which Node only starts through a shell.
-    throw new Error("on Windows runners set the binary input to a pluginspector executable");
-  }
-  return ["npx", ["--yes", `pluginspector@${i.version}`]];
+/** The arguments of `npm` that install the pinned launcher into an empty folder. */
+export function installArgs(version: string): string[] {
+  return ["install", "--ignore-scripts", "--no-package-lock", "--no-audit", "--no-fund", `pluginspector@${version}`];
 }
