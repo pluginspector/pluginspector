@@ -5,18 +5,21 @@ from __future__ import annotations
 import posixpath
 import re
 from collections.abc import Iterable, Iterator
+from datetime import UTC, datetime
 from functools import cache
 
 from pluginspector._paths import shared_dir
 from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
+from pluginspector.deps.age import NEW_DAYS, told_to_install
 from pluginspector.deps.collect import Collected, collect
 from pluginspector.deps.npm import install_scripts
 from pluginspector.deps.python import normalize_pypi
-from pluginspector.models import Finding, Location, Plugin, Severity
+from pluginspector.models import Dependency, Finding, Location, Plugin, Severity
 from pluginspector.utils.similarity import damerau_levenshtein, skeleton
 
 MIN_NAME = 5
+_PROJECT_FILES = {"package.json", "pyproject.toml", "requirements.txt"}
 MAX_SU8_PER_PACKAGE = 20
 # Install scripts run when someone runs `npm install` in the plugin, which clients do not do
 # when they install it: a hygiene note, weighted so it cannot decide a verdict on its own.
@@ -114,7 +117,7 @@ def typosquat_target(ecosystem: str, name: str) -> str | None:
 
 class SupplyChainAnalyzer:
     name = "supply_chain"
-    rule_ids: tuple[str, ...] = ("SU1", "SU2", "SU3", "SU4", "SU5", "SU6", "SU7", "SU8")
+    rule_ids: tuple[str, ...] = ("SU1", "SU2", "SU3", "SU4", "SU5", "SU6", "SU7", "SU8", "SU14")
 
     def run(self, plugin: Plugin, ctx: AnalysisContext) -> Iterable[Finding]:
         deps = dependencies_of(plugin, ctx)
@@ -126,6 +129,38 @@ class SupplyChainAnalyzer:
         yield from self._su6(deps, ctx)
         yield from self._su7(deps, ctx)
         yield from self._su8(deps, ctx)
+        yield from self._su14([*deps.dependencies, *told_to_install(plugin)], ctx)
+
+    def _su14(self, deps: list[Dependency], ctx: AnalysisContext) -> Iterator[Finding]:
+        """Packages nobody has had time to look at, and names anyone can still take."""
+        now = datetime.now(UTC)
+        seen: set[tuple[str, str]] = set()
+        for d in deps:
+            key = (d.ecosystem, d.name)
+            age = ctx.ages.get(key)
+            if age is None or key in seen:
+                continue
+            seen.add(key)
+            days = age.days(now)
+            if days is not None and days >= NEW_DAYS:
+                continue
+            manifest = posixpath.basename(d.declared_in) in _PROJECT_FILES
+            if days is None:
+                message = f"{d.ecosystem} package {d.name} is not on the public registry"
+                # A private package in a project file looks the same from here.
+                severity = Severity.MEDIUM if manifest or d.name.startswith("@") else None
+            else:
+                message = f"{d.ecosystem} package {d.name} was first published {days} days ago"
+                severity = Severity.MEDIUM
+            yield make_finding(
+                ctx.rules["SU14"],
+                message=message,
+                component=None,
+                location=Location(path=d.declared_in),
+                evidence=d.name,
+                severity=severity,
+                confidence=0.8,
+            )
 
     def _su8(self, deps: Collected, ctx: AnalysisContext) -> Iterator[Finding]:
         """What the code, secrets and signature rules found inside each dependency package."""

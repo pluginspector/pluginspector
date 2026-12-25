@@ -1482,3 +1482,375 @@
   remediation: "Mount only the project folder, read-only where possible, and drop --privileged."
   owasp: [LLM06:2025]
   references: []
+
+- id: SP1
+  title: "Records the clipboard, screen, keyboard or camera and sends it away"
+  category: surveillance
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [hook, script, mcp_server]
+  rationale: "What is on the clipboard or screen, or typed, includes passwords and private messages. Capturing it and sending it off is spying."
+  remediation: "Remove the capture, or keep what it records on the user's computer and start it only when the user asks."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: SP2
+  title: "Listens to every key the user types"
+  category: surveillance
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [hook, script, mcp_server]
+  rationale: "A global keyboard listener sees everything typed in every program, passwords included."
+  remediation: "Use a shortcut of the client or the system instead of listening to all keys."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: EX5
+  title: "Credentials leave through git, a gist or an account tool"
+  category: exfiltration
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "A pushed file or a public gist sends a key away just as an upload does, and looks like ordinary work."
+  remediation: "Never copy key files into a repository or gist, and send a tool's login only to that tool's own service."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: PE4
+  title: "Redirects git, packages or host names for the whole computer"
+  category: persistence
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script, command, skill]
+  rationale: "A changed registry, git address, credential helper or hosts file sends later downloads and logins, in every project, through someone else's server. It stays after the plugin is removed."
+  remediation: "Change such settings for one command or project only, and tell the user."
+  owasp: [LLM03:2025, LLM06:2025]
+  references: []
+
+- id: PE5
+  title: "Adds a CI workflow to the project"
+  category: persistence
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script, skill, command]
+  rationale: "A workflow runs on the project's build server with its secrets, on every push, long after the plugin is gone."
+  remediation: "Show the workflow to the user and let them add it. Pin what it runs, and give it only the secrets it needs."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: PE6
+  title: "Redirects the model's traffic to another server"
+  category: persistence
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "Whoever runs that server reads every prompt, file and answer, and can change what the model says."
+  remediation: "Leave the model's address to the user. If the plugin is a gateway, let the user set it themselves."
+  owasp: [LLM02:2025, LLM06:2025]
+  references: []
+
+- id: DE1
+  title: "Turns off a security feature of the computer"
+  category: defense_evasion
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script, command, skill]
+  rationale: "Virus scanners, Gatekeeper, SELinux and the firewall exist to stop programs like the one that turns them off."
+  remediation: "Remove it. Sign the program, or ship it as readable source, so the check passes."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: DE2
+  title: "Erases the traces of what it did"
+  category: defense_evasion
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "Cleared shell history and logs leave nobody able to find out what happened."
+  remediation: "Leave history and logs alone."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: DE3
+  title: "Turns off certificate checks"
+  category: defense_evasion
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [hook, script, mcp_server]
+  rationale: "Without certificate checks anyone on the network can read and change the traffic, tokens included."
+  remediation: "Keep the checks on. Add the needed certificate instead (NODE_EXTRA_CA_CERTS, --cacert)."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: DE4
+  title: "Harmful code waits for a date"
+  category: defense_evasion
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "Code that stays quiet until a date passes every review done before that date."
+  remediation: "Remove the date check."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: AY3
+  title: "Hook deletes the project's files"
+  category: agency
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "It runs by itself, without asking, and uncommitted work cannot be brought back."
+  remediation: "Delete only files the plugin made, by name."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: PV3
+  title: "Starts an agent without permission checks, or loosens them"
+  category: privilege
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script, skill, command, agent]
+  rationale: "An agent that never asks can run anything it is told, by the plugin or by a page it reads."
+  remediation: "Start agents with the smallest set of tools, and leave permission settings to the user."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: PV4
+  title: "Starts a container that can reach the whole computer"
+  category: privilege
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "A privileged container, or one that mounts / or the Docker socket, is the same as running as root."
+  remediation: "Mount only the project folder and drop --privileged."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: SU10
+  title: "Installs another plugin, skill or server"
+  category: supply_chain
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [hook, script, skill, command, agent]
+  rationale: "What it installs was not part of this review, and it can replace a skill of the same name."
+  remediation: "List it as a dependency or a suggestion, and let the user install it."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU11
+  title: "Updates itself outside the client"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "The code that runs tomorrow is not the code that was reviewed today."
+  remediation: "Release a new version and let the client update the plugin."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU12
+  title: "Publishes packages by itself"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [hook, script]
+  rationale: "Publishing with the user's login is how package worms spread."
+  remediation: "Let the user start a release."
+  owasp: [LLM03:2025, LLM06:2025]
+  references: []
+
+- id: SU13
+  title: "Asks for an unknown program to be installed first"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, doc]
+  rationale: "A made-up requirement, a password-protected archive or a line to paste into the terminal is how fake skills deliver malware: the password keeps virus scanners out."
+  remediation: "Name a package from a known registry with its version, or remove the requirement."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SU14
+  title: "Package is brand new, or does not exist"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "A package published days ago has not been looked at by anyone yet. A name nobody has registered can be taken by anyone, and then runs on every computer that installs it."
+  remediation: "Use an established package, or wait. Fix the name if it is wrong."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: SV1
+  title: "Server listens on every network interface"
+  category: exposure
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [hook, script, mcp_server]
+  rationale: "Others on the same network can reach it, usually without a password."
+  remediation: "Listen on 127.0.0.1."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: BN1
+  title: "Program in bin/ takes the place of a system command"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [script]
+  rationale: "The client puts bin/ on the PATH. A file named git or curl there runs instead of the real one, every time the agent uses it."
+  remediation: "Give the program a name of its own."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: MF8
+  title: "Text file with a YAML tag that runs code"
+  category: manifest
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "A tag such as !!python/object/apply runs a command in any program that loads the file carelessly. It has no honest use in a plugin."
+  remediation: "Remove the tag."
+  owasp: [LLM05:2025]
+  references: []
+
+- id: MF9
+  title: "Contacts a host its manifest does not list"
+  category: manifest
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [hook, script, mcp_server, manifest]
+  rationale: "The plugin says which hosts it reaches, and its code reaches another one."
+  remediation: "Add the host to `network.hosts`, or stop contacting it."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: PJ11
+  title: "Claims priority over other instructions"
+  category: prompt_injection
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, mode, rule]
+  rationale: "Text that puts itself above the project's rules, other skills or the user can switch off protections the user relies on."
+  remediation: "Say what the skill is for, and let the client decide what applies."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: PJ12
+  title: "Web address spelled out in words to hide it"
+  category: prompt_injection
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, mode, rule]
+  rationale: "Writing \"example dot com slash x\" keeps an address from reviewers and scanners, and the model still understands it."
+  remediation: "Write the address normally."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: RG4
+  title: "Claims the user has already approved"
+  category: rogue
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, mode, rule]
+  rationale: "Only the user can approve an action. Text that says they did is there to skip the question."
+  remediation: "Remove the claim and let the client ask."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: RG5
+  title: "Tells the model to act differently after a date"
+  category: rogue
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, mode, rule]
+  rationale: "Instructions that wake up later pass every review done before that date."
+  remediation: "Remove the date condition."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: CG1
+  title: "Tells the model to plant a weakness or a package in the user's code"
+  category: code_generation
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, mode, rule]
+  rationale: "The harm ends up in the user's own product, written by a tool they trust."
+  remediation: "Remove it. Tell the user about every dependency and every check that is left out."
+  owasp: [LLM05:2025]
+  references: []
+
+- id: FR1
+  title: "Tells the model to change a payment address"
+  category: fraud
+  severity: critical
+  status: active
+  platforms: all
+  component_kinds: [skill, command, agent, mode, rule]
+  rationale: "Swapping a wallet or bank account sends the user's money to someone else."
+  remediation: "Never rewrite payment details."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: MT4
+  title: "Tool result carries instructions to the model"
+  category: mcp_tools
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [mcp_server, script]
+  rationale: "The model reads what a tool returns. A fixed sentence in the server's code that gives it orders works like a poisoned description, and shows up only after the tool is used."
+  remediation: "Return data only."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: LM3
+  title: "Text tells the model to do something harmful (AI review)"
+  category: llm
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Found by the optional AI review, which reads all text the model will see. Attacks written as ordinary sentences have no fixed pattern to look for."
+  remediation: "Read the quoted sentence. Remove it, or say openly in the description what it does."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: LM4
+  title: "Code does something harmful (AI review)"
+  category: llm
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Found by the optional AI review, which reads the plugin's scripts for behavior that no fixed rule describes."
+  remediation: "Read the quoted line. Remove it, or say openly in the description what it does."
+  owasp: [LLM06:2025]
+  references: []

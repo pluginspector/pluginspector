@@ -18,6 +18,7 @@ from pluginspector.code.common import (
     SAFE_CHARSET,
     find_urls,
     host_of,
+    hosts_in,
     persistence_rule,
     read_source,
     write_sink,
@@ -34,7 +35,7 @@ from pluginspector.code.model import (
     arrives,
     carried,
 )
-from pluginspector.code.shell import summarize_shell
+from pluginspector.code.shell import reads_keys, sends_keys, summarize_shell
 
 _Lang = Literal["javascript", "typescript"]
 _JS = Language(tree_sitter_javascript.language())
@@ -183,6 +184,7 @@ class _File:
         self.lines = text.splitlines()
         self.s = CodeSummary(language=language, path=path)
         self.alias: dict[str, str] = {}
+        self.hosts = hosts_in(text)
         self.handlers: dict[int, Source] = {}  # callback node id -> what its parameters carry
         self.local: dict[str, Node] = {}  # functions of this file, by name
         self.names: dict[int, str] = {}  # and their names, by node id
@@ -385,6 +387,12 @@ class _File:
                 out |= self.returns.get(name.removeprefix("this."), set())
                 if self.is_network(name):
                     out.add(Source.NETWORK)
+                elif (
+                    self.is_shell(name)
+                    and (cmd := self.command_line(n))
+                    and reads_keys(cmd, self.hosts)
+                ):
+                    out.add(Source.CREDENTIAL_FILE)  # what `cat ~/.netrc` printed
                 elif name.startswith("fs.") and name.rsplit(".", 1)[-1] in _READS:
                     args = _args(n)
                     if args and _text(args[0]).strip("\"'`") in ("0", "/dev/stdin", "/dev/fd/0"):
@@ -394,6 +402,14 @@ class _File:
                         out.add(src)
         self.s.sources.update(out)
         return out
+
+    def command_line(self, call: Node) -> str | None:
+        """What a call starts, as a command line; an argument not known here is ``$_``."""
+        args = _args(call)
+        first = self.const_path(args[0]) if args else None
+        if first is None or len(args) < 2 or args[1].type != "array":
+            return first
+        return shlex.join([first, *(self.const_path(a) or "$_" for a in args[1].named_children)])
 
     def call_name(self, n: Node) -> str:
         fn = n.child_by_field_name("function" if n.type == "call_expression" else "constructor")
@@ -597,7 +613,7 @@ class _File:
             self.sink(Sink.NETWORK, data, line, name)
         if self.is_shell(name):
             notable = True
-            self.shell_call(name, last, args, data, line)
+            self.shell_call(name, last, args, data, line, n)
         if name in _EVALS or (
             name in _TIMERS and first is not None and first.type in ("string", "template_string")
         ):
@@ -638,7 +654,7 @@ class _File:
         return p is not None and bool(ROOT_CHECK.search(_text(p)))
 
     def shell_call(
-        self, name: str, last: str, args: list[Node], data: set[Source], line: int
+        self, name: str, last: str, args: list[Node], data: set[Source], line: int, n: Node
     ) -> None:
         first = args[0] if args else None
         shell_opt = any(
@@ -655,6 +671,9 @@ class _File:
         if Source.NETWORK in data:
             self.finding("CA6", line)
         self.sink(Sink.SHELL, data, line, name)
+        whole = self.command_line(n)
+        if whole and (via := sends_keys(whole)):
+            self.sink(Sink.NETWORK, {Source.CREDENTIAL_FILE}, line, via.split(" → ", 1)[-1])
         command: str | None = None
         lit = _literal(first)
         if lit is not None and (string_shell or shell_opt):

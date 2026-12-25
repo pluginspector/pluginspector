@@ -831,6 +831,8 @@
         },
         "job": {
           "enum": [
+            "review",
+            "check",
             "confirm",
             "intent",
             "summary"

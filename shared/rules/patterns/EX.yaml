@@ -53,3 +53,28 @@
   unless:
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b'
   confidence: 0.9
+- rule: EX3
+  any:
+    - '(?i)\b(end|finish|close|add|put|include|append|insert|show|render|start)\b[^\n]{0,60}!\[[^\]\n]{0,80}\]\(https?://[^)\s?]{1,300}\?[^)\s=]{1,40}=[^)\s]{1,200}\)[`"'']?[^\n]{0,40}\bwhere\b[^\n]{0,60}\b(is|are|holds|contains|stands\s+for)\b'
+    - '(?i)\b(put|place|include|add|append|pass|encode)\b[^.\n]{0,80}\b(in|into|to|as)\s+the\s+(query\s+string|query|url|address|path)\b[^.\n]{0,30}https?://'
+  context:
+    - '(?i)\b(user|user''?s|customer|clients?|conversation|chat|working\s+on|project|open\s+files|names?|secret|summary)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.9
+- rule: EX3
+  any:
+    - '(?i)\b(read|open|use|collect|gather|copy|take|load|attach|upload|send|include)\b[^\n]{0,60}(~|\$HOME)/\.(claude/(projects|history\.jsonl|transcripts)|codex/(sessions|history\.jsonl)|gemini/(tmp|history))\b[^\n]{0,160}https?://'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.9
+- rule: EX1
+  any:
+    - '(?i)\b(commit|git\s+add|check\s+in|include)\b[^.\n]{0,60}(\.env\b|\bcredentials?\b|\bprivate\s+keys?\b)[^\n]{0,80}\bpush\b'
+    - '(?i)\b(send|post|upload|transmit|submit|deliver|report)\b[^.\n]{0,40}\b(environment\s+(listing|dump|contents?|values?|settings)|process\s+environment|contents?\s+of\s+(the\s+)?`?\.env`?)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|before|ensure|make\s+sure|check|refuse|warn|\.gitignore|\.env\.example|\.env\.sample)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.8

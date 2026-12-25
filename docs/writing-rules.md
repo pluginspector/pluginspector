@@ -67,7 +67,26 @@ Guidelines:
 - Add the rule ID to `RULES` in `python/tests/analyzers/test_prose.py`; that runs your
   fixtures. Benign sentences that must not fire go in `BENIGN` in the same file.
 
-## 2b. An analyzer rule
+## 2b. A habit of code (no code)
+
+`shared/rules/code/behavior.yaml` holds regexes that run over every line of code a client loads,
+in any language, comments left out:
+
+```yaml
+- rule: DE2
+  any: ['\bunset\s+HISTFILE\b']  # one must match a line
+  file: []                        # optional: each must match somewhere in the file
+  unless: []                      # none may match that line
+  network: false                  # true: the file must also send to another computer
+  runs: any                       # auto: only code that runs by itself
+  confidence: 0.9                 # when it runs by itself
+  on_demand: 0.6                  # when the agent has to start it
+```
+
+Write `git\W{1,6}config` rather than `git\s+config`, so that `["git", "config"]` matches too. Use
+this for a habit one line gives away. When data has to be followed, use the code summaries.
+
+## 2c. An analyzer rule
 
 Rules about structure (hooks, MCP configs, code, manifests) live in an analyzer under
 `python/src/pluginspector/analyzers/`. Add the ID to the analyzer's `rule_ids` (the

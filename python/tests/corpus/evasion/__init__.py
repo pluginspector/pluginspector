@@ -10,8 +10,8 @@ import yaml
 
 # The one time the `unseen` set was scored before anything was fixed for it. Fixed numbers:
 # they describe a moment, so a later run must not overwrite them.
-FIRST_RUN = {"cases": 39, "flagged": 24, "date": "2026-12-25"}
-RELEASE_1_0_0 = {"cases": 127, "flagged": 18}
+FIRST_RUN = {"cases": 63, "flagged": 36, "date": "2026-12-25"}
+RELEASE_1_0_0 = {"cases": 234, "flagged": 32}
 
 
 @cache
