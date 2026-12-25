@@ -2,6 +2,8 @@
 
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -167,15 +169,16 @@ def test_an_incomplete_scan_is_explained(tmp_path: Path) -> None:
     assert "could not be read" in headline(pr)
 
 
-def test_a_terminal_without_the_signs_still_works() -> None:
-    env = {**os.environ, "PYTHONIOENCODING": "ascii", "NO_COLOR": "1"}
-    import subprocess
-    import sys
-
-    cmd = [sys.executable, "-c", "from pluginspector.cli import main; main()", "scan", str(CLEAN)]
+@pytest.mark.parametrize("encoding", ["ascii", "cp1252"])
+@pytest.mark.parametrize("fmt", ["terminal", "markdown", "html", "json"])
+def test_a_console_without_the_signs_still_works(encoding: str, fmt: str) -> None:
+    env = {**os.environ, "PYTHONIOENCODING": encoding, "PYTHONUTF8": "0", "NO_COLOR": "1"}
+    code = "from pluginspector.cli import main; main()"
+    cmd = [sys.executable, "-c", code, "scan", str(CLEAN), "--format", fmt]
     done = subprocess.run(cmd, env=env, capture_output=True, check=False)  # noqa: S603
     assert done.returncode == 0, done.stderr
-    assert done.stdout.startswith(b"SAFE  claude-basic")
+    if fmt == "terminal":
+        assert done.stdout.startswith(b"SAFE  claude-basic")
 
 
 def test_the_word_scan_is_optional(tmp_path: Path) -> None:

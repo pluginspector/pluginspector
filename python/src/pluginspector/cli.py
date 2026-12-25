@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import sys
 from collections.abc import Callable
 from datetime import datetime
@@ -231,6 +232,10 @@ class _Scan(click.Command):
 @click.version_option(__version__, prog_name="pluginspector", message="%(prog)s %(version)s")
 def main() -> None:
     """Know what an AI agent plugin will do before you install it."""
+    # An old Windows console or a pipe may not have every sign: show "?" rather than crash.
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper) and stream.errors == "strict":
+            stream.reconfigure(errors="replace")
 
 
 @main.command(cls=_Scan)
