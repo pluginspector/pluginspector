@@ -214,7 +214,8 @@ class CodeAnalyzer:
                     evidence=" + ".join(
                         dict.fromkeys([reader.location.path, sender.location.path])
                     ),
-                    confidence=0.8,
+                    # A sandbox lists the same names to keep them out: too weak to decide alone.
+                    confidence=0.55 if files[pair[0]].assembled else 0.8,
                 )
 
     def _hosts(

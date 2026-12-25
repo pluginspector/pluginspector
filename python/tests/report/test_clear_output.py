@@ -113,6 +113,17 @@ def test_the_comment_shows_the_submission_and_folds_the_rest(tmp_path: Path) -> 
     assert "team-notes" not in top and "team-notes 1.0.0: SAFE (unchanged)" in folded
 
 
+def test_a_new_plugin_that_passes_is_shown_with_what_was_accepted(tmp_path: Path) -> None:
+    root, approved = _marketplace(tmp_path)
+    baseline = str(tmp_path / "b.yaml")
+    common = (str(root), "--previous", str(approved))
+    run("baseline", *common, "--reason", "reviewed by Priya", "--output", baseline)
+    md = run("scan", *common, "--baseline", baseline, "--format", "markdown").stdout
+    assert md.startswith("# ✅ PluginSpector: check passed\n")
+    assert "## ✅ md-tidy 1.0.0 (new): SAFE" in md
+    assert "accepted by a maintainer, see below" in md and "reviewed by Priya" in md
+
+
 def test_an_approved_plugin_that_fails_the_check_is_not_folded(tmp_path: Path) -> None:
     root, _ = _marketplace(tmp_path)
     approved = tmp_path / "with-it.json"

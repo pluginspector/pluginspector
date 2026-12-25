@@ -54,6 +54,8 @@ def detail(f: Finding) -> str:
     prefix = f"{f.title}: "
     if f.message.startswith(prefix):
         return f.message[len(prefix) :]
+    if f.message.startswith(f"{f.title} ("):  # prose rules: "title (skill.body)"
+        return ""
     return "" if f.message == f.title else f.message
 
 

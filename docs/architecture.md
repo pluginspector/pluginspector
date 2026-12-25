@@ -126,7 +126,7 @@ the wheel, a PyInstaller binary or the repository.
 | `tests/fixtures/plugins/` | Whole plugins per client, used by end-to-end and golden tests. |
 | `tests/golden/` | Expected reports; regenerate with `PLUGINSPECTOR_UPDATE_GOLDEN=1`. |
 | `tests/corpus/synthetic/` | 24 attack plugins with expected detections (`expected.yaml`); the suite requires 100%. |
-| `tests/corpus/evasion/` | 115 attacks written to get past the scanner (`cases.yaml`); none may come out SAFE except the listed known misses. |
+| `tests/corpus/evasion/` | 121 attacks written to get past the scanner (`cases.yaml`); none may come out SAFE except the listed known misses. |
 | `tests/llm/` | The LLM stage against scripted providers (`fakes.py`); no test calls a real provider unless marked `live`. |
 | `tests/corpus/injection/` | Plugins that try to steer the LLM review, run against an obedient and a vigilant stand-in model (`tests/e2e/test_injection_corpus.py`). |
 | `tests/perf/` | The spec's performance budgets (100-file plugin < 5 s, inventory of 50 plugins < 60 s), marker `perf`, run by `make perf` and on Linux in CI. `build.py` writes the benign test plugin of any size. |

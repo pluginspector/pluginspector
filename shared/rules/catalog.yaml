@@ -218,7 +218,7 @@
   references: []
 
 - id: MC1
-  title: "stdio server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`)"
+  title: "Server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`)"
   category: mcp
   severity: high
   status: active
@@ -614,7 +614,7 @@
   references: ["https://github.com/openai/plugins"]
 
 - id: UP1
-  title: "New hook added, or hook event / matcher widened"
+  title: "New hook added or widened"
   category: update
   severity: high
   status: active

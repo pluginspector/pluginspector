@@ -405,6 +405,8 @@ class _Module:
         return False
 
     def call(self, call: ast.Call, taint: dict[str, set[Source]], decoded_names: set[str]) -> None:
+        # Before the name is needed: `(Path.home() / ".aws").read_text()` has none.
+        self.s.sources |= self.call_sources(call)
         name = self.full(call.func)
         if name is None:
             return
@@ -413,7 +415,6 @@ class _Module:
         data: set[Source] = set()
         for a in args:
             data |= self.sources(a, taint)
-        self.s.sources |= self.call_sources(call)
         first = call.args[0] if call.args else None
         notable = False
 

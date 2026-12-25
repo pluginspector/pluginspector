@@ -7,7 +7,13 @@ retired keeps its ID and is marked as such in the catalog.
 
 ## 1.2.0
 
-Easier to read and easier to set up. The checks and the scores are the same as in 1.1.1.
+Easier to read, easier to set up, and better at spotting stolen keys. Includes everything
+listed under 1.1.1, which was not released on its own.
+
+- **Stolen keys were missed when the file was read in a `return` line**, or when its path was put
+  together from pieces (`Path.home().joinpath(".aws", "credentials")`, a loop, a template
+  string). We tried 25 ordinary spellings; 1.1.0 and 1.1.1 missed 13, this version none. A path
+  known only from its pieces is a weaker sign: CAUTION, never DO NOT INSTALL by itself.
 
 - **Clear results.** The terminal, the pull request comment and the HTML page now start with the
   verdict and its reason, then what the plugin can do, then each problem with where it is, why

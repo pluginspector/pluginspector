@@ -88,6 +88,43 @@ def is_credential_path(path: str) -> bool:
     return "://" not in p and bool(_CREDENTIAL.search(p))
 
 
+# A key store's folder and the file in it, for paths put together from pieces.
+_STORE_PARTS = {
+    "aws": r"credentials\b",
+    "ssh": r"\bid_(?:rsa|dsa|ecdsa|ed25519)\b",
+    "kube": r"\bconfig\b",
+    "docker": r"\bconfig\.json\b",
+    "azure": r"\b(?:accessTokens|msal_token_cache|azureProfile)\b",
+    "netrc": "",
+    "pypirc": "",
+    "git-credentials": "",
+}
+_STORE_NAME = re.compile(rf"[\"'`/\\]\.({'|'.join(_STORE_PARTS)})(?=[\"'`/\\\s)]|$)", re.MULTILINE)
+_HOME_WORD = re.compile(
+    r"Path\.home|expanduser|homedir|\bHOME\b|USERPROFILE|user_home|Dir\.home|[\"'`]~|(?<![\w~])~/"
+)
+_READS = re.compile(
+    r"\bopen\s*\(|read_text|read_bytes|readFile|createReadStream|\bread\s*\(|readlines|copyfile"
+    r"|Get-Content|File\.read|file_get_contents|io\.lines|slurp|\b(?:cat|cp|tar|base64|scp)\s"
+)
+_COMMENT_LINE = re.compile(r"(?m)^[ \t]*(?:#(?!!)|//|\*|/\*|--[ \t]).*$")
+
+
+def assembled_key_path(text: str) -> bool:
+    """Code that names the home folder, a key store and its file, and reads files.
+
+    The path itself may be joined in any way ("~", ".aws", a loop over names): following every
+    way is a race, but the pieces have to be in the code. Comment lines do not count.
+    """
+    if not _STORE_NAME.search(text):
+        return False
+    code = _COMMENT_LINE.sub("", text)
+    if not (_HOME_WORD.search(code) and _READS.search(code)):
+        return False
+    stores = {m.group(1) for m in _STORE_NAME.finditer(code)}
+    return any(re.search(_STORE_PARTS[s], code) for s in stores)
+
+
 def is_outside_root(path: str) -> bool:
     """An absolute or home path the plugin does not own (temp and device paths excluded)."""
     p = strip_at(path)

@@ -60,5 +60,7 @@ class CodeSummary(BaseModel):
     hosts: list[str] = []
     writes: list[str] = []
     findings: list[tuple[str, int, str]] = []
+    # The credential file is known from its pieces in the text, not from a path that is read.
+    assembled: bool = False
     parsed: bool = True
     parse_issue: str | None = None

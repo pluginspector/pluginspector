@@ -120,6 +120,10 @@ def _llm(pr: PluginReport) -> list[str]:
     return out
 
 
+def _accepted(pr: PluginReport) -> int:
+    return sum(f.baseline is not None and not f.inert for f in pr.findings)
+
+
 def _name(pr: PluginReport) -> str:
     version = f" {clean_md(pr.plugin.version)}" if pr.plugin.version else ""
     return f"{clean_md(pr.plugin.name)}{version}"
@@ -133,6 +137,8 @@ def _plugin(pr: PluginReport, why_failed: str | None) -> list[str]:
         "",
         f"**{clean_md(headline(pr))}**",
     ]
+    if n := _accepted(pr):
+        out += ["", f"{_count(n, 'finding')} accepted by a maintainer, see below."]
     if why_failed and why_failed != risk.verdict.value:
         out += ["", f"The check fails because {why_failed}."]
     main, minor = split(pr)
@@ -168,13 +174,17 @@ def to_markdown(report: Report, gates: Gates | None = None) -> str:
     rules = gates or Gates()
     failed = {id(pr): why for pr in report.plugins if (why := failure(pr, rules))}
     plugins = by_risk(report)
-    # An unchanged plugin was approved as it is: it only matters when it fails the check.
+    # An unchanged plugin was approved as it is: it only matters when it fails the check. What
+    # the pull request brings is always shown, so a reviewer sees what the check passed.
     quiet = [
         pr
         for pr in plugins
         if len(plugins) > 1
         and id(pr) not in failed
-        and (pr.change == "unchanged" or (pr.risk_assessment.verdict is Verdict.SAFE))
+        and (
+            pr.change == "unchanged"
+            or (pr.change is None and pr.risk_assessment.verdict is Verdict.SAFE)
+        )
     ]
     shown = [pr for pr in plugins if not any(pr is q for q in quiet)]
     if failed:
@@ -192,6 +202,7 @@ def to_markdown(report: Report, gates: Gates | None = None) -> str:
         rows = [
             f"- {_MARK[pr.risk_assessment.verdict]} {_name(pr)}: {pr.risk_assessment.verdict.value}"
             + (f" ({pr.change})" if pr.change else "")
+            + (f", {_count(n, 'accepted finding')}" if (n := _accepted(pr)) else "")
             for pr in quiet
         ]
         label = "other plugin" if shown else "plugin"
