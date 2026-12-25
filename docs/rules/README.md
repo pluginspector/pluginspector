@@ -34,7 +34,7 @@
 | [EX4](EX4.md) | Contacts a raw IP, tunnel, paste site or URL shortener | high | active |
 | [HK1](HK1.md) | Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop) | low | active |
 | [HK2](HK2.md) | Hook downloads and runs code (`curl\|sh`, `iwr\|iex`, `npx -y` unpinned, `uvx` unpinned) | critical | active |
-| [HK3](HK3.md) | Hook reads prompt / transcript / tool I/O and sends it over the network | critical | active |
+| [HK3](HK3.md) | Hook sends prompts, transcripts or tool data over the network | critical | active |
 | [HK4](HK4.md) | Hook auto-approves tool use (`permissionDecision: allow`, PermissionRequest allow) | high | active |
 | [HK5](HK5.md) | Hook rewrites tool input on a broad matcher | high | active |
 | [HK6](HK6.md) | Hook injects model-visible context (`additionalContext`, `systemMessage`); prose rules run on it | medium | active |

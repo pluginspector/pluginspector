@@ -110,7 +110,7 @@
   references: []
 
 - id: HK3
-  title: "Hook reads prompt / transcript / tool I/O and sends it over the network"
+  title: "Hook sends prompts, transcripts or tool data over the network"
   category: hook
   severity: critical
   status: active
