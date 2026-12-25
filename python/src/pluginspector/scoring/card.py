@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from pluginspector.code.common import find_urls, host_of, write_sink
-from pluginspector.code.model import CodeSummary
+from pluginspector.code.model import CodeSummary, Source
 from pluginspector.code.summaries import COMMAND_SUFFIX, is_launch, owner
 from pluginspector.models import CapabilityCard, Component, ComponentKind, Plugin, Reach
 
@@ -89,6 +89,11 @@ def build_card(plugin: Plugin, summaries: dict[str, CodeSummary] | None = None) 
             if c.mcp
             for k in [*c.mcp.env, *c.mcp.headers]
             if _SECRET.search(k)
+        }
+        | {
+            f"{key.removesuffix(COMMAND_SUFFIX)}: credential files"
+            for key, s in code
+            if Source.CREDENTIAL_FILE in s.sources
         }
     )
 

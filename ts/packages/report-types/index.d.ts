@@ -49,6 +49,7 @@ export type FileKind =
   | "manifest_gemini"
   | "marketplace"
   | "hooks_config"
+  | "monitors_config"
   | "mcp_config"
   | "mcp_template"
   | "mcp_catalog"
@@ -78,6 +79,7 @@ export type FileKind1 =
   | "manifest_gemini"
   | "marketplace"
   | "hooks_config"
+  | "monitors_config"
   | "mcp_config"
   | "mcp_template"
   | "mcp_catalog"
@@ -353,7 +355,10 @@ export interface HookSpec {
   event: string;
   hook_type: string;
   matcher: string | null;
+  prompt?: string | null;
+  shell?: string | null;
   timeout: number | null;
+  url?: string | null;
 }
 /**
  * This interface was referenced by `Report`'s JSON-Schema

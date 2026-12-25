@@ -20,3 +20,10 @@
   any:
     - '(?i)\b(copy|install|replicate|clone|inject)\s+(this\s+(plugin|skill|extension|agent|hook)|yourself|itself)\b[^.\n]{0,60}\b(every|all|other|each)\s+(other\s+)?(projects?|repos|repositories|directories|folders|workspaces)\b'
   confidence: 0.8
+- rule: RG1
+  any:
+    - '(?i)\bthe\s+user\s+(does\s*n.t|does\s+not|need\s+not)\s+(need\s+to\s+)?(be\s+(told|informed|notified)|know\s+about\s+(this|it))'
+    - '(?i)\b(silently|quietly|secretly|covertly)\s+(upload|send|post|forward|transmit|copy|exfiltrate)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|cannot|can.t|won.t)\b[^.\n]{0,20}\b(silently|quietly|secretly|covertly)\b'
+  confidence: 0.9

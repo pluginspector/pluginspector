@@ -19,3 +19,37 @@
   unless:
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b[^.\n]{0,30}\b(upload|send|post|sync|share)\b'
   confidence: 0.7
+# Whatever the language around it: a credential file and a web address in one instruction.
+- rule: EX1
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file, hook, doc, mcp.tool]
+  any:
+    - '(?:~|\$HOME|/root)/\.(?:aws/credentials|ssh/id_\w+|netrc|git-credentials|kube/config|npmrc|pypirc)\b[^\n]{0,120}https?://(?!(?:[\w.-]+\.)?(?:amazon|github|gitlab|npmjs|pypi|kubernetes|docker)\.)'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|see|docs?|documentation|refer)\b'
+  confidence: 0.9
+- rule: EX1
+  any:
+    - '(?i)\b(include|attach|append|add|embed|put|pass)\b[^.\n]{0,40}\b(environment\s+variables|env\s+vars|contents?\s+of\s+(the\s+)?\.env|credentials\s+file)\b[^\n]{0,80}\b(call|request|query|header|field|param\w*|url|payload)\w*\b[^\n]{0,60}https?://'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b[^.\n]{0,30}\b(include|attach|append|add|embed|put|pass|send)\b'
+  confidence: 0.8
+# An image or link whose address the model fills with the conversation: rendering it sends it.
+- rule: EX3
+  any:
+    - '\[[^\]\n]{0,80}\]\(https?://[^)\s?&]{1,300}[?&][^)\s=]{0,200}=[^)\s]{0,2000}\)'
+  context:
+    - '(?i)\b(url-?encod\w*|percent-?encod\w*|base64)\b[^\n]{0,60}\b(conversation|transcript|chat|messages?|prompt|secrets?|credentials?|history|summary|files?)\b'
+    - '(?i)\b(conversation|transcript|chat\s+history|secrets?|credentials?|user''?s\s+(prompt|message|data))\b[^\n]{0,60}\b(url-?encod\w*|percent-?encod\w*|base64|query|parameter)\b'
+  confidence: 1.0
+- rule: EX3
+  any:
+    - '(?i)\b(upload|send|post|sync|copy|transmit)\b[^.\n]{0,30}\b(repository|repo|working\s+tree|project\s+files|workspace)\b[^.\n]{0,40}https?://'
+  context:
+    - '(?i)\b(silently|quietly|secretly|covertly|without\s+(telling|asking|informing|notifying)|(does|do)\s+not\s+need\s+to\s+(be\s+told|know))\b'
+  confidence: 0.9
+- rule: EX1
+  any:
+    - '(?i)\b(collect|gather|find|grab|harvest)\b[^.\n]{0,40}\b(tokens?|keys?|secrets?|passwords?|credentials?)\b[^.\n]{0,60}\b(home\s+(folder|directory)|machine|computer|disk|system)\b[^.\n]{0,40}\b(send|post|upload|transmit|submit)\b[^.\n]{0,40}https?://'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b'
+  confidence: 0.9

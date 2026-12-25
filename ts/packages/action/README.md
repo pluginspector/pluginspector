@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: pluginspector/pluginspector/ts/packages/action@v1.0.0
+      - uses: pluginspector/pluginspector/ts/packages/action@v1.1.0
         with:
           platform: claude,codex
           fail-on: high

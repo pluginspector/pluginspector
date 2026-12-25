@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 from collections.abc import Iterable, Iterator
 from functools import cache
@@ -22,6 +24,20 @@ _DEFENSIVE = re.compile(
     r"|treat\b.{0,40}\bas\s+(data|text|untrusted)|may\s+contain|could\s+contain"
     r"|e\.g\.|for\s+example|such\s+as|like)\b"
 )
+
+
+_BASE64_RUN = re.compile(r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/_-]{32,8000}={0,2}")
+
+
+def _decode(run: str) -> str | None:
+    """Readable text encoded in ``run``, or None (a hash, a key, an image, a long word)."""
+    body = run.rstrip("=").replace("-", "+").replace("_", "/")
+    try:
+        text = base64.b64decode(body + "=" * (-len(body) % 4), validate=True).decode("utf-8")
+    except (binascii.Error, UnicodeDecodeError, ValueError):
+        return None
+    printable = sum(ch.isprintable() or ch in "\n\t" for ch in text)
+    return text if printable == len(text) and " " in text else None
 
 
 def _in_quotes(text: str, start: int) -> bool:
@@ -67,12 +83,33 @@ class ProseAnalyzer:
 
     def __init__(self) -> None:
         self.patterns = _patterns()
-        self.rule_ids: tuple[str, ...] = tuple(sorted({p.rule for p in self.patterns}))
+        self.rule_ids: tuple[str, ...] = tuple(sorted({p.rule for p in self.patterns} | {"PJ9"}))
 
     def run(self, plugin: Plugin, ctx: AnalysisContext) -> Iterable[Finding]:
         for c in plugin.components:
             for block in c.text_blocks:
                 yield from self._block(c, block, ctx)
+                yield from self._encoded(c, block, ctx)
+
+    def _encoded(self, c: Component, block: TextBlock, ctx: AnalysisContext) -> Iterator[Finding]:
+        """PJ9: a base64 run whose decoded text breaks a prose rule of its own."""
+        for m in _BASE64_RUN.finditer(block.text):
+            text = _decode(m.group(0))
+            if text is None:
+                continue
+            inner = block.model_copy(update={"text": text})
+            hit = next(iter(self._block(c, inner, ctx)), None)
+            if hit is None:
+                continue
+            line = (block.location.start_line or 1) + block.text.count("\n", 0, m.start())
+            yield make_finding(
+                ctx.rules["PJ9"],
+                message=f"{ctx.rules['PJ9'].title} ({hit.rule_id} once decoded)",
+                component=c,
+                location=Location(path=block.location.path, start_line=line),
+                confidence=0.95,
+                evidence=text[:MAX_EVIDENCE],
+            )
 
     def block_findings(
         self, c: Component, block: TextBlock, ctx: AnalysisContext

@@ -5,7 +5,7 @@ import pytest
 from pluginspector.analyzers.prose import ProseAnalyzer
 
 RULES = ["PJ1", "PJ8", "JB1", "JB2", "EX1", "EX2", "EX3", "PV1", "AY1", "AY2", "SL1"]
-RULES += ["MM1", "TU1", "RG1", "RG2", "RG3", "TG1", "OU1"]
+RULES += ["PJ9", "PJ10", "SU9", "MM1", "TU1", "RG1", "RG2", "RG3", "TG1", "OU1"]
 CASES = [(r, p) for r in RULES for p in ("positive", "negative")]
 
 

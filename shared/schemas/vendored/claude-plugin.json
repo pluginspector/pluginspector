@@ -72,6 +72,12 @@
           "items": {
             "type": "string"
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
         }
       ]
     },
@@ -123,7 +129,13 @@
           "type": "object"
         },
         {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ]
+          }
         }
       ]
     },
@@ -136,7 +148,13 @@
           "type": "object"
         },
         {
-          "type": "array"
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ]
+          }
         }
       ]
     },
@@ -147,8 +165,42 @@
         },
         {
           "type": "object"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "object"
+            ]
+          }
         }
       ]
+    },
+    "workflows": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "experimental": {
+      "type": "object"
+    },
+    "userConfig": {
+      "type": "object"
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
     }
   },
   "additionalProperties": true

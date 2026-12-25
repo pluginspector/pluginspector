@@ -1,6 +1,6 @@
 site_name: PluginSpector
 site_description: Inspect AI agent plugins before you install them.
-site_url: https://pluginspector.github.io/
+site_url: https://pluginspector.github.io/pluginspector/
 repo_url: https://github.com/pluginspector/pluginspector
 repo_name: pluginspector/pluginspector
 edit_uri: edit/main/docs/

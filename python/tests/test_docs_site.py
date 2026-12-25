@@ -78,7 +78,7 @@ def test_nav_covers_every_page() -> None:
 
 def test_site_config_is_private_and_strict() -> None:
     cfg = _config()
-    assert cfg["site_url"] == "https://pluginspector.github.io/"
+    assert cfg["site_url"] == "https://pluginspector.github.io/pluginspector/"
     assert cfg["theme"]["name"] == "material"
     assert cfg["theme"]["font"] is False  # no Google Fonts requests
     assert "superpowers/" in cfg["exclude_docs"]

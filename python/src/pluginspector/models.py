@@ -55,6 +55,7 @@ class FileKind(StrEnum):
     MANIFEST_GEMINI = "manifest_gemini"
     MARKETPLACE = "marketplace"
     HOOKS_CONFIG = "hooks_config"
+    MONITORS_CONFIG = "monitors_config"
     MCP_CONFIG = "mcp_config"
     MCP_TEMPLATE = "mcp_template"
     MCP_CATALOG = "mcp_catalog"
@@ -136,6 +137,9 @@ class HookSpec(BaseModel):
     hook_type: str
     command: str | None
     timeout: float | None
+    url: str | None = None  # http hooks: where the event data is posted
+    prompt: str | None = None  # prompt and agent hooks
+    shell: str | None = None  # "powershell" when the command is not run by a POSIX shell
 
 
 class McpSpec(BaseModel):

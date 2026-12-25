@@ -63,5 +63,7 @@ def test_copilot_flat_entries() -> None:
     assert issues == []
     assert [(h.event, h.matcher, h.command, h.timeout) for h in hooks] == [
         ("preToolUse", None, "./check.sh", 30.0),
+        ("preToolUse", None, "./check.ps1", 30.0),
         ("sessionStart", None, "./start.ps1", None),
     ]
+    assert [h.shell for h in hooks] == [None, "powershell", "powershell"]

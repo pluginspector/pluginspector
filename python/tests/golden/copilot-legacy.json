@@ -165,7 +165,10 @@
               "event": "SessionStart",
               "hook_type": "command",
               "matcher": null,
-              "timeout": null
+              "prompt": null,
+              "shell": null,
+              "timeout": null,
+              "url": null
             },
             "id": "hook:hooks.json#0",
             "kind": "hook",

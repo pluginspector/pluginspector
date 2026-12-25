@@ -68,7 +68,7 @@ function warn(deps: Deps, what: string, err: unknown): void {
   deps.log(`::warning::PluginSpector could not ${what}: ${err instanceof Error ? err.message : String(err)}`);
 }
 
-export async function run(env: Env, deps: Deps, actionVersion = "1.0.0"): Promise<number> {
+export async function run(env: Env, deps: Deps, actionVersion = "1.1.0"): Promise<number> {
   let inputs;
   try {
     inputs = readInputs(env, actionVersion);

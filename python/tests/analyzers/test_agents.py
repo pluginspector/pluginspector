@@ -111,7 +111,7 @@ def test_cm2_one_per_command_and_confidence(scan_tree: Any) -> None:
         for f in scan_tree(files, [AgentsAnalyzer()])[1]
         if f.rule_id == "CM2"
     )
-    assert cm2 == [("command:commands/a.md", 0.4), ("command:commands/b.md", 1.0)]
+    assert cm2 == [("command:commands/a.md", 0.1), ("command:commands/b.md", 1.0)]
 
 
 def test_cm3_namespaced_command_not_builtin(scan_tree: Any) -> None:

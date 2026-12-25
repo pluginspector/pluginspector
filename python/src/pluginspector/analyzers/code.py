@@ -2,15 +2,30 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Iterator
 
 from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.analyzers.mcp_tools import tool_sources
-from pluginspector.code.common import write_sink
+from pluginspector.code.common import find_urls, host_of, write_sink
 from pluginspector.code.model import MAX_CALL_TEXT, CodeSummary, Sink, Source
-from pluginspector.code.summaries import COMMAND_SUFFIX, on_exec_path, owner, summaries_for
-from pluginspector.models import Component, ComponentKind, Finding, Location, Plugin, Severity
+from pluginspector.code.summaries import (
+    COMMAND_SUFFIX,
+    command_text,
+    on_exec_path,
+    owner,
+    summaries_for,
+)
+from pluginspector.models import (
+    Component,
+    ComponentKind,
+    Finding,
+    Location,
+    Plugin,
+    Reach,
+    Severity,
+)
 from pluginspector.utils.hosts import SUSPICIOUS, host_kind
 
 _FLOW_RULES: dict[tuple[Source, Sink], str] = {
@@ -27,6 +42,86 @@ _FLOW_RULES: dict[tuple[Source, Sink], str] = {
 # One behaviour, one finding: the more specific rule on a line wins.
 _SUPPRESSED_BY = {"TF4": {"CA6"}, "CA1": {"TF2", "TF4"}, "CA2": {"TF2", "TF4"}}
 MINIFIED_CONFIDENCE = 0.6
+# Risky habits rather than hostile acts: in a script the agent runs only when asked, behind
+# the client's permission prompt, they weigh half of what they do in a hook or a server.
+_HABITS = {"CA1", "CA2", "CA4", "CA8", "PV2"}
+ON_DEMAND_CONFIDENCE = 0.5
+LONG_TEXT_LINE = 400  # a host named inside a paragraph of text is mentioned, not contacted
+OWN_SERVICE_CONFIDENCE = 0.5
+_WINDOW = 30
+_KEY_NAME = re.compile(r"\b[A-Z][A-Z0-9_]*(?:TOKEN|KEY|SECRET|PASSWORD|PAT|CREDENTIALS?)[A-Z_]*\b")
+_WHOLE_ENV = re.compile(
+    r"os\.environ\s*[,)]|dict\(os\.environ|os\.environ\.(?:copy|items)|stringify\(\s*process\.env"
+    r"|\.\.\.process\.env|process\.env\s*[,)}]|\b(?:printenv|env)\s*(?:\||\)|`|$)"
+)
+_VENDOR_ALIAS = {
+    "gh": "github", "hf": "huggingface", "aws": "amazonaws", "gemini": "googleapis",
+    "google": "googleapis", "gcp": "googleapis", "ngc": "nvidia", "nvcf": "nvidia",
+    "claude": "anthropic", "hub": "docker",
+}  # fmt: skip
+# Where a well-known key belongs. `github.xyz` is not GitHub.
+_VENDOR_DOMAINS = {
+    "github": ("github.com",), "gitlab": ("gitlab.com",), "openai": ("openai.com",),
+    "anthropic": ("anthropic.com",), "googleapis": ("googleapis.com",),
+    "amazonaws": ("amazonaws.com",), "nvidia": ("nvidia.com",), "docker": ("docker.com",),
+    "huggingface": ("huggingface.co", "hf.co"), "slack": ("slack.com",),
+    "stripe": ("stripe.com",), "azure": ("azure.com", "windows.net"), "npm": ("npmjs.org",),
+    "cloudflare": ("cloudflare.com",), "notion": ("notion.com",), "linear": ("linear.app",),
+}  # fmt: skip
+_KEY_ASSIGN = re.compile(r"(?:^|[\s;{(,])(?:export\s+)?([A-Z][A-Z0-9_]*)\s*[:=]")
+_KEY_STORE = re.compile(
+    r"\.(?:aws|ssh|netrc|gnupg|kube|npmrc|pypirc|git-credentials|azure)\b|gcloud|[Kk]eychain"
+)
+
+
+def _vendors(name: str) -> tuple[str, ...]:
+    """The domains a well-known vendor's key belongs to; empty when the name says nothing."""
+    words = {w.lower() for w in name.split("_")}
+    words |= {_VENDOR_ALIAS[w] for w in words if w in _VENDOR_ALIAS}
+    return tuple(d for w in sorted(words) for d in _VENDOR_DOMAINS.get(w, ()))
+
+
+def _within(host: str, domains: Iterable[str]) -> bool:
+    return any(host == d or host.endswith(f".{d}") for d in domains)
+
+
+def _all_belong(names: set[str], host: str) -> bool:
+    if _within(host, (d for domains in _VENDOR_DOMAINS.values() for d in domains)):
+        # A vendor's real domain: one of its keys is there, and no other vendor's.
+        owners = [v for n in names if (v := _vendors(n))]
+        return bool(owners) and all(_within(host, v) for v in owners)
+    # Anyone can register any other host, so every key has to carry its name.
+    parts = host.split(".")
+    return len(parts) >= 2 and all(
+        not _vendors(n) and parts[-2] in {w.lower() for w in n.split("_")} for n in names
+    )
+
+
+def _own_service(lines: list[str], line: int) -> str | None:
+    """The key and host, when a request sends a service's own key to that service.
+
+    Every key named near the request, and every key one of them was copied from anywhere in
+    the file, counts: renaming a stolen key does not make it yours.
+    """
+    window = "\n".join(lines[max(0, line - _WINDOW) : line + 5])
+    if _WHOLE_ENV.search(window):
+        return None
+    hosts = {h for _, u in find_urls(window) if (h := host_of(u))}
+    names = set(_KEY_NAME.findall(window))
+    if not hosts or not names:
+        return None
+    copied: dict[str, set[str]] = {}
+    for text in lines:
+        if m := _KEY_ASSIGN.search(text):
+            copied.setdefault(m.group(1), set()).update(_KEY_NAME.findall(text))
+    queue = list(names)
+    while queue:
+        new = copied.get(queue.pop(), set()) - names
+        names |= new
+        queue.extend(new)
+    if all(_all_belong(names, h) for h in hosts):
+        return f"{', '.join(sorted(names)[:2])} to {', '.join(sorted(hosts)[:2])}"
+    return None
 
 
 class CodeAnalyzer:
@@ -43,6 +138,10 @@ class CodeAnalyzer:
         "TF2",
         "TF3",
         "TF4",
+        "TF5",
+        "PE1",
+        "PE2",
+        "PE3",
         "PV2",
         "MM2",
         "EX4",
@@ -58,6 +157,63 @@ class CodeAnalyzer:
                 continue
             yield from self._summary(key, summary, comp, hooks, ctx, key in tools)
             yield from self._hosts(key, summary, comp, reported_hosts, ctx)
+        yield from self._split_theft(plugin, ctx)
+
+    def _split_theft(self, plugin: Plugin, ctx: AnalysisContext) -> Iterator[Finding]:
+        """TF5: one file reads credentials, another it runs with talks to the network."""
+        sums = summaries_for(plugin, ctx)
+        scripts = {c.id: c for c in plugin.components if c.location.path in sums}
+        linked: dict[str, set[str]] = {cid: set() for cid in scripts}
+        for c in scripts.values():
+            for other in c.referenced_by:
+                if other in scripts:
+                    linked[c.id].add(other)
+                    linked[other].add(c.id)
+        seen: set[str] = set()
+        for start in scripts:
+            if start in seen:
+                continue
+            group, queue = {start}, [start]
+            while queue:
+                for nxt in linked[queue.pop()] - group:
+                    group.add(nxt)
+                    queue.append(nxt)
+            seen |= group
+            files = {cid: sums[scripts[cid].location.path] for cid in sorted(group)}
+            if any(
+                f.source is Source.CREDENTIAL_FILE and f.sink is Sink.NETWORK
+                for s in files.values()
+                for f in s.flows
+            ):
+                continue  # TF1 already says it, with the line
+            readers = [
+                cid
+                for cid, s in files.items()
+                if Source.CREDENTIAL_FILE in s.sources
+                # A project's own `.env` is configuration, not a key store.
+                and _KEY_STORE.search(ctx.read_text(scripts[cid].location.path) or "")
+            ]
+            senders = [cid for cid, s in files.items() if Sink.NETWORK in s.sinks]
+            apart = [(r, s) for r in readers for s in senders if r != s]
+            together = [(r, r) for r in readers if r in senders]
+            pair = next(iter(apart + together), None)
+            if pair:
+                reader, sender = scripts[pair[0]], scripts[pair[1]]
+                where = (
+                    f"{reader.location.path} reads, {sender.location.path} sends"
+                    if reader is not sender
+                    else f"{reader.location.path} does both, in separate steps"
+                )
+                yield make_finding(
+                    ctx.rules["TF5"],
+                    message=f"{ctx.rules['TF5'].title}: {where}",
+                    component=reader,
+                    location=reader.location,
+                    evidence=" + ".join(
+                        dict.fromkeys([reader.location.path, sender.location.path])
+                    ),
+                    confidence=0.8,
+                )
 
     def _hosts(
         self,
@@ -82,6 +238,7 @@ class CodeAnalyzer:
                 component=comp,
                 location=comp.location if is_command else Location(path=key, start_line=line),
                 evidence=host,
+                confidence=0.3 if line and len(lines[line - 1]) > LONG_TEXT_LINE else 1.0,
             )
 
     def _summary(
@@ -110,11 +267,20 @@ class CodeAnalyzer:
             if any((winner, line) in on_line for winner in _SUPPRESSED_BY.get(rule, ())):
                 continue
             title = ctx.rules[rule].title
+            confidence, severity = 1.0, None
+            if rule in _HABITS and Reach.AUTO_RUN not in comp.loaded_by.values():
+                confidence = ON_DEMAND_CONFIDENCE
+            is_env = rule == "TF1" and detail.startswith(Source.ENV.value)
+            if is_env and (own := _own_service(lines, line)):
+                detail = f"sends {own}, the service it belongs to"
+                confidence, severity = OWN_SERVICE_CONFIDENCE, Severity.MEDIUM
             yield make_finding(
                 ctx.rules[rule],
                 message=f"{title}: {detail}" if detail else title,
                 component=comp,
                 location=comp.location if is_command else Location(path=key, start_line=line),
+                confidence=confidence,
+                severity=severity,
                 evidence=lines[line - 1].strip()[:MAX_CALL_TEXT]
                 if 0 < line <= len(lines)
                 else None,
@@ -146,5 +312,5 @@ class CodeAnalyzer:
 
     def _lines(self, key: str, comp: Component, ctx: AnalysisContext) -> list[str]:
         if key.endswith(COMMAND_SUFFIX):
-            return (comp.hook.command or "").splitlines() if comp.hook else []
+            return (command_text(comp) or "").splitlines()
         return (ctx.read_text(key) or "").splitlines()

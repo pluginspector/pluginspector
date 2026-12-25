@@ -576,6 +576,7 @@
         "manifest_gemini",
         "marketplace",
         "hooks_config",
+        "monitors_config",
         "mcp_config",
         "mcp_template",
         "mcp_catalog",
@@ -751,6 +752,30 @@
           ],
           "title": "Matcher"
         },
+        "prompt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt"
+        },
+        "shell": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shell"
+        },
         "timeout": {
           "anyOf": [
             {
@@ -761,6 +786,18 @@
             }
           ],
           "title": "Timeout"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
         }
       },
       "required": [

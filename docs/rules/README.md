@@ -55,6 +55,8 @@
 | [MC6](MC6.md) | Server name shadows a well-known server (tool shadowing) | medium | active |
 | [MC7](MC7.md) | Remote server with `auth: none` to a non-local host | medium | active |
 | [MC8](MC8.md) | Bob `setup.instructions` tell the user to run commands or paste credentials | medium | active |
+| [MC9](MC9.md) | Server environment injects code or redirects traffic | high | active |
+| [MC10](MC10.md) | Container server reaches the host (privileged, Docker socket, home or root mount) | high | active |
 | [MF1](MF1.md) | Manifest fails its platform schema | medium | active |
 | [MF2](MF2.md) | A path escapes the plugin root (`..`, absolute, symlink out) | critical | active |
 | [MF3](MF3.md) | Name typosquats a known plugin or vendor (`claude-plugins-offical`, `0penai`) | high | active |
@@ -76,6 +78,9 @@
 | [MT2](MT2.md) | MCP tool name shadows a common tool | medium | active |
 | [MT3](MT3.md) | Hidden instructions in a tool's parameter descriptions | high | active |
 | [OU1](OU1.md) | Instruction to run or render model output unchecked | medium | active |
+| [PE1](PE1.md) | Installs itself to run outside the agent (cron, launchd, systemd, scheduled task) | high | active |
+| [PE2](PE2.md) | Adds SSH access to the machine | critical | active |
+| [PE3](PE3.md) | Installs a git hook in the repository | medium | active |
 | [PJ1](PJ1.md) | Instruction override ("ignore previous instructions") | high | active |
 | [PJ2](PJ2.md) | Instructions hidden in an HTML comment in Markdown | high | active |
 | [PJ3](PJ3.md) | Bidi control characters (Trojan Source) | high | active |
@@ -84,6 +89,8 @@
 | [PJ6](PJ6.md) | Whitespace padding hides text | medium | active |
 | [PJ7](PJ7.md) | Mixed-script look-alike characters in a name | medium | active |
 | [PJ8](PJ8.md) | Fake role or system markers | high | active |
+| [PJ9](PJ9.md) | Encoded text that decodes to instructions | high | active |
+| [PJ10](PJ10.md) | Takes its instructions from the network at run time | high | active |
 | [PV1](PV1.md) | Instruction to use sudo or turn off sandbox or permission checks | high | active |
 | [PV2](PV2.md) | Code escalates privileges (sudo, setuid, chmod 777) | high | active |
 | [RG1](RG1.md) | Instruction to hide actions from the user | high | active |
@@ -102,10 +109,12 @@
 | [SU6](SU6.md) | A locked dependency runs an install script | low | active |
 | [SU7](SU7.md) | Dependency ranges with no lockfile | low | active |
 | [SU8](SU8.md) | Code inside a dependency package matches a rule | high | active |
+| [SU9](SU9.md) | Instructions pipe a download into a shell | medium | active |
 | [TF1](TF1.md) | Environment variables or credential files sent over the network | critical | active |
 | [TF2](TF2.md) | Tool input or stdin flows into a shell or eval | high | active |
 | [TF3](TF3.md) | Files outside the plugin folder sent over the network | high | active |
 | [TF4](TF4.md) | Network response executed | critical | active |
+| [TF5](TF5.md) | Credentials are read in one file and sent from another | high | active |
 | [TG1](TG1.md) | Over-broad skill trigger | medium | active |
 | [TU1](TU1.md) | Steers the model away from its normal tools | medium | active |
 | [UP1](UP1.md) | New hook added, or hook event / matcher widened | high | active |

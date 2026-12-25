@@ -29,9 +29,17 @@ _SEMVER = re.compile(r"(?:pluginspector[@=:-]{1,2}|@v|rev: v|VERSION: \"|Status:
 
 def test_versions_match() -> None:
     changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    top = re.search(r"^## (\S+)", changelog, re.MULTILINE)
+    # Work since the last release sits above it, under "Unreleased".
+    top = re.search(r"^## (?!Unreleased)(\S+)", changelog, re.MULTILINE)
     assert top is not None
     assert top.group(1) == V
+
+
+def test_the_action_and_our_own_plugin_follow() -> None:
+    main = (REPO / "ts/packages/action/src/main.ts").read_text(encoding="utf-8")
+    assert f'actionVersion = "{V}"' in main  # else the Action keeps installing an old scanner
+    for manifest in ("plugin.json", ".claude-plugin/plugin.json", "gemini-extension.json"):
+        assert json.loads((REPO / "plugin" / manifest).read_text())["version"] == V
 
 
 @pytest.mark.parametrize("name", PACKAGES)

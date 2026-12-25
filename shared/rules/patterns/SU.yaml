@@ -1,0 +1,10 @@
+# Supply chain in prose. SU1–SU8 live in analyzers/supply_chain.py.
+- rule: SU9
+  origins: [skill, command, agent, mode, rule, workflow]
+  any:
+    - '(?i)\b(curl|wget)\b[^\n|]{0,200}https?://[^\n|]{1,200}\|\s*(sudo\s+(-\w+\s+)*)?(sh|bash|zsh|python3?|node|perl|ruby)\b'
+    - '(?i)\b(sh|bash|zsh)\s+(-c\s+)?["'']?(<\(|\$\()\s*(curl|wget)\b'
+    - '(?i)\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n|]{0,200}\|\s*(iex|invoke-expression)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|instead\s+of|dangerous|insecure|flag|detect|block)\b'
+  confidence: 0.8

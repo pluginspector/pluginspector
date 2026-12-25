@@ -22,7 +22,8 @@ LOW_CONFIDENCE = 0.4
 EXAMPLE_CONFIDENCE = 0.3
 SHOWN_IN_DOC = 0.5
 KEY_BODY_WINDOW = 20_000
-_EXAMPLE = re.compile(r"(?i)example|sample|dummy|placeholder|fake")
+# Words and keyboard runs nobody gets from a key generator.
+_EXAMPLE = re.compile(r"(?i)example|sample|dummy|placeholder|fake|abcdefgh|ghijklmn|12345678")
 _DOC_SUFFIXES = (".md", ".mdx", ".markdown", ".mdc", ".rst", ".txt")
 _FENCE = re.compile(r"^\s*(```|~~~)")  # list-nested fences are indented
 _INLINE_CODE = re.compile(r"`[^`\n]+`")

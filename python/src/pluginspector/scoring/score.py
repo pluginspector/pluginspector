@@ -10,6 +10,7 @@ from pluginspector.models import (
     Component,
     ComponentKind,
     Finding,
+    Reach,
     RiskAssessment,
     Severity,
     Verdict,
@@ -21,6 +22,7 @@ UNLOADED_TAG = "unloaded"
 # A finding the optional LLM review disputed: it stays in the report at half weight.
 # CRITICAL findings are never re-weighted (the LLM can never clear a CRITICAL).
 LLM_UNCONFIRMED_TAG = "llm-unconfirmed"
+STRONG = 0.6
 _EXEC = {ComponentKind.SCRIPT, ComponentKind.BINARY}
 _INERT_KINDS = {ComponentKind.DOC, ComponentKind.ASSET}
 
@@ -39,13 +41,20 @@ def _component_multiplier(f: Finding, c: Component | None) -> float:
         return 0.5
     if c.kind == ComponentKind.HOOK:
         return 1.5
+    if c.kind in _EXEC and Reach.AUTO_RUN not in c.loaded_by.values():
+        return 1.0  # runs only when the agent is asked to, behind its permission prompt
     if c.kind in _EXEC or (
         c.kind == ComponentKind.MCP_SERVER and c.mcp is not None and c.mcp.transport == "stdio"
     ):
         return 1.3
-    if c.kind in _INERT_KINDS:
-        return 0.5
+    if c.kind in _INERT_KINDS and not c.referenced_by:
+        return 0.5  # nothing that loads points at it
     return 1.0
+
+
+def _strong(f: Finding) -> bool:
+    """Enough, on its own, to tell someone not to install."""
+    return not f.inert and f.severity.rank >= Severity.HIGH.rank and f.confidence >= STRONG
 
 
 def _band(s: int) -> tuple[Severity, Verdict]:
@@ -82,6 +91,9 @@ def score(
     if critical:
         verdict = Verdict.DO_NOT_INSTALL
         reasons += [f"active CRITICAL finding: {r}" for r in critical]
+    elif verdict == Verdict.DO_NOT_INSTALL and not any(_strong(f) for f in findings):
+        verdict = Verdict.CAUTION
+        reasons.append("many weak signals, no strong one")
     if not completeness.complete and verdict == Verdict.SAFE:
         verdict = Verdict.CAUTION
         reasons.append("scan incomplete")

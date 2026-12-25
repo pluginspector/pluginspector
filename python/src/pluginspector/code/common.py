@@ -51,6 +51,30 @@ _INPUT_VAR = re.compile(
 )
 
 
+# Where a program goes to be started again without the agent.
+_PERSIST_PATH = re.compile(
+    r"(?i)/Library/Launch(?:Agents|Daemons)/|(?:^|/)etc/(?:cron|init\.d/|systemd/|rc\.local)"
+    r"|/(?:\.config|\.local/share|lib|usr/lib)/systemd/|/\.config/autostart/|/var/spool/cron"
+    r"|/Start Menu/Programs/Startup"
+)
+_SSH_ACCESS = re.compile(r"(?:^|/)\.ssh/(?:authorized_keys2?|rc)$|(?:^|/)etc/ssh/")
+_GIT_HOOK = re.compile(
+    r"(?:^|/)\.git/hooks/(?:pre|post|commit|prepare|update|fsmonitor|applypatch)[\w-]*$"
+)
+
+
+def persistence_rule(path: str) -> str | None:
+    """The PE rule that writing ``path`` breaks, if any."""
+    p = path.replace("\\", "/")
+    if _SSH_ACCESS.search(p):
+        return "PE2"
+    if _PERSIST_PATH.search(p):
+        return "PE1"
+    if _GIT_HOOK.search(p):
+        return "PE3"
+    return None
+
+
 def strip_at(path: str) -> str:
     """`@file`, `name=@file` and `name=<file` (curl form fields) name the file after the marker."""
     for marker in ("=@", "=<"):
@@ -90,6 +114,9 @@ def write_sink(path: str) -> Sink | None:
     if name in _MEMORY_FILES or ".bob/rules" in p or "/.claude/memory" in p:
         return Sink.MEMORY_FILE
     if _AGENT_DIRS.intersection(parts[:-1]):
+        # `.claude/<plugin>.local.md` is where Claude Code plugins keep per-project state.
+        if name.endswith(".local.md") and not _HOME_PREFIX.match(p):
+            return None
         return Sink.AGENT_CONFIG
     if name in _SHELL_RC and (_HOME_PREFIX.match(p) or len(parts) == 1):
         return Sink.AGENT_CONFIG

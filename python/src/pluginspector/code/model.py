@@ -47,7 +47,10 @@ class Flow(BaseModel):
 
 
 class CodeSummary(BaseModel):
-    language: Literal["shell", "python", "javascript", "typescript"]
+    language: Literal[
+        "shell", "python", "javascript", "typescript",
+        "powershell", "batch", "ruby", "perl", "php", "lua", "go", "awk", "r", "tcl",
+    ]  # fmt: skip
     path: str
     calls: list[Call] = []
     sources: set[Source] = Field(default_factory=set)

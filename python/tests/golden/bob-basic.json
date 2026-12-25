@@ -237,7 +237,7 @@
                   "path": "rules/r.md",
                   "start_line": 1
                 },
-                "origin": "doc.body",
+                "origin": "rule.body",
                 "text": "Always write tests first.\n"
               }
             ]

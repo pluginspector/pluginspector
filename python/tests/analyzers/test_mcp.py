@@ -8,7 +8,7 @@ from fakes import fake_high_entropy
 from pluginspector.analyzers.mcp import McpAnalyzer
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "rules"
-MC = [f"MC{i}" for i in range(1, 9)]
+MC = [f"MC{i}" for i in range(1, 11)]
 CASES = [
     (rule, d.name)
     for rule in MC

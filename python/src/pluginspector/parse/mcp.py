@@ -29,6 +29,16 @@ class ParsedMcpServer:
     auth: str | None = None
     pinned: bool | None = None
     template: bool = False
+    headers_helper: str | None = None  # a shell command the client runs to get headers
+
+
+def is_server_map(doc: Any) -> bool:
+    """A mapping of server name to config, with no wrapper around it."""
+    return (
+        isinstance(doc, dict)
+        and bool(doc)
+        and all(isinstance(v, dict) and ("command" in v or "url" in v) for v in doc.values())
+    )
 
 
 def prog_name(command: str) -> str:
@@ -152,6 +162,7 @@ def _server(name: str, cfg: Any) -> ParsedMcpServer | ParseIssue:
         auth=auth,
         pinned=is_pinned(command, args),
         template=_has_template(cfg),
+        headers_helper=str(cfg["headersHelper"]) if cfg.get("headersHelper") else None,
     )
 
 
@@ -170,6 +181,8 @@ def parse_mcp(doc: Any) -> tuple[list[ParsedMcpServer], list[ParseIssue]]:
             entries = {str(doc.get("id", doc.get("name", "server"))): loads_jsonc(doc["content"])}
         except ValueError as exc:
             return [], [ParseIssue("mcp_shape", f"catalog content: {exc}")]
+    elif is_server_map(doc):
+        entries = doc
     else:
         return [], [ParseIssue("mcp_shape", "no mcpServers, servers or content")]
     for name, cfg in entries.items():

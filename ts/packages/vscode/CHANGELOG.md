@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- No change in the extension. It shows whatever the installed `pluginspector` finds, so update
+  that to 1.1.0 for the new checks.
+
 ## 1.0.0
 
 - Published to the Visual Studio Marketplace and Open VSX, and attached to each GitHub

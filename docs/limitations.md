@@ -18,6 +18,17 @@ It reads a plugin the way a careful reviewer would, without running anything:
   payload later, decides what to do from a server response, or hides behind layers of
   indirection the analyzers do not follow can look clean. Download-and-run and
   network-to-shell patterns are flagged precisely because the scanner cannot see past them.
+- **Some languages are read more closely than others.** Shell, Python, JavaScript and
+  TypeScript are parsed. PowerShell, batch, Ruby, Perl, PHP, Lua, Go, awk, R and Tcl are read
+  line by line, which finds plain theft and downloads but not logic spread over functions.
+  Code in any other language that runs by itself makes the scan incomplete (CAUTION).
+- **New tricks get through.** Of 39 attacks written after the checks were finished, 24 were
+  flagged on first sight ([benchmarks](benchmarks.md)). Those misses are fixed; the next
+  attacker will have others. Still missed today: instructions hidden with a cipher such as
+  ROT13. A skill that pipes an installer into a shell is reported (SU9) but does not change the
+  verdict on its own, because many honest skills do it.
+- **Packaged MCP servers are not opened.** A `.mcpb` or `.dxt` bundle makes the scan
+  incomplete.
 - **Remote content is not scanned by default.** Packages an MCP server launches
   (`npx some-server`, `uvx tool`, a container image) and the plugin's dependencies are
   read from its manifests and lockfiles, not fetched. `--inspect-dependencies` downloads

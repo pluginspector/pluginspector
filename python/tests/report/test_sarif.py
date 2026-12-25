@@ -26,7 +26,7 @@ def test_sarif_validates(path: Path) -> None:
     assert doc["version"] == "2.1.0" and len(doc["runs"]) == 1
     driver = doc["runs"][0]["tool"]["driver"]
     assert driver["name"] == "PluginSpector"
-    assert driver["informationUri"] == "https://pluginspector.github.io"
+    assert driver["informationUri"] == "https://pluginspector.github.io/pluginspector/"
 
 
 def test_sarif_severity_mapping() -> None:
