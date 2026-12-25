@@ -22,6 +22,7 @@ from pluginspector.code.shell import summarize_shell
 from pluginspector.ir.components import HEADERS_HELPER
 from pluginspector.models import CompletenessIssue, Component, ComponentKind, Plugin, Reach
 from pluginspector.parse.jsonc import loads_jsonc
+from pluginspector.reach.references import RUN_AS_SCRIPT
 
 COMMAND_SUFFIX = "#command"
 _CACHE_KEY = "code.summaries"
@@ -64,20 +65,38 @@ def language_of(path: str, text: str) -> Lang | None:
     return language_by_name(path) or language_by_shebang(first)
 
 
-def language_from_command(argv: list[str], path: str) -> Lang | None:
-    """How the program that runs ``path`` reads it; shell when the file is run directly."""
-    program = ""
-    for word in argv:
-        name = word.replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
-        if word.replace("\\", "/").endswith(path):
-            break
-        if not name.startswith("-") and name not in ("env", "exec", "sudo", "nohup"):
-            program = name.rstrip("0123456789.")
-            break
-    if not program or program in _SHELL_PROGRAMS:
-        suffix = "." + path.rsplit(".", 1)[-1].lower() if "." in path.rsplit("/", 1)[-1] else ""
-        return None if suffix in _DATA_SUFFIXES else "shell"
-    return _PROGRAM_LANG.get(program) or BY_PROGRAM.get(program)
+def _program_of(word: str) -> str:
+    name = word.replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
+    return name.rstrip("0123456789.")
+
+
+def _program_lang(name: str) -> Lang | None:
+    if name in _SHELL_PROGRAMS:
+        return "shell"
+    return _PROGRAM_LANG.get(name) or BY_PROGRAM.get(name)
+
+
+def script_language(argv: list[str], path: str) -> tuple[bool, Lang | None]:
+    """Whether ``argv`` runs ``path`` as a program, and in which language.
+
+    The file's name proves nothing: `bash notes.txt` runs notes.txt. A file that is only an
+    argument (`python3 build.py config.yaml`) is not a program.
+    """
+    at = next((i for i, w in enumerate(argv) if w.replace("\\", "/").endswith(path)), None)
+    if at is None:
+        return True, None
+    # `cat notes.txt | bash`
+    for i in range(at + 1, len(argv) - 1):
+        if argv[i] == "|" and (lang := _program_lang(_program_of(argv[i + 1]))):
+            return True, lang
+    # The nearest program before the file, past wrappers such as `timeout 5` and `env X=1`.
+    between = 0
+    for word in reversed(argv[:at]):
+        if lang := _program_lang(_program_of(word)):
+            return between == 0, lang
+        if not word.startswith("-") and word not in ("<", "run"):
+            between += 1
+    return at == 0, "shell" if at == 0 else None
 
 
 def notebook_code(text: str) -> str:
@@ -130,8 +149,9 @@ def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary
 
     def add_file(path: str, argv: list[str] | None, runs: bool) -> None:
         """``runs``: on an exec path, so a file left unread makes the scan incomplete."""
-        if path in seen or path.lower().endswith((".d.ts", ".d.mts", ".d.cts")):
-            return  # type declarations never run
+        declares = path.lower().endswith((".d.ts", ".d.mts", ".d.cts")) and not runs
+        if path in seen or declares:
+            return  # type declarations nobody runs or imports
         seen.add(path)
         text = ctx.read_text(path)
         if text is None:
@@ -142,8 +162,15 @@ def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary
             return
         lang = language_of(path, text)
         binary = path in files and files[path].is_binary
+        is_program = False
         if lang is None and argv is not None and not binary:
-            lang = language_from_command(argv, path)
+            is_program, said = script_language(argv, path)
+            lang = said if is_program else None
+            builds = _BUILD_FILE.search(path) is not None
+            if not is_program and not builds and path.lower().endswith(_DATA_SUFFIXES):
+                return
+        elif path in ran_by_script and lang is None and not binary:
+            lang = "shell"
         elif lang is None and runs and not binary and "." not in path.rsplit("/", 1)[-1]:
             lang = "shell"  # no suffix, no shebang: the shell that starts it reads it
         if lang is None:
@@ -161,6 +188,9 @@ def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary
             ctx.issues.append(CompletenessIssue(reason=reason, path=path, analyzer="code"))
         out[path] = summary
 
+    ran_by_script = {
+        c.location.path for c in plugin.components if c.metadata.get(RUN_AS_SCRIPT) is True
+    }
     argv_of = {
         p: t.argv for c in plugin.components for t in c.exec_targets for p in t.resolved_paths
     }

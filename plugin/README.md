@@ -3,7 +3,7 @@
 PluginSpector packaged as a plugin for Claude Code, Bob, Codex, Copilot CLI and Gemini CLI. It
 adds:
 
-- the `pluginspector` MCP server (`npx -y pluginspector@1.0.0 mcp`), with the tools
+- the `pluginspector` MCP server (`npx -y pluginspector@1.1.0 mcp`), with the tools
   `scan_plugin`, `inventory` and `explain_rule` (see [docs/mcp.md](../docs/mcp.md));
 - the `plugin-inspector` skill, which tells the agent to scan a plugin before installing it and
   to show you the verdict and what the plugin can do;

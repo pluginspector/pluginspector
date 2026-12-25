@@ -48,7 +48,7 @@ function prNumber(env) {
 function warn(deps, what, err) {
     deps.log(`::warning::PluginSpector could not ${what}: ${err instanceof Error ? err.message : String(err)}`);
 }
-export async function run(env, deps, actionVersion = "1.0.0") {
+export async function run(env, deps, actionVersion = "1.1.0") {
     let inputs;
     try {
         inputs = readInputs(env, actionVersion);

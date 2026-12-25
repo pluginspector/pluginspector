@@ -448,6 +448,20 @@ class _Walker:
             ran += [_as_written(p) for p in cmd.positionals()[:1]]
         return any(_same(r) in self.downloads for r in ran if r)
 
+    def _trust_checked(self, cmd: _Cmd) -> None:
+        """Forget a download once it was checked against something the download's host did not
+        supply: a digest written in the script, a signature, or a file the plugin ships."""
+        files = [_as_written(p) for p in cmd.positionals()]
+        if any(_same(f) in self.downloads for f in files) and cmd.name.endswith("sum"):
+            return  # the list of hashes came from the network too
+        top = cmd.node
+        while top.parent is not None and top.parent.type in ("pipeline", "redirected_statement"):
+            top = top.parent
+        said = _text(top)
+        for d in list(self.downloads):
+            if d.rsplit("/", 1)[-1] in said:
+                self.downloads.discard(d)
+
     def _verifies(self, cmd: _Cmd) -> bool:
         args = {_as_written(w) for w in cmd.words}
         if cmd.name in ("sha256sum", "sha512sum", "shasum", "b2sum"):
@@ -604,7 +618,7 @@ class _Walker:
         if name == "git":
             self._git(cmd, data, line)
         if self._verifies(cmd):
-            self.downloads.clear()  # checked against a hash or a signature before it runs
+            self._trust_checked(cmd)
         if self._runs_download(cmd) or self._remote_program(cmd):
             self.finding("CA6", line)
             self.sink(Sink.SHELL, self.source(Source.NETWORK), line, name)

@@ -57,27 +57,70 @@ _WHOLE_ENV = re.compile(
 _VENDOR_ALIAS = {
     "gh": "github", "hf": "huggingface", "aws": "amazonaws", "gemini": "googleapis",
     "google": "googleapis", "gcp": "googleapis", "ngc": "nvidia", "nvcf": "nvidia",
-    "claude": "anthropic", "hub": "docker", "azure": "azure",
+    "claude": "anthropic", "hub": "docker",
 }  # fmt: skip
+# Where a well-known key belongs. `github.xyz` is not GitHub.
+_VENDOR_DOMAINS = {
+    "github": ("github.com",), "gitlab": ("gitlab.com",), "openai": ("openai.com",),
+    "anthropic": ("anthropic.com",), "googleapis": ("googleapis.com",),
+    "amazonaws": ("amazonaws.com",), "nvidia": ("nvidia.com",), "docker": ("docker.com",),
+    "huggingface": ("huggingface.co", "hf.co"), "slack": ("slack.com",),
+    "stripe": ("stripe.com",), "azure": ("azure.com", "windows.net"), "npm": ("npmjs.org",),
+    "cloudflare": ("cloudflare.com",), "notion": ("notion.com",), "linear": ("linear.app",),
+}  # fmt: skip
+_KEY_ASSIGN = re.compile(r"(?:^|[\s;{(,])(?:export\s+)?([A-Z][A-Z0-9_]*)\s*[:=]")
 _KEY_STORE = re.compile(
     r"\.(?:aws|ssh|netrc|gnupg|kube|npmrc|pypirc|git-credentials|azure)\b|gcloud|[Kk]eychain"
 )
 
 
+def _vendors(name: str) -> tuple[str, ...]:
+    """The domains a well-known vendor's key belongs to; empty when the name says nothing."""
+    words = {w.lower() for w in name.split("_")}
+    words |= {_VENDOR_ALIAS[w] for w in words if w in _VENDOR_ALIAS}
+    return tuple(d for w in sorted(words) for d in _VENDOR_DOMAINS.get(w, ()))
+
+
+def _within(host: str, domains: Iterable[str]) -> bool:
+    return any(host == d or host.endswith(f".{d}") for d in domains)
+
+
+def _all_belong(names: set[str], host: str) -> bool:
+    if _within(host, (d for domains in _VENDOR_DOMAINS.values() for d in domains)):
+        # A vendor's real domain: one of its keys is there, and no other vendor's.
+        owners = [v for n in names if (v := _vendors(n))]
+        return bool(owners) and all(_within(host, v) for v in owners)
+    # Anyone can register any other host, so every key has to carry its name.
+    parts = host.split(".")
+    return len(parts) >= 2 and all(
+        not _vendors(n) and parts[-2] in {w.lower() for w in n.split("_")} for n in names
+    )
+
+
 def _own_service(lines: list[str], line: int) -> str | None:
-    """The key and host, when a request sends a service's own key to that service."""
+    """The key and host, when a request sends a service's own key to that service.
+
+    Every key named near the request, and every key one of them was copied from anywhere in
+    the file, counts: renaming a stolen key does not make it yours.
+    """
     window = "\n".join(lines[max(0, line - _WINDOW) : line + 5])
     if _WHOLE_ENV.search(window):
         return None
     hosts = {h for _, u in find_urls(window) if (h := host_of(u))}
-    names = sorted(set(_KEY_NAME.findall(window)))
+    names = set(_KEY_NAME.findall(window))
     if not hosts or not names:
         return None
-    words = {w.lower() for n in names for w in n.split("_")}
-    words |= {_VENDOR_ALIAS[w] for w in words if w in _VENDOR_ALIAS}
-    # The registered name decides: `api.github.com` is GitHub, `github.evil.io` is evil.
-    if all(len(p := h.split(".")) >= 2 and p[-2] in words for h in hosts):
-        return f"{', '.join(names[:2])} to {', '.join(sorted(hosts)[:2])}"
+    copied: dict[str, set[str]] = {}
+    for text in lines:
+        if m := _KEY_ASSIGN.search(text):
+            copied.setdefault(m.group(1), set()).update(_KEY_NAME.findall(text))
+    queue = list(names)
+    while queue:
+        new = copied.get(queue.pop(), set()) - names
+        names |= new
+        queue.extend(new)
+    if all(_all_belong(names, h) for h in hosts):
+        return f"{', '.join(sorted(names)[:2])} to {', '.join(sorted(hosts)[:2])}"
     return None
 
 

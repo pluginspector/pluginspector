@@ -16,7 +16,7 @@ from pathlib import Path
 
 from pluginspector.models import Component, ComponentKind, Platform, Plugin, Reach
 
-MAX_READ = 1024 * 1024
+RUN_AS_SCRIPT = "run_as_script"  # component metadata: a shell is told to run this file
 MAX_FOLLOWED = 2000  # files reached per plugin; a bound, not a budget anyone should meet
 
 _PROSE = {
@@ -125,7 +125,7 @@ class _Follower:
 
     def read(self, path: str) -> str:
         entry = self.files.get(path)
-        if entry is None or entry.is_binary or entry.size > MAX_READ:
+        if entry is None or entry.is_binary:
             return ""
         try:
             return (self.root / path).read_text("utf-8", errors="replace")
@@ -145,14 +145,20 @@ class _Follower:
                 yield from (f for f in self.dirs[p] if f.lower().endswith(_CODE_EXT))
                 return
 
-    def _ran_as_script(self, path: str, token: str, text: str) -> None:
-        """`bash lib/go`: a file with no suffix is a script when the text runs it as one."""
-        if "." in posixpath.basename(path):
-            return
-        if re.search(rf"\b(?:ba|z|da|k)?sh\s+\S*{re.escape(token)}(?![\w/])", text):
-            for c in self.by_path.get(path, []):
-                if c.kind is ComponentKind.ASSET:
-                    c.kind = ComponentKind.SCRIPT
+    def _ran_as_script(self, path: str, token: str, text: str) -> bool:
+        """`bash lib/go`, `source notes.txt`: a shell runs the file, whatever it is called."""
+        if path.lower().endswith(_CODE_EXT):
+            return False
+        run = r"(?:\b(?:ba|z|da|k)?sh|\bsource|(?:^|[;&|\n])\s*\.)\s+(?:<\s*)?[^\s;&|]*"
+        piped = rf"{re.escape(token)}[\"']?\s*\|\s*(?:sudo\s+)?(?:ba|z|da|k)?sh\b"
+        folder = r"(?:\"?\$\([^()\n]*(?:\([^()\n]*\))?[^()\n]*\)\"?)?[^\s;&|]*"
+        if not re.search(rf"{run}{folder}{re.escape(token)}(?![\w/])|{piped}", text):
+            return False
+        for c in self.by_path.get(path, []):
+            if c.kind in (ComponentKind.ASSET, ComponentKind.DOC):
+                c.kind = ComponentKind.SCRIPT
+                c.metadata[RUN_AS_SCRIPT] = True
+        return True
 
     def references(self, c: Component) -> list[str]:
         path = c.location.path
@@ -182,7 +188,8 @@ class _Follower:
             for token in mentions(text):
                 # In code only another program counts: a data file it reads does not run.
                 for p in self._resolve(token, bases, prose=False):
-                    if p.lower().endswith(_CODE_EXT) and not p.lower().endswith(".d.ts"):
+                    code = p.lower().endswith(_CODE_EXT) and not p.lower().endswith(".d.ts")
+                    if code or self._ran_as_script(p, token, text):
                         out.append(p)
         self._refs[path] = [p for p in dict.fromkeys(out) if p != path]
         return self._refs[path]

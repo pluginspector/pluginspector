@@ -35,6 +35,13 @@ def test_versions_match() -> None:
     assert top.group(1) == V
 
 
+def test_the_action_and_our_own_plugin_follow() -> None:
+    main = (REPO / "ts/packages/action/src/main.ts").read_text(encoding="utf-8")
+    assert f'actionVersion = "{V}"' in main  # else the Action keeps installing an old scanner
+    for manifest in ("plugin.json", ".claude-plugin/plugin.json", "gemini-extension.json"):
+        assert json.loads((REPO / "plugin" / manifest).read_text())["version"] == V
+
+
 @pytest.mark.parametrize("name", PACKAGES)
 def test_npm_package_versions(name: str) -> None:
     pkg = json.loads((REPO / "ts" / "packages" / name / "package.json").read_text())

@@ -5,7 +5,7 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
-## Unreleased
+## 1.1.0
 
 We wrote 101 attack plugins meant to get past the scanner. 1.0.0 rated 83 of them SAFE. This
 release flags 99. **Verdicts change:** some plugins that were SAFE are now CAUTION.
@@ -27,6 +27,7 @@ release flags 99. **Verdicts change:** some plugins that were SAFE are now CAUTI
 - Files downloaded in one step and run in another, credentials that pass through a temporary
   file, DNS lookups and `git push`.
 - Overrides in fifteen or so other languages, base64, and commands written inside instructions.
+- A file handed to an interpreter is read as code whatever it is called: `bash notes.txt`.
 - Code nothing here can read makes the scan incomplete (`unsupported_language`), not SAFE.
 
 ### New rules

@@ -2,7 +2,7 @@
   "name": "pluginspector-vscode",
   "displayName": "PluginSpector",
   "description": "Scan the AI agent plugin you are writing (Claude Code, Bob, Codex, Copilot CLI, Gemini CLI) for risky hooks, MCP servers, skills and commands.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "pluginspector",
   "license": "Apache-2.0",
   "homepage": "https://github.com/pluginspector/pluginspector/tree/main/ts/packages/vscode#readme",
