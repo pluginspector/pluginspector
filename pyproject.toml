@@ -3,11 +3,11 @@
 # code and depends on the released PluginSpector of the same version.
 [project]
 name = "pluginspector-pre-commit"
-version = "1.0.0"
+version = "1.1.0"
 description = "pre-commit shim: installs PluginSpector for the pluginspector hook."
 license = "Apache-2.0"
 requires-python = ">=3.12"
-dependencies = ["pluginspector==1.0.0"]
+dependencies = ["pluginspector==1.1.0"]
 
 [build-system]
 requires = ["hatchling"]
