@@ -21,6 +21,7 @@ PINNED = [
     "docs/getting-started.md",
     "docs/mcp.md",
     "plugin/README.md",
+    "skills/plugin-security-scan/SKILL.md",
     "examples/marketplace-intake/workflow.yml",
     "examples/marketplace-intake/comment.yml",
     "shared/ci/plugin.yml",

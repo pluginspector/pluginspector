@@ -35,7 +35,10 @@ listed under 1.1.1, which was not released on its own. **If you use 1.1.0, pleas
 - **Pull request comment:** new and changed plugins first, unchanged and safe ones folded. A new
   plugin is marked "new", no longer listed as an error. The title says if the check failed.
 - **The last line of a scan says whether the check passed**, and why not.
+- **A skill of our own:** `npx skills add pluginspector/pluginspector` teaches an agent to scan
+  skills, plugins and MCP servers before it installs them.
 - `--help` starts with examples, and groups the options.
+- A repository scanned by its address is shown under its own name instead of `git`.
 - JSON: plugins have a `change` field when scanned with `--previous`.
 - Fixed: a malformed web address in a plugin (`https://a@b@host`, two `#`) could make the CycloneDX
   parts list invalid.
