@@ -52,7 +52,6 @@ Pick one; they all give you the same `pluginspector` command.
 ```sh
 uvx pluginspector scan ./my-plugin          # run without installing (needs uv)
 pipx install pluginspector                  # install the Python package (Python 3.12+)
-brew install pluginspector/tap/pluginspector  # Homebrew (macOS, Linux)
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
 docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
   ghcr.io/pluginspector/pluginspector:1.1.0 scan /scan   # signed image, non-root
@@ -60,7 +59,7 @@ docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
 
 Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every
 [GitHub release](https://github.com/pluginspector/pluginspector/releases), each with a
-`.sha256` file and a Sigstore bundle. They need no Python or Node. On macOS, use Homebrew,
+`.sha256` file and a Sigstore bundle. They need no Python or Node. On macOS, use
 `uvx`, `pipx` or `npx` (which runs the Python package through `uvx`).
 
 ## Quick start

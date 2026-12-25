@@ -26,7 +26,7 @@ git tag -s v1.1.0 -m "PluginSpector 1.1.0"
 git push origin main v1.1.0
 ```
 
-The tag starts `release.yml` (every channel) and `pages.yml` (the docs site).
+The tag starts `release.yml` (every channel), which starts `pages.yml` (the docs site).
 
 ## Approve each environment
 
@@ -41,7 +41,7 @@ succeeds without publishing.
 | PyPI | `uvx pluginspector@1.1.0 --version` |
 | npm | `npx pluginspector@1.1.0 --version` (downloads and verifies the binary) |
 | GHCR | `docker run --rm ghcr.io/pluginspector/pluginspector:1.1.0 --version`, then `cosign verify ghcr.io/pluginspector/pluginspector:1.1.0 --certificate-identity-regexp '^https://github.com/pluginspector/pluginspector/' --certificate-oidc-issuer https://token.actions.githubusercontent.com` |
-| Homebrew | `brew install pluginspector/tap/pluginspector && pluginspector --version` |
+| Homebrew (once the tap exists) | `brew install pluginspector/tap/pluginspector && pluginspector --version` |
 | GitHub Marketplace | <https://github.com/marketplace/actions/pluginspector> shows 1.1.0 |
 | VS Code Marketplace | `code --install-extension pluginspector.pluginspector-vscode` |
 | Open VSX | <https://open-vsx.org/extension/pluginspector/pluginspector-vscode> shows 1.1.0 |

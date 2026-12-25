@@ -35,7 +35,7 @@ jobs:
         run: uv run pytest -m perf -q -rA
 
   docs:
-    # The docs site builds with --strict (deployed from release tags by pages.yml).
+    # The docs site builds with --strict (deployed for each release by pages.yml).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
