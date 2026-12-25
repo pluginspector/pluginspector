@@ -120,6 +120,7 @@ export interface Report {
 export interface PluginReport {
   analysis_completeness: AnalysisCompleteness;
   capability_card: CapabilityCard;
+  change?: ("new" | "changed" | "unchanged") | null;
   dependencies?: DependencyReport | null;
   findings: Finding[];
   llm?: LlmReport | null;

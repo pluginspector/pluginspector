@@ -1,9 +1,7 @@
-claude-basic 1.0.0  (targets: claude)  Verdict: SAFE (score 0)
-  runs automatically: SessionStart hook: ${CLAUDE_PLUGIN_ROOT}/scripts/start.sh; MCP server local at startup
-  launches processes: ${CLAUDE_PLUGIN_ROOT}/scripts/start.sh; node ${CLAUDE_PLUGIN_ROOT}/server.js
-  network: none
-  reads credentials: none
-  writes outside project: none
-  model-visible prose: command: 1, skill: 1
-  unpinned sources: none
-  findings: none
+✓ SAFE  claude-basic 1.0.0  risk 0/100, for claude
+  Nothing dangerous found. OK to install, as far as a scan can tell.
+
+  What it can do
+     runs by itself  SessionStart hook: ${CLAUDE_PLUGIN_ROOT}/scripts/start.sh
+                     MCP server local at startup
+     starts          node ${CLAUDE_PLUGIN_ROOT}/server.js

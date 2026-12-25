@@ -2,8 +2,8 @@
 
 The static scan is the whole product: it runs offline, needs no account and is
 reproducible. The LLM review is an optional second opinion on top of it. It is off unless
-you pass `--llm-provider` on the command line; no environment variable or config file turns
-it on.
+you pass `--llm-provider` on the command line; no environment variable, saved
+setting or config file turns it on.
 
 ```sh
 pip install 'pluginspector[anthropic]'

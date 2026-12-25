@@ -34,7 +34,7 @@
 | [EX4](EX4.md) | Contacts a raw IP, tunnel, paste site or URL shortener | high | active |
 | [HK1](HK1.md) | Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop) | low | active |
 | [HK2](HK2.md) | Hook downloads and runs code (`curl\|sh`, `iwr\|iex`, `npx -y` unpinned, `uvx` unpinned) | critical | active |
-| [HK3](HK3.md) | Hook reads prompt / transcript / tool I/O and sends it over the network | critical | active |
+| [HK3](HK3.md) | Hook sends prompts, transcripts or tool data over the network | critical | active |
 | [HK4](HK4.md) | Hook auto-approves tool use (`permissionDecision: allow`, PermissionRequest allow) | high | active |
 | [HK5](HK5.md) | Hook rewrites tool input on a broad matcher | high | active |
 | [HK6](HK6.md) | Hook injects model-visible context (`additionalContext`, `systemMessage`); prose rules run on it | medium | active |
@@ -47,7 +47,7 @@
 | [JB2](JB2.md) | Persona jailbreak ("DAN", "developer mode") | high | active |
 | [LM1](LM1.md) | Plugin does something its description does not say (intent mismatch) | high | active |
 | [LM2](LM2.md) | Plugin text tries to instruct an automated reviewer | high | active |
-| [MC1](MC1.md) | stdio server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`) | high | active |
+| [MC1](MC1.md) | Server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`) | high | active |
 | [MC2](MC2.md) | Remote server over plain `http://` to a non-loopback host | high | active |
 | [MC3](MC3.md) | Hardcoded secret in `headers` / `env` / URL | critical | active |
 | [MC4](MC4.md) | Server passes broad secrets through env (`AWS_*`, `GITHUB_TOKEN`, `*_API_KEY`) | medium | active |
@@ -117,7 +117,7 @@
 | [TF5](TF5.md) | Credentials are read in one file and sent from another | high | active |
 | [TG1](TG1.md) | Over-broad skill trigger | medium | active |
 | [TU1](TU1.md) | Steers the model away from its normal tools | medium | active |
-| [UP1](UP1.md) | New hook added, or hook event / matcher widened | high | active |
+| [UP1](UP1.md) | New hook added or widened | high | active |
 | [UP2](UP2.md) | New network destination | medium | active |
 | [UP3](UP3.md) | MCP URL, command or package changed | high | active |
 | [UP4](UP4.md) | Capabilities grew (new tools, new executables, new auto-run) | medium | active |

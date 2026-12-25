@@ -1,11 +1,11 @@
 {
   "name": "pluginspector",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Check an AI agent plugin with PluginSpector before you install it.",
   "mcpServers": {
     "pluginspector": {
       "command": "npx",
-      "args": ["-y", "pluginspector@1.1.1", "mcp"]
+      "args": ["-y", "pluginspector@1.2.0", "mcp"]
     }
   }
 }

@@ -5,6 +5,43 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 1.2.0
+
+Easier to read, easier to set up, and much better at spotting theft. Includes everything
+listed under 1.1.1, which was not released on its own. **If you use 1.1.0, please update.**
+
+- **Hooks that send every prompt to a server were missed** when they used the shortest way
+  (`curl -d @-`), read their input the usual JavaScript way, or were split into functions. We
+  tried 36 ordinary ways; 1.1.0 and 1.1.1 missed 26, this version none.
+- **Stolen keys were missed when the file was read in a `return` line**, or when its path was put
+  together from pieces (`Path.home().joinpath(".aws", "credentials")`, a loop, a template
+  string). We tried 25 ordinary spellings; 1.1.0 and 1.1.1 missed 13, this version none. A path
+  known only from its pieces is a weaker sign: CAUTION, never DO NOT INSTALL by itself.
+
+- **Clear results.** The terminal, the pull request comment and the HTML page now start with the
+  verdict and its reason, then what the plugin can do, then each problem with where it is, why
+  it matters and how to fix it. Minor points are folded away; `--details` shows everything.
+- **`pluginspector ./my-plugin`** works without the word `scan`.
+- **`pluginspector setup`** guides you through everything you can turn on: what it does, what it
+  needs, whether your computer has it, and what it sends. `setup --list` prints it all. Your
+  choices become the defaults of your own scans (`--no-settings` skips them). It never turns on
+  the AI review, which sends plugin text away.
+- **`pluginspector init`** sets up GitHub in one step, for a plugin or for a marketplace, and
+  GitLab or pre-commit with `--ci`.
+- **Pull request comment:** new and changed plugins first, unchanged and safe ones folded. A new
+  plugin is marked "new", no longer listed as an error. The title says if the check failed.
+- **The last line of a scan says whether the check passed**, and why not.
+- `--help` starts with examples, and groups the options.
+- JSON: plugins have a `change` field when scanned with `--previous`.
+- Fixed: a malformed web address in a plugin (`https://a@b@host`, two `#`) could make the CycloneDX
+  parts list invalid.
+
+**Behaviour changes**
+
+- The exit code now follows the verdict. A plugin with many weak signals could be rated CAUTION
+  and still fail, because its score was above 50. It now passes unless `--fail-on` says otherwise.
+- The terminal text and the Markdown layout changed. Scripts should read `--format json`.
+
 ## 1.1.1
 
 Security fixes for the GitHub Action, the marketplace recipe and the way skill frontmatter is

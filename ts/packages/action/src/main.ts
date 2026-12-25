@@ -90,7 +90,7 @@ async function scanner(inputs: Inputs, deps: Deps): Promise<[string, string[]]> 
   return [process.execPath, [join(root, bin)]];
 }
 
-export async function run(env: Env, deps: Deps, actionVersion = "1.1.1"): Promise<number> {
+export async function run(env: Env, deps: Deps, actionVersion = "1.2.0"): Promise<number> {
   const fail = (err: unknown): number => {
     deps.log(`::error::${err instanceof Error ? err.message : String(err)}`);
     return 2;
@@ -198,7 +198,9 @@ if (invokedDirectly()) {
     tempDir: () => mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), "pluginspector-")),
     spawn: (cmd, args, cwd) =>
       new Promise((done) => {
-        const child = nodeSpawn(cmd, args, { stdio: "inherit", cwd });
+        // The workflow decides, not the defaults of whoever set up a self-hosted runner.
+        const env = { ...process.env, PLUGINSPECTOR_NO_SETTINGS: "1" };
+        const child = nodeSpawn(cmd, args, { stdio: "inherit", cwd, env });
         child.on("error", (err) => {
           process.stdout.write(`::error::could not start ${cmd}: ${err.message}\n`);
           done(127);

@@ -1355,6 +1355,23 @@
         "capability_card": {
           "$ref": "#/$defs/CapabilityCard"
         },
+        "change": {
+          "anyOf": [
+            {
+              "enum": [
+                "new",
+                "changed",
+                "unchanged"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Change"
+        },
         "dependencies": {
           "anyOf": [
             {

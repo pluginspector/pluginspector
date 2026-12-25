@@ -27,6 +27,14 @@ Plugins with remote sources (git, GitHub, npm) are listed and checked for pinnin
 
 ## Set it up
 
+The first two steps are one command, run in the marketplace repository:
+
+```sh
+uvx pluginspector init
+```
+
+Then go to step 3. By hand:
+
 1. Copy [`workflow.yml`](workflow.yml) to `.github/workflows/pluginspector-intake.yml` and
    [`comment.yml`](comment.yml) to `.github/workflows/pluginspector-comment.yml`. The first
    scans; the second posts the report on the pull request, including those from forks.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- No change in the extension.
+
 ## 1.1.1
 
 - No change in the extension.

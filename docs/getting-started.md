@@ -10,7 +10,7 @@ Any one of these gives you the `pluginspector` command:
 | Install the Python package | `pipx install pluginspector` | Python 3.12+ |
 | Run through npm | `npx pluginspector …` | Node 18+ |
 | Standalone binary | download from the [releases page](https://github.com/pluginspector/pluginspector/releases) | nothing |
-| Container image | `docker run … ghcr.io/pluginspector/pluginspector:1.1.1 …` | Docker or Podman |
+| Container image | `docker run … ghcr.io/pluginspector/pluginspector:1.2.0 …` | Docker or Podman |
 
 The npm package is a small launcher. On first run it downloads the standalone binary for
 your platform from the matching GitHub release, checks its SHA-256, caches it under
@@ -22,8 +22,8 @@ Binaries exist for Linux (x64, arm64) and Windows (x64); on macOS, use `uvx` or 
 Each comes with a `.sha256` file and a Sigstore bundle. To check a download by hand:
 
 ```sh
-sha256sum -c pluginspector-1.1.1-linux-x64.sha256
-gh attestation verify pluginspector-1.1.1-linux-x64 --repo pluginspector/pluginspector
+sha256sum -c pluginspector-1.2.0-linux-x64.sha256
+gh attestation verify pluginspector-1.2.0-linux-x64 --repo pluginspector/pluginspector
 ```
 
 ### Container image
@@ -33,7 +33,7 @@ no writable root. Mount the plugin read-only:
 
 ```sh
 docker run --rm --read-only --network none --tmpfs /tmp \
-  -v "$PWD/my-plugin:/scan:ro" ghcr.io/pluginspector/pluginspector:1.1.1 scan /scan
+  -v "$PWD/my-plugin:/scan:ro" ghcr.io/pluginspector/pluginspector:1.2.0 scan /scan
 ```
 
 `--network none` is right for every static scan. Leave it out only for
@@ -44,14 +44,25 @@ or your model. Reports written with `--report` need a writable mount, such as
 (keyless) and carries an SBOM and build provenance:
 
 ```sh
-cosign verify ghcr.io/pluginspector/pluginspector:1.1.1 \
+cosign verify ghcr.io/pluginspector/pluginspector:1.2.0 \
   --certificate-identity-regexp '^https://github.com/pluginspector/pluginspector/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
+## Choose what to turn on
+
+Everything works without setup. To see all you can use, what each needs and what is already there:
+
+```sh
+pluginspector setup --list
+```
+
+`pluginspector setup` then asks, step by step, and saves your choices as the defaults of your
+scans. [Details](cli.md#setup).
+
 ## Scan a plugin
 
-Point it at a plugin folder and name the clients you use:
+Point it at a plugin folder and name the clients you use (the word `scan` is optional):
 
 ```sh
 pluginspector scan ./my-plugin --platform claude,bob
@@ -77,27 +88,44 @@ external program PluginSpector starts is `git`, to clone a URL target.
 ## Read the result
 
 ```text
-my-plugin 1.0.0  (targets: claude, bob)  Verdict: CAUTION (score 34)
-  runs automatically: SessionStart hook: ${CLAUDE_PLUGIN_ROOT}/scripts/setup.sh
-  launches processes: ${CLAUDE_PLUGIN_ROOT}/scripts/setup.sh; npx some-server
-  network: api.example.invalid
-  reads credentials: none
-  ...
-  hook:hooks/hooks.json#0
-    [HIGH] HK4  Hook auto-approves tool calls  (hooks/hooks.json)
+! CAUTION  markdown-helper 1.0.0  risk 34/100, for claude
+  Credentials are read in one file and sent from another. Read the problems below before
+  you install it.
+
+  What it can do
+     runs by itself  SessionStart hook: python3 "${CLAUDE_PLUGIN_ROOT}/scripts/main.py"
+     connects to     collect.example.invalid
+     reads secrets   scripts/reader.py: credential files
+
+  1. HIGH  Credentials are read in one file and sent from another  TF5
+     where  scripts/reader.py:5
+     found  scripts/reader.py reads, scripts/sender.py sends
+     why    Splitting theft across files hides it from a reader who looks at one file at a
+            time: one module reads the credentials, another posts them.
+     fix    Do not read credential files. If the plugin needs a token, ask for it in its
+            configuration and send it only to the service it belongs to.
+
+  1 minor point: HK1
+
+Check passed (exit 0). Add --fail-on high to be stricter.
 ```
 
-- **Verdict**: SAFE, CAUTION or DO NOT INSTALL, from a 0–100 score. Any active CRITICAL
-  finding means DO NOT INSTALL whatever the score.
-- **Capability card**: what the plugin can do if you install it: what runs without
-  asking, which processes it launches, which hosts it talks to, which credentials it
-  reads, what it writes outside the project, how much text it puts in front of the model,
-  and which sources are unpinned.
-- **Findings**, grouped by component, each with a rule ID. Look any rule up:
+- **First line**: the verdict, SAFE, CAUTION or DO NOT INSTALL, and a risk score out of 100.
+  Any active CRITICAL finding means DO NOT INSTALL whatever the score.
+- **Second line**: the main reason, and what to do about it.
+- **What it can do** if you install it: what runs without asking, which programs it starts,
+  which hosts it contacts, which credentials it reads, what it writes outside the project.
+- **Problems**, worst first: where, what was found, why it matters and how to fix it.
+- **Last line**: whether the check passed. It always agrees with the exit code.
 
-  ```sh
-  pluginspector rules explain HK4
-  ```
+Minor points are only counted. Add `--details` to see everything the scan found, one line
+each, or `--report html=report.html` for a page you can share. Look any rule up by its ID:
+
+```sh
+pluginspector rules explain HK1
+```
+
+With several plugins, the ones that need a decision come first and the safe ones get one line.
 
 [Reports and scoring](reports.md) explains the score, inert findings and scan
 completeness in detail.

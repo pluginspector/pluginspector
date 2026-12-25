@@ -1,60 +1,103 @@
-"""The Markdown report: verdict, capability card and findings per plugin, for PRs and issues.
+"""The Markdown report, read first of all as a pull request comment.
 
-Every untrusted string goes through ``clean_md``.
+What needs a decision comes first, each problem with its fix; what is unchanged or fine folds
+away. Every untrusted string goes through ``clean_md``.
 """
 
 from __future__ import annotations
 
 from pluginspector import __version__
-from pluginspector.models import CapabilityCard, Finding, PluginReport, Report
+from pluginspector.exit import Gates, failure
+from pluginspector.models import CapabilityCard, Finding, PluginReport, Report, Verdict
 from pluginspector.report.dependencies import dependencies_line
+from pluginspector.report.explain import (
+    RULE_PAGE,
+    Problem,
+    abilities,
+    by_risk,
+    found,
+    headline,
+    place,
+    split,
+    tally,
+)
 from pluginspector.report.sanitize import clean_md
 
 INERT_SUMMARY = "Inert (not loaded by the target clients)"
-_HEADER = "| Severity | Rule | Where | What |\n|---|---|---|---|"
+_MARK = {Verdict.SAFE: "✅", Verdict.CAUTION: "⚠️", Verdict.DO_NOT_INSTALL: "⛔"}
+_SHOWN = 3
 
 
-def _where(f: Finding) -> str:
-    if f.location is None:
-        return ""
-    line = f":{f.location.start_line}" if f.location.start_line else ""
-    return clean_md(f.location.path) + line
+def _ours(text: str) -> str:
+    """A sentence of the rule catalog: its `code` stays code, a pipe does not end a cell."""
+    return text.replace("|", "\\|").replace("<", "&lt;")
 
 
-def _sort_key(f: Finding) -> tuple[int, str, str, int]:
-    path = f.location.path if f.location else ""
-    line = f.location.start_line if f.location and f.location.start_line else 0
-    return (-f.severity.rank, f.rule_id, path, line)
+def _rule(rule_id: str) -> str:
+    return f"[{rule_id}]({RULE_PAGE.format(rule_id)})"
 
 
-def _table(findings: list[Finding]) -> list[str]:
-    rows = [_HEADER]
-    for f in sorted(findings, key=_sort_key):
-        what = clean_md(f.message, 300)
-        if "llm-unconfirmed" in f.tags:
-            what += " *(disputed by the LLM review)*"
-        elif "llm-confirmed" in f.tags:
-            what += " *(confirmed by the LLM review)*"
-        rows.append(f"| {f.severity.value.upper()} | {f.rule_id} | {_where(f)} | {what} |")
+def _fold(summary: str, body: list[str]) -> list[str]:
+    return ["", f"<details><summary>{summary}</summary>", "", *body, "", "</details>"]
+
+
+def _count(n: int, noun: str) -> str:
+    return f"{n} {noun}{'s' if n != 1 else ''}"
+
+
+def _review(f: Finding) -> str:
+    if "llm-unconfirmed" in f.tags:
+        return " *(disputed by the LLM review)*"
+    return " *(confirmed by the LLM review)*" if "llm-confirmed" in f.tags else ""
+
+
+def _places(p: Problem) -> str:
+    shown = "<br>".join(clean_md(x) for x in p.places[:_SHOWN])
+    more = len(p.places) - _SHOWN
+    return f"{shown}<br>and {more} more" if more > 0 else shown
+
+
+def _table(problems: list[Problem]) -> list[str]:
+    rows = ["| Severity | Problem | Where | How to fix it |", "|---|---|---|---|"]
+    for p in problems:
+        what = f"{clean_md(p.title)}{_review(p.findings[0])} ({_rule(p.rule_id)})"
+        rows.append(f"| {p.severity.value.upper()} | {what} | {_places(p)} | {_ours(p.fix)} |")
+    return rows
+
+
+def _why(problems: list[Problem]) -> list[str]:
+    """What exactly was found, and why it matters: for whoever wants to check it."""
+    out = []
+    for p in problems:
+        out.append(f"- **{clean_md(p.title)}.** {_ours(p.why)}")
+        for f in p.findings[:_SHOWN]:
+            if text := found(f):
+                at = f"{clean_md(place(f))}: " if place(f) else ""
+                out.append(f"  - {at}{clean_md(text, 300)}")
+        if p.also:
+            also = ", ".join(f"{clean_md(o.title)} ({_rule(o.rule_id)})" for o in p.also)
+            out.append(f"  - The same place also matches: {also}")
+    return out
+
+
+def _flat(findings: list[Finding]) -> list[str]:
+    rows = ["| Severity | Rule | Where | What |", "|---|---|---|---|"]
+    for f in sorted(findings, key=lambda f: (-f.severity.rank, f.rule_id, place(f))):
+        what = clean_md(f.message, 300) + _review(f)
+        if f.baseline is not None:
+            what += f" *(accepted: {clean_md(f.baseline.reason, 120)})*"
+        where = clean_md(place(f))
+        rows.append(f"| {f.severity.value.upper()} | {_rule(f.rule_id)} | {where} | {what} |")
     return rows
 
 
 def _card(card: CapabilityCard) -> list[str]:
-    def items(values: list[str]) -> str:
-        return "; ".join(clean_md(v, 200) for v in values)
-
-    prose = ", ".join(f"{clean_md(k)}: {v}" for k, v in sorted(card.model_visible_prose.items()))
-    rows = [
-        ("Runs automatically", items(card.runs_automatically)),
-        ("Launches processes", items(card.launches_processes)),
-        ("Network", items(card.network)),
-        ("Reads credentials", items(card.reads_credentials)),
-        ("Writes outside the project", items(card.writes_outside_project)),
-        ("Model-visible prose", prose),
-        ("Unpinned sources", items(card.unpinned_sources)),
-    ]
-    out = [f"- {label}: {value}" for label, value in rows if value]
-    return out or ["- Nothing notable."]
+    out = []
+    for label, values in abilities(card):
+        more = f"; and {len(values) - _SHOWN} more" if len(values) > _SHOWN else ""
+        shown = "; ".join(clean_md(v, 160) for v in values[:_SHOWN])
+        out.append(f"- {label[:1].upper()}{label[1:]}: {shown}{more}")
+    return out or ["- Nothing notable: it runs nothing by itself and contacts no server."]
 
 
 def _llm(pr: PluginReport) -> list[str]:
@@ -77,61 +120,101 @@ def _llm(pr: PluginReport) -> list[str]:
     return out
 
 
-def _plugin(pr: PluginReport) -> list[str]:
-    p, risk = pr.plugin, pr.risk_assessment
-    version = f" {clean_md(p.version)}" if p.version else ""
-    targets = ", ".join(sorted(p.targets))
+def _accepted(pr: PluginReport) -> int:
+    return sum(f.baseline is not None and not f.inert for f in pr.findings)
+
+
+def _name(pr: PluginReport) -> str:
+    version = f" {clean_md(pr.plugin.version)}" if pr.plugin.version else ""
+    return f"{clean_md(pr.plugin.name)}{version}"
+
+
+def _plugin(pr: PluginReport, why_failed: str | None) -> list[str]:
+    risk = pr.risk_assessment
+    change = f" ({pr.change})" if pr.change else ""
     out = [
-        f"## {clean_md(p.name)}{version}",
+        f"## {_MARK[risk.verdict]} {_name(pr)}{change}: {risk.verdict.value}",
         "",
-        f"**Verdict: {risk.verdict.value}** · score {risk.score}/100 · targets: {targets}",
+        f"**{clean_md(headline(pr))}**",
     ]
-    if risk.reasons:
-        out += [""] + [f"- {clean_md(r)}" for r in risk.reasons]
-    out += ["", "### What it can do", "", *_card(pr.capability_card)]
-    if pr.dependencies is not None:
-        out.append(f"- Dependencies: {dependencies_line(pr.dependencies)}")
-    out += _llm(pr)
-    out += ["", "### Findings", ""]
-    live = [f for f in pr.findings if not f.inert and f.baseline is None]
-    inert = [f for f in pr.findings if f.inert]
-    accepted = [f for f in pr.findings if not f.inert and f.baseline is not None]
-    out += _table(live) if live else ["No active findings."]
-    if accepted:
-        out += [
-            "",
-            f"<details><summary>{len(accepted)} accepted in the baseline</summary>",
-            "",
-            *_table(accepted),
-            "",
-            "</details>",
-        ]
-    if inert:
-        out += [
-            "",
-            f"<details><summary>{INERT_SUMMARY}</summary>",
-            "",
-            *_table(inert),
-            "",
-            "</details>",
-        ]
+    if n := _accepted(pr):
+        out += ["", f"{_count(n, 'finding')} accepted by a maintainer, see below."]
+    if why_failed and why_failed != risk.verdict.value:
+        out += ["", f"The check fails because {why_failed}."]
+    main, minor = split(pr)
+    if main:
+        out += ["", *_table(main)]
     c = pr.analysis_completeness
     if not c.complete:
         reasons = "; ".join(
             clean_md(f"{i.reason}" + (f" ({i.path})" if i.path else "")) for i in c.issues
         )
         out += ["", f"> Scan incomplete (coverage {c.coverage:.0%}): {reasons}"]
-    return out
+    out += ["", "**What it can do**", "", *_card(pr.capability_card)]
+    if pr.dependencies is not None:
+        out.append(f"- Dependencies: {dependencies_line(pr.dependencies)}")
+    out += _llm(pr)
+    if main:
+        out += _fold("Why it matters, and what exactly was found", _why(main))
+    if minor:
+        rows = [f for p in minor for f in p.findings]
+        out += _fold(_count(len(rows), "minor point"), _flat(rows))
+    accepted = [f for f in pr.findings if not f.inert and f.baseline is not None]
+    if accepted:
+        out += _fold(f"{len(accepted)} accepted in the baseline", _flat(accepted))
+    inert = [f for f in pr.findings if f.inert]
+    if inert:
+        out += _fold(INERT_SUMMARY, _flat(inert))
+    targets = ", ".join(sorted(pr.plugin.targets))
+    return [*out, "", f"<sub>Risk {risk.score}/100, judged for {targets}.</sub>"]
 
 
-def to_markdown(report: Report) -> str:
-    out = [
-        "# PluginSpector report",
-        "",
-        f"Target: {clean_md(report.target)} · PluginSpector {__version__}",
+def to_markdown(report: Report, gates: Gates | None = None) -> str:
+    """``gates`` are the ones that decide the exit code, so the title and the check agree."""
+    rules = gates or Gates()
+    failed = {id(pr): why for pr in report.plugins if (why := failure(pr, rules))}
+    plugins = by_risk(report)
+    # An unchanged plugin was approved as it is: it only matters when it fails the check. What
+    # the pull request brings is always shown, so a reviewer sees what the check passed.
+    quiet = [
+        pr
+        for pr in plugins
+        if len(plugins) > 1
+        and id(pr) not in failed
+        and (
+            pr.change == "unchanged"
+            or (pr.change is None and pr.risk_assessment.verdict is Verdict.SAFE)
+        )
     ]
-    for pr in report.plugins:
-        out += ["", *_plugin(pr)]
+    shown = [pr for pr in plugins if not any(pr is q for q in quiet)]
+    if failed:
+        title = "⛔ PluginSpector: check failed"
+    elif any(pr.risk_assessment.verdict is not Verdict.SAFE for pr in shown):
+        title = "⚠️ PluginSpector: passed, but read this"
+    else:
+        title = "✅ PluginSpector: check passed"
+    out = [f"# {title}"]
+    if len(plugins) != 1:
+        out += ["", f"{tally(report)}."]
+    for pr in shown:
+        out += ["", *_plugin(pr, failed.get(id(pr)))]
+    if quiet:
+        rows = [
+            f"- {_MARK[pr.risk_assessment.verdict]} {_name(pr)}: {pr.risk_assessment.verdict.value}"
+            + (f" ({pr.change})" if pr.change else "")
+            + (f", {_count(n, 'accepted finding')}" if (n := _accepted(pr)) else "")
+            for pr in quiet
+        ]
+        label = "other plugin" if shown else "plugin"
+        out += _fold(f"{_count(len(quiet), label)} with nothing to decide", rows)
+    if failed:
+        out += [
+            "",
+            "**Next:** fix the problems and push again. If a finding is acceptable, a maintainer "
+            "can accept it with a reason: `pluginspector baseline`.",
+        ]
     if report.errors:
-        out += ["", "## Errors", ""] + [f"- {clean_md(e)}" for e in report.errors]
+        out += ["", "**Notes**", ""] + [f"- {clean_md(e)}" for e in report.errors]
+    target = clean_md(report.target)
+    out += ["", f"<sub>PluginSpector {__version__} · target: {target} · nothing was run</sub>"]
     return "\n".join(out) + "\n"

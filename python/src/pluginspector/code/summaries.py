@@ -8,6 +8,7 @@ from typing import Literal
 
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.code import js, python, shell
+from pluginspector.code.common import assembled_key_path
 from pluginspector.code.js import summarize_js
 from pluginspector.code.lexical import (
     BY_PROGRAM,
@@ -16,7 +17,7 @@ from pluginspector.code.lexical import (
     language_by_shebang,
     summarize_lexical,
 )
-from pluginspector.code.model import Call, CodeSummary
+from pluginspector.code.model import Call, CodeSummary, Source
 from pluginspector.code.python import summarize_python
 from pluginspector.code.shell import summarize_shell
 from pluginspector.ir.components import HEADERS_HELPER
@@ -221,6 +222,14 @@ def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary
 
 
 def _summarize(lang: Lang, path: str, text: str) -> CodeSummary:
+    summary = _read(lang, path, text)
+    if Source.CREDENTIAL_FILE not in summary.sources and assembled_key_path(text):
+        summary.sources.add(Source.CREDENTIAL_FILE)
+        summary.assembled = True
+    return summary
+
+
+def _read(lang: Lang, path: str, text: str) -> CodeSummary:
     if lang == "shell":
         return summarize_shell(path, text)
     if lang == "python":

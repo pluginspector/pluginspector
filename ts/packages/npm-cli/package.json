@@ -1,6 +1,6 @@
 {
   "name": "pluginspector",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Security scanner for AI agent plugins (Claude Code, Bob, Codex, Copilot CLI, Gemini CLI). Installs the standalone PluginSpector binary.",
   "license": "Apache-2.0",
   "author": "PluginSpector contributors",

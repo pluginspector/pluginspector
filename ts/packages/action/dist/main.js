@@ -68,7 +68,7 @@ async function scanner(inputs, deps) {
         throw new Error(`pluginspector@${inputs.version} has no command`);
     return [process.execPath, [join(root, bin)]];
 }
-export async function run(env, deps, actionVersion = "1.1.1") {
+export async function run(env, deps, actionVersion = "1.2.0") {
     const fail = (err) => {
         deps.log(`::error::${err instanceof Error ? err.message : String(err)}`);
         return 2;
@@ -175,7 +175,9 @@ if (invokedDirectly()) {
         log: (line) => process.stdout.write(`${line}\n`),
         tempDir: () => mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), "pluginspector-")),
         spawn: (cmd, args, cwd) => new Promise((done) => {
-            const child = nodeSpawn(cmd, args, { stdio: "inherit", cwd });
+            // The workflow decides, not the defaults of whoever set up a self-hosted runner.
+            const env = { ...process.env, PLUGINSPECTOR_NO_SETTINGS: "1" };
+            const child = nodeSpawn(cmd, args, { stdio: "inherit", cwd, env });
             child.on("error", (err) => {
                 process.stdout.write(`::error::could not start ${cmd}: ${err.message}\n`);
                 done(127);

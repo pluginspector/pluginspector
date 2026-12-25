@@ -27,6 +27,7 @@
         "unpinned_sources": [],
         "writes_outside_project": []
       },
+      "change": null,
       "dependencies": {
         "check": "skipped",
         "dependencies": [

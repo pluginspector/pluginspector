@@ -77,5 +77,5 @@ def test_terminal_does_not_interpret_markup(tmp_path: Path) -> None:
 def test_terminal_golden(tmp_path: Path) -> None:
     out = _render(_report(FIXTURES / "claude-basic", tmp_path))
     if os.environ.get("PLUGINSPECTOR_UPDATE_GOLDEN"):
-        GOLDEN.write_text(out)
-    assert out == GOLDEN.read_text()
+        GOLDEN.write_text(out, encoding="utf-8")
+    assert out == GOLDEN.read_text(encoding="utf-8")

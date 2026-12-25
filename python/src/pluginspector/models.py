@@ -360,6 +360,8 @@ class PluginReport(BaseModel):
     llm_usage: LlmUsage | None = None
     dependencies: DependencyReport | None = None
     llm: LlmReport | None = None
+    # Against the approved version (`--previous`); None when there is none to compare with.
+    change: Literal["new", "changed", "unchanged"] | None = None
 
 
 class ToolInfo(BaseModel):

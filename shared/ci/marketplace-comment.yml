@@ -1,0 +1,37 @@
+# Posts the scan's report on the pull request: copy to
+# .github/workflows/pluginspector-comment.yml next to pluginspector-intake.yml.
+#
+# A pull request from a fork gets a read-only token, so the scan itself cannot comment. This
+# workflow runs afterwards with the default branch's code and may comment. It must stay this
+# small: it never checks out or runs anything from the pull request, and treats the saved
+# report as text. A pull request that edits .github/ gets a warning instead of its report,
+# because it could have written that report itself.
+name: pluginspector-comment
+
+on:
+  workflow_run:
+    workflows: [pluginspector-intake]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # the saved report
+      pull-requests: write # the comment
+    steps:
+      - name: Get the report
+        continue-on-error: true # a scan that failed early left none; the comment says so
+        uses: actions/download-artifact@v4
+        with:
+          name: pluginspector-report
+          path: report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Comment
+        uses: pluginspector/pluginspector/ts/packages/action@v1.2.0
+        with:
+          comment-from: report/pluginspector.md

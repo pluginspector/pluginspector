@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import io
+import os
+import shutil
 import sys
+import textwrap
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -11,9 +15,10 @@ from typing import Any
 import click
 from rich.console import Console
 
-from pluginspector import __version__
+from pluginspector import __version__, guide
 from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.exit import EXIT_ERROR, Gates, exit_code
+from pluginspector.features import Machine
 from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.llm.config import options_from_cli
@@ -25,11 +30,19 @@ from pluginspector.report.markdown import to_markdown
 from pluginspector.report.sanitize import clean
 from pluginspector.report.sarif import to_sarif
 from pluginspector.report.terminal import render_terminal
+from pluginspector.settings import (
+    OFF,
+    SettingsError,
+    as_defaults,
+    as_options,
+    load_settings,
+    settings_path,
+)
+from pluginspector.setup_ci import SYSTEMS, Choices, set_up
 
 FORMATS = ("terminal", "json", "markdown", "sarif", "html", "aibom")
 _TEXT_FORMATS = {
     "json": to_json,
-    "markdown": to_markdown,
     "sarif": to_sarif,
     "html": to_html,
     "aibom": to_aibom,
@@ -67,10 +80,25 @@ def _reports_cb(ctx: click.Context, param: click.Parameter, value: tuple[str, ..
 def output_options[F: Callable[..., Any]](f: F) -> F:
     for deco in reversed(
         [
-            click.option("--format", "fmt", type=click.Choice(FORMATS), default="terminal"),
-            click.option("--output", type=click.Path(dir_okay=False, path_type=Path)),
             click.option(
-                "--report", "reports", multiple=True, callback=_reports_cb, metavar="FMT=PATH"
+                "--format",
+                "fmt",
+                type=click.Choice(FORMATS),
+                default="terminal",
+                help="Print the result in this format.",
+            ),
+            click.option(
+                "--output",
+                type=click.Path(dir_okay=False, path_type=Path),
+                help="Write the result to a file instead of the screen.",
+            ),
+            click.option(
+                "--report",
+                "reports",
+                multiple=True,
+                callback=_reports_cb,
+                metavar="FMT=PATH",
+                help="Also save a report, such as html=report.html. Repeatable.",
             ),
         ]
     ):
@@ -86,27 +114,39 @@ def gate_options[F: Callable[..., Any]](f: F) -> F:
                 type=click.Choice([s.value for s in Severity]),
                 help="Exit 1 if any active finding is at or above this severity.",
             ),
-            click.option("--fail-on-incomplete", is_flag=True),
-            click.option("--min-coverage", type=click.FloatRange(0.0, 1.0)),
+            click.option(
+                "--fail-on-incomplete",
+                is_flag=True,
+                help="Exit 1 if any part of a plugin could not be read.",
+            ),
+            click.option(
+                "--min-coverage",
+                type=click.FloatRange(0.0, 1.0),
+                help="Exit 1 if less than this share of the files was read.",
+            ),
         ]
     ):
         f = deco(f)
     return f
 
 
-def _render(report: Report, fmt: str, dest: Path | None) -> None:
-    if fmt in _TEXT_FORMATS:
-        text = _TEXT_FORMATS[fmt](report)
+def _render(
+    report: Report, fmt: str, dest: Path | None, gates: Gates, details: bool = False
+) -> None:
+    if fmt != "terminal":
+        text = to_markdown(report, gates) if fmt == "markdown" else _TEXT_FORMATS[fmt](report)
         if dest is None:
             click.echo(text, nl=False)
         else:
             dest.write_text(text, encoding="utf-8")
         return
     if dest is None:
-        render_terminal(report, Console(highlight=False, soft_wrap=True))
+        console = Console(highlight=False, soft_wrap=True)
+        render_terminal(report, console, details=details, gates=gates)
     else:
         with dest.open("w", encoding="utf-8") as fh:
-            render_terminal(report, Console(file=fh, color_system=None, width=120))
+            console = Console(file=fh, color_system=None, width=120)
+            render_terminal(report, console, details=details, gates=gates)
 
 
 def emit(
@@ -117,15 +157,16 @@ def emit(
     fail_on: str | None,
     fail_on_incomplete: bool,
     min_coverage: float | None,
+    details: bool = False,
 ) -> None:
-    _render(report, fmt, output)
-    for extra_fmt, path in reports:
-        _render(report, extra_fmt, path)
     gates = Gates(
         fail_on=Severity(fail_on) if fail_on else None,
         fail_on_incomplete=fail_on_incomplete,
         min_coverage=min_coverage,
     )
+    _render(report, fmt, output, gates, details)
+    for extra_fmt, path in reports:
+        _render(report, extra_fmt, path, gates, details)
     sys.exit(exit_code(report, gates))
 
 
@@ -135,13 +176,117 @@ def fail(message: str) -> None:
     sys.exit(EXIT_ERROR)
 
 
-@click.group()
+class _Main(click.Group):
+    """`pluginspector ./my-plugin` is `pluginspector scan ./my-plugin`."""
+
+    def resolve_command(
+        self, ctx: click.Context, args: list[str]
+    ) -> tuple[str | None, click.Command | None, list[str]]:
+        name = args[0]
+        # A mistyped command stays an error: only what can be a target is taken for one.
+        if self.get_command(ctx, name) is None and (
+            any(c in name for c in "/\\:.") or Path(name).exists()
+        ):
+            args = ["scan", *args]
+        return super().resolve_command(ctx, args)
+
+    def format_epilog(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        _examples(
+            formatter,
+            ("pluginspector ./my-plugin", "scan a folder"),
+            ("pluginspector https://github.com/owner/repo", "scan a repository"),
+            ("pluginspector inventory", "scan what is already installed"),
+            ("pluginspector setup", "choose what to turn on, step by step"),
+            ("pluginspector init", "check every pull request on GitHub"),
+        )
+
+
+def _examples(formatter: click.HelpFormatter, *rows: tuple[str, str]) -> None:
+    with formatter.section("Examples"):
+        formatter.write_dl(rows)
+
+
+_BASICS = ("--platform", "--fail-on", "--details", "--report", "--help")
+_LLM = "--llm-"
+
+
+class _Scan(click.Command):
+    """The few options most scans need first, the rest by subject."""
+
+    def format_options(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        _examples(
+            formatter,
+            ("pluginspector scan ./my-plugin", "verdict, problems and fixes"),
+            ("pluginspector scan . --fail-on high", "for CI: exit 1 on a high finding"),
+            ("pluginspector scan . --report html=report.html", "also save a page to share"),
+        )
+        groups: dict[str, list[tuple[str, str]]] = {
+            "Options": [],
+            "More options": [],
+            "AI review (off by default)": [],
+        }
+        for param in self.get_params(ctx):
+            record = param.get_help_record(ctx)
+            if record is None or isinstance(param, click.Argument):
+                continue
+            if any(o in _BASICS for o in param.opts):
+                title = "Options"
+            elif any(o.startswith(_LLM) or o == "--no-llm" for o in param.opts):
+                title = "AI review (off by default)"
+            else:
+                title = "More options"
+            groups[title].append(record)
+        for title, records in groups.items():
+            with formatter.section(title):
+                formatter.write_dl(records)
+
+
+@click.group(cls=_Main)
 @click.version_option(__version__, prog_name="pluginspector", message="%(prog)s %(version)s")
-def main() -> None:
-    """Inspect AI agent plugins before you install them."""
+@click.option(
+    "--setup",
+    is_flag=True,
+    is_eager=True,
+    expose_value=False,
+    callback=lambda ctx, param, value: _setup_option(ctx, value),
+    help="Same as the setup command: choose what to turn on.",
+)
+@click.option(
+    "--no-settings",
+    is_flag=True,
+    envvar=OFF,
+    help="Ignore the choices saved by setup.",
+)
+@click.pass_context
+def main(ctx: click.Context, no_settings: bool) -> None:
+    """Know what an AI agent plugin will do before you install it."""
+    # An old Windows console or a pipe may not have every sign: show "?" rather than crash.
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper) and stream.errors == "strict":
+            stream.reconfigure(errors="replace")
+    if os.environ.get("NO_COLOR"):
+        ctx.color = False
+    if ctx.invoked_subcommand == "scan" and not no_settings:
+        try:
+            saved = load_settings()
+        except SettingsError as exc:
+            fail(f"{exc}. Fix it, or start again with `pluginspector setup --reset`")
+            return
+        if saved:
+            ctx.default_map = {"scan": as_defaults(saved)}
+            # On stderr, in every format: a scan must not differ from another without saying so.
+            click.echo(
+                f"Using your settings: {as_options(saved)} (see: pluginspector setup)", err=True
+            )
 
 
-@main.command()
+def _setup_option(ctx: click.Context, value: bool) -> None:
+    if value and not ctx.resilient_parsing:
+        ctx.invoke(setup)
+        ctx.exit()
+
+
+@main.command(cls=_Scan)
 @click.argument("target")
 @click.option(
     "--platform",
@@ -150,10 +295,17 @@ def main() -> None:
     metavar="LIST",
     help="Target clients, comma-separated: claude, bob, codex, copilot, gemini, portable.",
 )
+@click.option("--details", is_flag=True, help="Show everything the scan found, minor points too.")
 @output_options
 @click.option("--recursive", is_flag=True, help="Treat each subdirectory as one plugin.")
-@click.option("--max-plugins", type=click.IntRange(min=1), default=100, show_default=True)
-@click.option("--exclude", multiple=True, metavar="GLOB")
+@click.option(
+    "--max-plugins",
+    type=click.IntRange(min=1),
+    default=100,
+    show_default=True,
+    help="Stop after this many plugins.",
+)
+@click.option("--exclude", multiple=True, metavar="GLOB", help="Skip matching paths. Repeatable.")
 @click.option(
     "--jobs",
     type=click.IntRange(1, 32),
@@ -212,6 +364,7 @@ def main() -> None:
 def scan(
     target: str,
     platforms: set[Platform] | None,
+    details: bool,
     fmt: str,
     output: Path | None,
     reports: list[tuple[str, Path]],
@@ -271,7 +424,82 @@ def scan(
     except IngestError as exc:
         fail(str(exc))
         return
-    emit(report, fmt, output, reports, fail_on, fail_on_incomplete, min_coverage)
+    emit(report, fmt, output, reports, fail_on, fail_on_incomplete, min_coverage, details)
+
+
+@main.command()
+@click.argument(
+    "folder", type=click.Path(exists=True, file_okay=False, path_type=Path), default=Path(".")
+)
+@click.option(
+    "--marketplace/--plugin",
+    "marketplace",
+    default=None,
+    help="What the repository holds. Default: a marketplace if it has a marketplace.json.",
+)
+@click.option(
+    "--ci",
+    "system",
+    type=click.Choice(SYSTEMS),
+    default="github",
+    show_default=True,
+    help="Where the check runs.",
+)
+@click.option(
+    "--fail-on",
+    type=click.Choice([s.value for s in Severity]),
+    default="high",
+    show_default=True,
+    help="Fail the check from this severity.",
+)
+@click.option(
+    "--online",
+    is_flag=True,
+    help="Look up known vulnerabilities there (sends package names and versions to OSV.dev).",
+)
+def init(folder: Path, marketplace: bool | None, system: str, fail_on: str, online: bool) -> None:
+    """Check every change automatically: writes the files for GitHub, GitLab or pre-commit."""
+    try:
+        done = set_up(folder, marketplace, system, Choices(fail_on=fail_on, online=online))
+    except IngestError as exc:
+        fail(str(exc))
+        return
+    kind = "marketplace" if done.marketplace else "plugin"
+    click.echo(f"Setting up this {kind} repository:")
+    for rel in done.written:
+        click.echo(f"  wrote  {rel}")
+    for rel in done.kept:
+        click.echo(f"  kept   {rel} (already there)")
+    click.echo()
+    guide.print_next(guide.pipeline_next(done))
+
+
+@main.command()
+@click.argument(
+    "folder", type=click.Path(exists=True, file_okay=False, path_type=Path), default=Path(".")
+)
+@click.option("--list", "show", is_flag=True, help="Only list what you can use and what it needs.")
+@click.option("--reset", is_flag=True, help="Forget your saved choices.")
+def setup(folder: Path, show: bool, reset: bool) -> None:
+    """Choose what to turn on, step by step. Shows what each thing needs."""
+    path = settings_path()
+    if reset:
+        found = path.exists()
+        path.unlink(missing_ok=True)
+        click.echo(f"Removed {path}" if found else "There were no saved choices.")
+        return
+    try:
+        saved = load_settings()
+    except SettingsError as exc:
+        fail(f"{exc}. Fix it, or start again with `pluginspector setup --reset`")
+        return
+    machine = Machine(settings=saved)
+    if show or not guide.interactive():
+        guide.show_list(machine)
+        if not show:
+            click.echo("\nTo choose step by step, run `pluginspector setup` in a terminal.")
+        return
+    guide.run_guide(machine, folder)
 
 
 @main.command()
@@ -538,11 +766,16 @@ def rules_explain(rule_id: str) -> None:
     if r is None:
         fail(f"unknown rule {rule_id!r}; see `pluginspector rules list`")
         return
-    click.echo(f"{r.id}: {r.title}")
+    width = min(shutil.get_terminal_size().columns, 96)
+
+    def say(text: str) -> None:
+        click.echo(textwrap.fill(text, width, subsequent_indent="     ", break_long_words=False))
+
+    say(f"{r.id}: {r.title}")
     click.echo(f"severity: {r.severity.value}    status: {r.status}    category: {r.category}")
-    click.echo(f"why: {r.rationale}")
+    say(f"why: {r.rationale}")
     if r.remediation:
-        click.echo(f"fix: {r.remediation}")
+        say(f"fix: {r.remediation}")
     if r.owasp:
         click.echo(f"owasp: {', '.join(r.owasp)}")
     for ref in r.references:

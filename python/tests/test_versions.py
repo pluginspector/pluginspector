@@ -23,6 +23,7 @@ PINNED = [
     "plugin/README.md",
     "examples/marketplace-intake/workflow.yml",
     "examples/marketplace-intake/comment.yml",
+    "shared/ci/plugin.yml",
     "ts/packages/action/README.md",
 ]
 _SEMVER = re.compile(r"(?:pluginspector[@=:-]{1,2}|@v|rev: v|VERSION: \"|Status: )(\d+\.\d+\.\d+)")

@@ -5,6 +5,7 @@
 It reads a plugin the way a careful reviewer would, without running anything:
 
 - works out what each client you name would load, start and show to the model;
+- follows a hook's input and stolen keys through the functions of a file, not across files;
 - parses shell, Python, JavaScript and TypeScript and follows data from secrets, files,
   tool input and the network into shells, `eval` and network calls;
 - reads the frontmatter of skills, commands and agents: the hooks it declares, the tools it

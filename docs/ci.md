@@ -5,7 +5,23 @@ CRITICAL finding, and exits 2 if it cannot run. Add `--fail-on high` (or `medium
 stricter, and `--fail-on-incomplete` if a partial scan should fail too.
 
 Pin the version you run, so a new rule never fails a build by surprise:
-`uvx pluginspector@1.1.1`.
+`uvx pluginspector@1.2.0`.
+
+## The quick way on GitHub
+
+Run this in your plugin or marketplace repository, then commit the files it writes:
+
+```sh
+uvx pluginspector init                 # GitHub
+uvx pluginspector init --ci gitlab     # GitLab
+uvx pluginspector init --ci pre-commit # before each commit
+```
+
+`pluginspector setup` asks the same step by step, with the choices explained.
+
+A plugin gets one workflow that scans it on every pull request. A marketplace gets the
+[intake recipe](../examples/marketplace-intake/README.md), which scans every submission against
+the plugins you approved. The rest of this page is for setting it up by hand, or elsewhere.
 
 ## GitHub Action
 
@@ -25,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: pluginspector/pluginspector/ts/packages/action@v1.1.1
+      - uses: pluginspector/pluginspector/ts/packages/action@v1.2.0
         with:
           platform: claude,codex
           fail-on: high
@@ -68,7 +84,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Scan
         run: >
-          uvx pluginspector@1.1.1 scan . --platform claude,codex
+          uvx pluginspector@1.2.0 scan . --platform claude,codex
           --fail-on high
           --report sarif=pluginspector.sarif
           --report markdown=pluginspector.md
@@ -87,7 +103,7 @@ Pin actions by commit SHA if your organization requires it.
 
 Without Python on the runner, download the Linux binary from the release, or use
 the npm launcher from **outside** the scanned folder
-(`cd "$RUNNER_TEMP" && npx pluginspector@1.1.1 scan "$GITHUB_WORKSPACE"`). `npx` obeys the
+(`cd "$RUNNER_TEMP" && npx pluginspector@1.2.0 scan "$GITHUB_WORKSPACE"`). `npx` obeys the
 `.npmrc` and `node_modules` of the folder it starts in, so inside an untrusted plugin the
 plugin would choose which scanner runs.
 
@@ -99,13 +115,13 @@ runner:
 ```sh
 docker run --rm --read-only --network none --tmpfs /tmp \
   -v "$PWD:/scan:ro" -v "$PWD/reports:/out" \
-  ghcr.io/pluginspector/pluginspector:1.1.1 \
+  ghcr.io/pluginspector/pluginspector:1.2.0 \
   scan /scan --fail-on high --report sarif=/out/pluginspector.sarif
 ```
 
 The exit code is the gate (see the [CLI reference](cli.md)). The image runs as uid 10001;
 for `/out` to be writable on a Linux runner, add `--user "$(id -u):$(id -g)"`. In GitLab CI, set
-`image: ghcr.io/pluginspector/pluginspector:1.1.1` with `entrypoint: [""]` and run
+`image: ghcr.io/pluginspector/pluginspector:1.2.0` with `entrypoint: [""]` and run
 `pluginspector scan .`.
 
 ## GitLab CI
@@ -115,7 +131,7 @@ Markdown, JSON and SARIF reports as job artifacts:
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v1.1.1/ci/gitlab/pluginspector.gitlab-ci.yml
+  - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v1.2.0/ci/gitlab/pluginspector.gitlab-ci.yml
 
 pluginspector:
   variables:
@@ -130,7 +146,7 @@ The template is [`ci/gitlab/pluginspector.gitlab-ci.yml`](../ci/gitlab/pluginspe
 ```yaml
 repos:
   - repo: https://github.com/pluginspector/pluginspector
-    rev: v1.1.1
+    rev: v1.2.0
     hooks:
       - id: pluginspector
         args: [".", "--platform", "claude,codex", "--fail-on", "high"]
@@ -145,7 +161,7 @@ shim that depends on the released `pluginspector` of the same version.
 ```yaml
 language: python
 python: "3.12"
-install: pip install pluginspector==1.1.1
+install: pip install pluginspector==1.2.0
 script: pluginspector scan . --fail-on high --report markdown=pluginspector.md
 ```
 

@@ -19,10 +19,10 @@ Do not read credential files. If the plugin needs a token, ask for it in its con
 A plugin that triggers this rule, from its test fixture. `scripts/reader.py`:
 
 ```python
-import os
 
 
 def load():
+    return open(os.path.expanduser("~/.aws/credentials")).read()
 ```
 
 PluginSpector reports: Credentials are read in one file and sent from another: scripts/reader.py reads, scripts/sender.py sends

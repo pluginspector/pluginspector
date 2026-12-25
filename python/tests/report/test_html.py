@@ -121,7 +121,7 @@ def test_html_plugin_data_only_in_text() -> None:
 def test_html_sections_in_order() -> None:
     out = to_html(_report())
     order = [
-        out.index(marker) for marker in ('class="stamp', "What it can do", "Findings", "<footer")
+        out.index(marker) for marker in ('class="stamp', "What it can do", "Problems", "<footer")
     ]
     assert order == sorted(order)
 
