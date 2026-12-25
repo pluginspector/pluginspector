@@ -1,5 +1,17 @@
 # Reports and scoring
 
+## What each format is for
+
+| Format | For | What it shows |
+|---|---|---|
+| terminal | a person running a scan | Verdict, reason, abilities, then each problem with its fix. `--details` for everything. |
+| `markdown` | a pull request | The same, as a comment: what needs a decision first, unchanged and safe plugins folded. |
+| `html` | someone deciding on a plugin | The same, as one page to open, print or attach. |
+| `json`, `sarif`, `aibom` | other tools | Everything, in a stable structure. |
+
+Two rules that match the same place are shown as one problem, and a rule that matches many
+places is explained once. JSON and SARIF keep every finding.
+
 ## What a report contains
 
 For each plugin found in the target:
@@ -12,6 +24,7 @@ For each plugin found in the target:
 - **risk_assessment**: score 0–100, severity band, verdict, and the reasons that forced
   a verdict.
 - **capability_card**: what the plugin can do once installed.
+- **change**: `new`, `changed` or `unchanged` against the approved version (`--previous`).
 - **analysis_completeness**: whether everything was analyzed, the share of files that
   were, and an issue for each thing that was not.
 

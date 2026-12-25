@@ -76,4 +76,4 @@ def test_report_option_sarif_and_markdown(tmp_path: Path) -> None:
     )
     assert both.exit_code == plain.exit_code
     assert json.loads(a.read_text())["version"] == "2.1.0"
-    assert b.read_text().startswith("# PluginSpector report")
+    assert b.read_text().splitlines()[0].endswith("PluginSpector: check failed")

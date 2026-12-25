@@ -32,6 +32,6 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       - name: Comment
-        uses: pluginspector/pluginspector/ts/packages/action@v1.1.1
+        uses: pluginspector/pluginspector/ts/packages/action@v1.2.0
         with:
           comment-from: report/pluginspector.md

@@ -204,11 +204,13 @@ class CodeAnalyzer:
                     if reader is not sender
                     else f"{reader.location.path} does both, in separate steps"
                 )
+                lines = self._lines(reader.location.path, reader, ctx)
+                at = next((i for i, t in enumerate(lines, 1) if _KEY_STORE.search(t)), None)
                 yield make_finding(
                     ctx.rules["TF5"],
                     message=f"{ctx.rules['TF5'].title}: {where}",
                     component=reader,
-                    location=reader.location,
+                    location=Location(path=reader.location.path, start_line=at),
                     evidence=" + ".join(
                         dict.fromkeys([reader.location.path, sender.location.path])
                     ),

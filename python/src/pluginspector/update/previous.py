@@ -75,6 +75,10 @@ def pair(
     return pairs, unpaired
 
 
+def _files(pr: PluginReport) -> list[tuple[str, str]]:
+    return sorted((f.path, f.sha256 or "") for f in pr.plugin.files)
+
+
 def _rescore(pr: PluginReport) -> None:
     components = {c.id: c for c in pr.plugin.components}
     fresh = score(pr.findings, components, pr.analysis_completeness)
@@ -87,12 +91,14 @@ def _rescore(pr: PluginReport) -> None:
 def apply_previous(report: Report, previous: Report, rules: dict[str, Rule]) -> Report:
     """``report`` with UP1–UP5 / CX5 findings against ``previous`` added, re-scored."""
     pairs, unpaired = pair(previous, report)
+    for new in unpaired:
+        new.change = "new"
     for old, new in pairs:
+        new.change = "unchanged" if _files(old) == _files(new) else "changed"
         added = compare(old, new, rules)
         if added:
             new.findings = [*new.findings, *added]
             _rescore(new)
-    report.errors += [f"{p.plugin.name}: no matching plugin in the previous scan" for p in unpaired]
     return report
 
 

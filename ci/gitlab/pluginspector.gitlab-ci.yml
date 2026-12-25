@@ -1,7 +1,7 @@
 # PluginSpector for GitLab CI: scans the plugin in the repository and keeps the reports.
 #
 # include:
-#   - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v1.1.1/ci/gitlab/pluginspector.gitlab-ci.yml
+#   - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v1.2.0/ci/gitlab/pluginspector.gitlab-ci.yml
 #
 # Override the variables in your own `pluginspector:` job, e.g.
 #   pluginspector:
@@ -13,7 +13,7 @@ pluginspector:
   stage: test
   image: python:3.12-slim
   variables:
-    PLUGINSPECTOR_VERSION: "1.1.1"
+    PLUGINSPECTOR_VERSION: "1.2.0"
     PLUGINSPECTOR_TARGET: "."
     PLUGINSPECTOR_ARGS: "--fail-on high"
   script:

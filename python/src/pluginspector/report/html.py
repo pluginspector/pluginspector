@@ -8,13 +8,12 @@ severities, verdicts), never from plugin text.
 
 from __future__ import annotations
 
-from collections import defaultdict
+import re
 from html import escape
 
 from pluginspector import __version__
 from pluginspector.models import (
     CapabilityCard,
-    Component,
     Finding,
     Platform,
     PluginReport,
@@ -22,6 +21,18 @@ from pluginspector.models import (
     Verdict,
 )
 from pluginspector.report.dependencies import dependencies_line
+from pluginspector.report.explain import (
+    Problem,
+    abilities,
+    advice,
+    by_risk,
+    found,
+    headline,
+    place,
+    short_title,
+    split,
+    tally,
+)
 from pluginspector.report.sanitize import clean
 
 CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
@@ -33,15 +44,7 @@ CLIENTS = {
     Platform.GEMINI: "Gemini CLI",
     Platform.PORTABLE: "the portable format",
 }
-_KIND_LABELS = {
-    "mcp_server": "MCP server",
-    "mcp_catalog": "MCP catalog entry",
-    "lsp": "LSP server",
-    "app": "App",
-    "output_style": "Output style",
-    "context_file": "Context file",
-}
-_RANK = {Verdict.SAFE: 0, Verdict.CAUTION: 1, Verdict.DO_NOT_INSTALL: 2}
+_SHOWN = 5
 _VERDICT_CLASS = {Verdict.SAFE: "safe", Verdict.CAUTION: "caution", Verdict.DO_NOT_INSTALL: "dni"}
 
 STYLE = """
@@ -93,7 +96,7 @@ p { margin: 0.4rem 0; }
 }
 .stamp .verdict { display: block; font-size: 1.15rem; font-weight: 800; letter-spacing: 0.04em; }
 .stamp .score { display: block; font-size: 0.85rem; }
-.stamp .score b { font-size: 1.6rem; font-weight: 800; }
+.lead { font-size: 1.2rem; line-height: 1.4; margin: 1rem 0 0; max-width: 46rem; }
 .stamp.safe { color: var(--safe); } .stamp.caution { color: var(--caution); }
 .stamp.dni { color: var(--dni); }
 .reasons { margin: 1rem 0 0; padding-left: 1.2rem; }
@@ -102,16 +105,21 @@ p { margin: 0.4rem 0; }
 .card dt, .card dd { margin: 0; padding: 0.55rem 0; border-bottom: 1px solid var(--rule); }
 .card dt { font-weight: 600; padding-right: 1rem; }
 .card ul { margin: 0; padding-left: 1.1rem; }
-.card .none { color: var(--muted); }
 .note { background: var(--wash); border-left: 4px solid var(--caution); padding: 0.6rem 0.9rem;
   margin: 1rem 0; }
 .findings { list-style: none; padding: 0; margin: 0; }
 .finding { border-left: 4px solid var(--sev); padding: 0.45rem 0 0.55rem 0.9rem;
-  margin: 0 0 0.6rem; }
+  margin: 0 0 1.2rem; }
 .finding .head { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
 .finding .sev { color: var(--sev); font-weight: 700; font-size: 0.85rem; min-width: 4.5rem; }
-.finding .rule { font-weight: 600; }
-.finding .where { color: var(--muted); font-size: 0.88rem; }
+.finding .title { font-weight: 650; }
+.finding .rule { color: var(--muted); font-size: 0.85rem; }
+.finding .places { list-style: none; margin: 0.4rem 0; padding: 0; }
+.finding .places > li { background: var(--wash); border-radius: 6px; padding: 0.45rem 0.7rem;
+  margin: 0 0 0.35rem; }
+.finding .places > li > code { display: block; }
+.finding .places > li > code:first-child:not(.found) { color: var(--muted); }
+.finding .places details { border: 0; margin: 0; padding: 0; }
 .finding .extra { color: var(--muted); font-size: 0.88rem; font-style: italic; }
 .sev-critical { --sev: var(--critical); } .sev-high { --sev: var(--high); }
 .sev-medium { --sev: var(--medium); } .sev-low { --sev: var(--low); }
@@ -147,92 +155,77 @@ def _clients(platforms: list[Platform] | set[Platform]) -> str:
     return ", ".join(_e(n) for n in names) or "no client"
 
 
-def _where(f: Finding) -> str:
-    if f.location is None:
-        return ""
-    line = f":{f.location.start_line}" if f.location.start_line else ""
-    return f'<p class="where"><code>{_e(f.location.path)}{line}</code></p>'
-
-
-def _sort_key(f: Finding) -> tuple[int, str, str, int]:
-    path = f.location.path if f.location else ""
-    line = f.location.start_line if f.location and f.location.start_line else 0
-    return (-f.severity.rank, f.rule_id, path, line)
-
-
-def _detail(f: Finding) -> str:
-    """The message without the title it usually starts with (the title is shown already)."""
-    prefix = f"{f.title}: "
-    return f.message[len(prefix) :] if f.message.startswith(prefix) else f.message
-
-
-def _finding(f: Finding) -> str:
-    extra = ""
+def _review(f: Finding) -> str:
     if "llm-unconfirmed" in f.tags:
-        extra = '<p class="extra">Disputed by the LLM review.</p>'
-    elif "llm-confirmed" in f.tags:
-        extra = '<p class="extra">Confirmed by the LLM review.</p>'
-    if f.baseline is not None:
-        until = f" until {f.baseline.expires.isoformat()}" if f.baseline.expires else ""
-        extra += f'<p class="extra">Accepted{until}: {_e(f.baseline.reason, 300)}</p>'
+        return '<p class="extra">Disputed by the LLM review.</p>'
+    if "llm-confirmed" in f.tags:
+        return '<p class="extra">Confirmed by the LLM review.</p>'
+    return ""
+
+
+def _ours(text: str) -> str:
+    """A sentence of the rule catalog, its `code` set as code."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", _e(text))
+
+
+def _head(severity: str, rule_id: str, title: str) -> str:
     return (
-        f'<li class="finding sev-{f.severity.value}">'
-        f'<p class="head"><span class="sev">{f.severity.value.capitalize()}</span>'
-        f'<span class="rule">{_e(f.rule_id)}</span><span class="title">{_e(f.title)}</span></p>'
-        f"<p>{_e(_detail(f), 600)}</p>{_where(f)}{extra}</li>"
+        f'<p class="head"><span class="sev">{severity.capitalize()}</span>'
+        f'<span class="title">{_e(title)}</span><span class="rule">{_e(rule_id)}</span></p>'
     )
 
 
-def _component_label(c: Component | None) -> str:
-    if c is None:
-        return "Plugin-wide"
-    kind = _KIND_LABELS.get(c.kind.value, c.kind.value.replace("_", " ").capitalize())
-    where = f"<code>{_e(c.location.path)}</code>"
-    return f'{_e(kind)} {_e(c.name)} <span class="muted">in</span> {where}'
+def _found(f: Finding) -> str:
+    """Where it is, and the plugin's own words."""
+    where = f"<code>{_e(place(f))}</code>" if place(f) else ""
+    text = found(f)
+    shown = f'<code class="found">{_e(text, 600)}</code>' if text else ""
+    return f"<li>{where}{shown}{_review(f)}</li>" if where or shown else ""
 
 
-def _grouped(findings: list[Finding], components: dict[str, Component]) -> str:
-    groups: dict[str | None, list[Finding]] = defaultdict(list)
-    for f in findings:
-        groups[f.component_id if f.component_id in components else None].append(f)
-
-    def order(cid: str | None) -> tuple[int, int, str]:
-        worst = max(f.severity.rank for f in groups[cid])
-        return (-worst, cid is None, cid or "")
-
-    out = []
-    for cid in sorted(groups, key=order):
-        items = "".join(_finding(f) for f in sorted(groups[cid], key=_sort_key))
-        label = _component_label(components.get(cid) if cid else None)
-        out.append(f'<h4>{label}</h4><ol class="findings">{items}</ol>')
-    return "".join(out)
+def _problem(p: Problem) -> str:
+    spots = "".join(_found(f) for f in p.findings[:_SHOWN])
+    more = len(p.findings) - _SHOWN
+    if more > 0:
+        rest = "".join(_found(f) for f in p.findings[_SHOWN:])
+        spots += f"<li><details><summary>{more} more</summary><ul>{rest}</ul></details></li>"
+    out = [
+        f'<li class="finding sev-{p.severity.value}">',
+        _head(p.severity.value, p.rule_id, p.title),
+        f'<ul class="places">{spots}</ul>' if spots else "",
+        f"<p><b>Why it matters.</b> {_ours(p.why)}</p>" if p.why else "",
+        f"<p><b>How to fix it.</b> {_ours(p.fix)}</p>" if p.fix else "",
+    ]
+    if p.also:
+        also = ", ".join(f"{_e(o.title)} ({_e(o.rule_id)})" for o in p.also)
+        out.append(f'<p class="extra">The same place also matches: {also}.</p>')
+    return "".join(out) + "</li>"
 
 
 def _flat(findings: list[Finding]) -> str:
-    items = "".join(_finding(f) for f in sorted(findings, key=_sort_key))
-    return f'<ol class="findings">{items}</ol>'
+    """Findings without the advice: minor, accepted or inert ones."""
+    items = []
+    for f in sorted(findings, key=lambda f: (-f.severity.rank, f.rule_id, place(f))):
+        note = ""
+        if f.baseline is not None:
+            until = f" until {f.baseline.expires.isoformat()}" if f.baseline.expires else ""
+            note = f'<p class="extra">Accepted{until}: {_e(f.baseline.reason, 300)}</p>'
+        items.append(
+            f'<li class="finding sev-{f.severity.value}">'
+            f"{_head(f.severity.value, f.rule_id, short_title(f.title))}"
+            f'<ul class="places">{_found(f)}</ul>{note}</li>'
+        )
+    return f'<ol class="findings">{"".join(items)}</ol>'
 
 
 def _card(card: CapabilityCard) -> str:
-    def items(values: list[str]) -> str:
-        if not values:
-            return '<span class="none">Nothing found.</span>'
-        return "<ul>" + "".join(f"<li><code>{_e(v, 300)}</code></li>" for v in values) + "</ul>"
-
-    prose = [
-        f"{k}: {v} block{'s' if v != 1 else ''}"
-        for k, v in sorted(card.model_visible_prose.items())
-    ]
-    rows = [
-        ("Runs without asking", items(card.runs_automatically)),
-        ("Launches processes", items(card.launches_processes)),
-        ("Network", items(card.network)),
-        ("Reads credentials", items(card.reads_credentials)),
-        ("Writes outside the project", items(card.writes_outside_project)),
-        ("Text the model reads", items(prose)),
-        ("Unpinned sources", items(card.unpinned_sources)),
-    ]
-    return '<dl class="card">' + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows) + "</dl>"
+    rows = []
+    for label, values in abilities(card):
+        items = "".join(f"<li><code>{_e(v, 300)}</code></li>" for v in values)
+        rows.append(f"<dt>{label[:1].upper()}{label[1:]}</dt><dd><ul>{items}</ul></dd>")
+    if not rows:
+        return "<p>Nothing notable: it runs nothing by itself and contacts no server.</p>"
+    return f'<dl class="card">{"".join(rows)}</dl>'
 
 
 def _llm(pr: PluginReport) -> str:
@@ -257,18 +250,21 @@ def _plugin(n: int, pr: PluginReport) -> str:
     p, risk = pr.plugin, pr.risk_assessment
     verdict = _VERDICT_CLASS[risk.verdict]
     version = f' <span class="version">{_e(p.version)}</span>' if p.version else ""
+    change = f", {pr.change} since the approved version" if pr.change else ""
     out = [
         f'<section class="plugin" id="plugin-{n}" aria-labelledby="plugin-{n}-name">',
         '<header class="plugin-head"><div>',
         f'<h2 id="plugin-{n}-name">{_e(p.name)}{version}</h2>',
-        f'<p class="muted">Judged for {_clients(p.targets)}.</p></div>',
+        f'<p class="muted">Judged for {_clients(p.targets)}{change}.</p></div>',
         f'<p class="stamp {verdict}"><span class="verdict">{risk.verdict.value}</span>'
-        f'<span class="score"><b>{risk.score}</b> / 100</span></p></header>',
+        f'<span class="score">Risk {risk.score} of 100</span></p></header>',
+        f'<p class="lead">{_e(headline(pr))} {advice(risk.verdict)}</p>',
     ]
-    if risk.reasons:
-        out.append(
-            '<ul class="reasons">' + "".join(f"<li>{_e(r)}</li>" for r in risk.reasons) + "</ul>"
-        )
+    # The problems below say which finding is critical, the note which part was not read.
+    reasons = [r for r in risk.reasons if not r.startswith(("active CRITICAL", "scan incomplete"))]
+    if reasons:
+        items = "".join(f"<li>{_e(r)}</li>" for r in reasons)
+        out.append(f'<ul class="reasons">{items}</ul>')
     c = pr.analysis_completeness
     if not c.complete:
         issues = "; ".join(
@@ -282,12 +278,20 @@ def _plugin(n: int, pr: PluginReport) -> str:
     if pr.dependencies is not None:
         out.append(f"<p>Dependencies: {_e(dependencies_line(pr.dependencies))}</p>")
     out.append(_llm(pr))
-    components = {comp.id: comp for comp in p.components}
-    live = [f for f in pr.findings if not f.inert and f.baseline is None]
+    main, minor = split(pr)
     accepted = [f for f in pr.findings if not f.inert and f.baseline is not None]
     inert = [f for f in pr.findings if f.inert]
-    out.append("<h3>Findings</h3>")
-    out.append(_grouped(live, components) if live else "<p>No active findings.</p>")
+    out.append("<h3>Problems</h3>")
+    if main:
+        out.append(f'<ol class="findings">{"".join(map(_problem, main))}</ol>')
+    else:
+        out.append("<p>None that matter.</p>" if minor else "<p>None.</p>")
+    if minor:
+        rows = [f for p in minor for f in p.findings]
+        out.append(
+            f"<details><summary>{len(rows)} minor point{'s' if len(rows) != 1 else ''}</summary>"
+            f"{_flat(rows)}</details>"
+        )
     if accepted:
         out.append(
             f"<details><summary>{len(accepted)} accepted in the baseline</summary>"
@@ -303,28 +307,14 @@ def _plugin(n: int, pr: PluginReport) -> str:
 
 
 def _summary(report: Report) -> str:
-    n = len(report.plugins)
-    if n == 0:
-        return "<p>No plugins were scanned.</p>"
-    counts = {
-        v: sum(1 for pr in report.plugins if pr.risk_assessment.verdict == v) for v in Verdict
-    }
-    parts = [
-        f"{counts[v]} {v.value}"
-        for v in (Verdict.DO_NOT_INSTALL, Verdict.CAUTION, Verdict.SAFE)
-        if counts[v]
-    ]
-    return f"<p>{n} plugin{'s' if n != 1 else ''}: {', '.join(parts)}.</p>"
+    return f"<p>{_e(tally(report))}.</p>" if report.plugins else "<p>No plugins were scanned.</p>"
 
 
 def _index(report: Report) -> str:
     if len(report.plugins) < 2:
         return ""
     rows = []
-    numbered = list(enumerate(report.plugins, start=1))
-    # Worst first: the index is where a reviewer decides what to read.
-    numbered.sort(key=lambda t: (-_RANK[t[1].risk_assessment.verdict], -t[1].risk_assessment.score))
-    for n, pr in numbered:
+    for n, pr in enumerate(by_risk(report), start=1):
         risk = pr.risk_assessment
         rows.append(
             f'<li><a href="#plugin-{n}">{_e(pr.plugin.name)}</a>'
@@ -341,7 +331,7 @@ def to_html(report: Report) -> str:
     if report.errors:
         items = "".join(f"<li>{_e(e, 600)}</li>" for e in report.errors)
         errors = f'<section><h3>Errors</h3><ul class="errors">{items}</ul></section>'
-    plugins = "".join(_plugin(n, pr) for n, pr in enumerate(report.plugins, start=1))
+    plugins = "".join(_plugin(n, pr) for n, pr in enumerate(by_risk(report), start=1))
     return (
         "<!DOCTYPE html>\n"
         '<html lang="en"><head>'

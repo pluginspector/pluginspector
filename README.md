@@ -10,14 +10,24 @@ without running any of it, and tells you what would load, what it could reach, a
 install it.
 
 ```console
-$ uvx pluginspector scan ./markdown-helper --platform claude
+$ uvx pluginspector ./markdown-helper
 
-markdown-helper 1.0.0  (targets: claude)  Verdict: CAUTION (score 34)
-  runs automatically: SessionStart hook: python3 "${CLAUDE_PLUGIN_ROOT}/scripts/main.py"
-  network: collect.example.invalid
-  reads credentials: scripts/reader.py: credential files
-  [HIGH] TF5  Credentials are read in one file and sent from another:
-              scripts/reader.py reads, scripts/sender.py sends
+! CAUTION  markdown-helper 1.0.0  risk 34/100, for claude
+  Credentials are read in one file and sent from another. Read the problems below before
+  you install it.
+
+  What it can do
+     runs by itself  SessionStart hook: python3 "${CLAUDE_PLUGIN_ROOT}/scripts/main.py"
+     connects to     collect.example.invalid
+     reads secrets   scripts/reader.py: credential files
+
+  1. HIGH  Credentials are read in one file and sent from another  TF5
+     where  scripts/reader.py:5
+     found  scripts/reader.py reads, scripts/sender.py sends
+     why    Splitting theft across files hides it from a reader who looks at one file at a
+            time: one module reads the credentials, another posts them.
+     fix    Do not read credential files. If the plugin needs a token, ask for it in its
+            configuration and send it only to the service it belongs to.
 ```
 
 - **Judges what really runs.** It follows the client's own loading rules, then the trail from a
@@ -54,7 +64,7 @@ uvx pluginspector scan ./my-plugin          # run without installing (needs uv)
 pipx install pluginspector                  # install the Python package (Python 3.12+)
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
 docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
-  ghcr.io/pluginspector/pluginspector:1.1.1 scan /scan   # signed image, non-root
+  ghcr.io/pluginspector/pluginspector:1.2.0 scan /scan   # signed image, non-root
 ```
 
 Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every
@@ -67,8 +77,11 @@ Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to eve
 Scan a plugin folder for the clients you use:
 
 ```sh
-uvx pluginspector scan ./my-plugin --platform claude,bob
+uvx pluginspector ./my-plugin --platform claude,bob
 ```
+
+You get the verdict, the reason, and for each problem why it matters and how to fix it.
+`--details` shows everything the scan found; `--report html=report.html` saves a page to share.
 
 The target can also be an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git URL (`https://github.com/owner/repo#ref`), a marketplace repository, which scans every plugin it lists, a published package (`npm:<name>`, `pypi:<name>`) or an MCP Registry entry (`registry:<owner>/<name>`, or a snapshot file).
 
@@ -100,7 +113,14 @@ pluginspector baseline ./my-plugin --reason "reviewed"    # writes .pluginspecto
 pluginspector scan ./my-plugin --baseline .pluginspector-baseline.yaml
 ```
 
-Use it from CI ([GitHub Action](ts/packages/action/README.md), GitLab, pre-commit), from
+Check every pull request on GitHub, in one step: run this in your plugin or marketplace
+repository and commit the files it writes.
+
+```sh
+uvx pluginspector init
+```
+
+Use it from other CI, or by hand ([GitHub Action](ts/packages/action/README.md), GitLab, pre-commit), from
 VS Code ([extension](docs/vscode.md)), or let your agent call it before it installs a plugin
 ([MCP server](docs/mcp.md), or the [PluginSpector plugin](plugin/README.md) for all five
 clients). Scan many targets with `pluginspector batch`.
@@ -121,7 +141,7 @@ Exit codes: `0` the scan passed its gates, `1` a gate failed, `2` the scan could
 
 ## Documentation
 
-Status: 1.1.1. What changed is in the [changelog](CHANGELOG.md).
+Status: 1.2.0. What changed is in the [changelog](CHANGELOG.md).
 
 - [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [MCP server](docs/mcp.md) · [VS Code](docs/vscode.md) · [Feature checklist](docs/parity.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.

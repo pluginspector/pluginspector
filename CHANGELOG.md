@@ -5,6 +5,27 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 1.2.0
+
+Easier to read and easier to set up. The checks and the scores are the same as in 1.1.1.
+
+- **Clear results.** The terminal, the pull request comment and the HTML page now start with the
+  verdict and its reason, then what the plugin can do, then each problem with where it is, why
+  it matters and how to fix it. Minor points are folded away; `--details` shows everything.
+- **`pluginspector ./my-plugin`** works without the word `scan`.
+- **`pluginspector init`** sets up GitHub in one step, for a plugin or for a marketplace.
+- **Pull request comment:** new and changed plugins first, unchanged and safe ones folded. A new
+  plugin is marked "new", no longer listed as an error. The title says if the check failed.
+- **The last line of a scan says whether the check passed**, and why not.
+- `--help` starts with examples, and groups the options.
+- JSON: plugins have a `change` field when scanned with `--previous`.
+
+**Behaviour changes**
+
+- The exit code now follows the verdict. A plugin with many weak signals could be rated CAUTION
+  and still fail, because its score was above 50. It now passes unless `--fail-on` says otherwise.
+- The terminal text and the Markdown layout changed. Scripts should read `--format json`.
+
 ## 1.1.1
 
 Security fixes for the GitHub Action, the marketplace recipe and the way skill frontmatter is

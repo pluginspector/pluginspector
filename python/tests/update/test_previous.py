@@ -76,7 +76,7 @@ def test_previous_mismatch(tmp_path: Path) -> None:
     r = cli("scan", str(UP1 / "positive"), "--previous", str(renamed), "--format", "json")
     assert "UP1" in rules_in(r.stdout)
 
-    # Two plugins now, one before: the new one gets no update findings and an error line.
+    # Two plugins now, one before: the new one is marked new and gets no update findings.
     both = tmp_path / "both"
     shutil.copytree(UP1 / "positive", both / "up-demo")
     shutil.copytree(FIX / "plugins" / "claude-basic", both / "claude-basic")
@@ -85,5 +85,9 @@ def test_previous_mismatch(tmp_path: Path) -> None:
         "--format", "json",
     )  # fmt: skip
     doc = json.loads(r.stdout)
-    assert "claude-basic: no matching plugin in the previous scan" in doc["errors"]
+    assert {p["plugin"]["name"]: p["change"] for p in doc["plugins"]} == {
+        "claude-basic": "new",
+        "up-demo": "changed",
+    }
+    assert doc["errors"] == []
     assert "UP1" in rules_in(r.stdout)

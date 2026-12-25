@@ -6,7 +6,8 @@ pluginspector [--version] [--help] COMMAND ...
 
 | Command | What it does |
 |---|---|
-| [`scan TARGET`](#scan) | Scan a plugin folder, file, archive, git URL or marketplace. |
+| [`scan TARGET`](#scan) | Scan a plugin folder, file, archive, git URL or marketplace. `pluginspector TARGET` does the same. |
+| [`init`](#init) | Set up GitHub so that every pull request is checked. |
 | [`diff OLD NEW`](#diff) | Report only what a new version adds compared with the approved one. |
 | [`batch LIST_FILE`](#batch) | Scan a list of targets, one report each; rerun to resume. |
 | [`baseline TARGET`](#baseline) | Accept a plugin's current findings, with a reason. |
@@ -33,6 +34,7 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | Option | Meaning |
 |---|---|
 | `--platform LIST` | Clients to judge the plugin for, comma-separated: `claude`, `bob`, `codex`, `copilot`, `gemini`, `portable`. Default: detected from the manifests the plugin ships, else `portable`. |
+| `--details` | Show everything the scan found, one line each, instead of the summary: minor, accepted and inert findings, the full capability card and what could not be read. |
 | `--format FMT` | Main output: `terminal` (default), `json`, `markdown`, `sarif`, `html`, `aibom`. |
 | `--output FILE` | Write the main output to a file instead of stdout. |
 | `--report FMT=PATH` | Also write a report in another format. Repeatable: `--report json=r.json --report sarif=r.sarif`. |
@@ -56,6 +58,18 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--no-llm` | Skip the LLM stage. This is the default; the flag is an error together with `--llm-provider`. |
 | `--previous TARGET_OR_REPORT` | The approved version: a JSON report saved earlier (`--format json` or `--report json=…`) or any target. Adds the update-risk rules UP1–UP5 and CX5 (new hooks, new network destinations, changed MCP servers, grown capabilities, content changed without a version bump, loosened tool policies) to the scan and re-scores. Plugins are matched by name; a single plugin on each side always matches. A JSON file that is not a `pluginspector-report/1` report is an error (exit 2). |
 | `--baseline FILE` | Findings accepted earlier with `pluginspector baseline`. They stay in the report (marked `baseline`, and as SARIF suppressions) but count for neither the score nor the exit code. Entries past their `expires` date are not applied and are listed in the report's `errors`. Only this path is read: a baseline file inside a scanned plugin is ignored. An unreadable or malformed file is an error (exit 2). |
+
+## init
+
+```text
+pluginspector init [--marketplace | --plugin] [FOLDER]
+```
+
+Writes the GitHub workflow for the repository in `FOLDER` (default: the current one) and says
+what to do next. A repository with a `marketplace.json` gets the
+[intake recipe](../examples/marketplace-intake/README.md): the scan and comment workflows, an
+empty baseline and a first approved report. Any other gets one workflow that scans the plugin
+and comments on pull requests. Files that exist are kept as they are.
 
 ## diff
 
@@ -147,10 +161,10 @@ The same content is in [docs/rules](rules/README.md).
 | Code | Meaning |
 |---|---|
 | `0` | The scan ran and every gate passed. |
-| `1` | A gate failed: a plugin scored above 50 (DO NOT INSTALL), has an active CRITICAL finding, or failed `--fail-on`, `--fail-on-incomplete` or `--min-coverage`. |
+| `1` | A gate failed: a plugin is rated DO NOT INSTALL, has an active CRITICAL finding, or failed `--fail-on`, `--fail-on-incomplete` or `--min-coverage`. |
 | `2` | The scan could not run: bad usage, target not found, no plugin found, clone failed. |
 
-The two built-in gates (score above 50, active CRITICAL) always apply, so a plain
+The two built-in gates (DO NOT INSTALL, active CRITICAL) always apply, so a plain
 `pluginspector scan` is already a usable CI check.
 
 ## Environment

@@ -1,0 +1,26 @@
+# Checks this plugin on every pull request and on main.
+# Written by `pluginspector init`; guide: https://pluginspector.github.io/pluginspector/ci/
+name: pluginspector
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # findings in the Security tab
+      pull-requests: write # the report as a comment
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pluginspector/pluginspector/ts/packages/action@v1.2.0
+        with:
+          fail-on: high

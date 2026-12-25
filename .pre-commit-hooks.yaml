@@ -1,7 +1,7 @@
 # pre-commit hook: scan the AI agent plugin in this repository before each commit.
 #   repos:
 #     - repo: https://github.com/pluginspector/pluginspector
-#       rev: v1.1.1
+#       rev: v1.2.0
 #       hooks:
 #         - id: pluginspector
 #           args: [".", "--platform", "claude,codex", "--fail-on", "high"]

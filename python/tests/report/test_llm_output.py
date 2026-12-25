@@ -36,7 +36,7 @@ def report() -> object:
 def test_llm_text_sanitized() -> None:
     r = report()
     buf = StringIO()
-    render_terminal(r, Console(file=buf, color_system=None, width=200))  # type: ignore[arg-type]
+    render_terminal(r, Console(file=buf, color_system=None, width=200), details=True)  # type: ignore[arg-type]
     term = buf.getvalue()
     assert "\x1b" not in term
     assert "LLM review (ollama, m): 1 confirmed, 1 disputed" in term

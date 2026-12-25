@@ -90,7 +90,7 @@ async function scanner(inputs: Inputs, deps: Deps): Promise<[string, string[]]> 
   return [process.execPath, [join(root, bin)]];
 }
 
-export async function run(env: Env, deps: Deps, actionVersion = "1.1.1"): Promise<number> {
+export async function run(env: Env, deps: Deps, actionVersion = "1.2.0"): Promise<number> {
   const fail = (err: unknown): number => {
     deps.log(`::error::${err instanceof Error ? err.message : String(err)}`);
     return 2;

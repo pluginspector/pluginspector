@@ -26,7 +26,8 @@ def run(*args: str) -> Any:
 def test_clean_fixture_exits_0() -> None:
     r = run(str(CLEAN))
     assert r.exit_code == 0, r.output
-    assert "Verdict: SAFE" in r.stdout
+    assert "SAFE  claude-basic 1.0.0" in r.stdout
+    assert r.stdout.count("Check passed (exit 0)") == 1
 
 
 def test_mf2_fixture_exits_1_and_json() -> None:
@@ -53,7 +54,7 @@ def test_report_option_writes_file(tmp_path: Path) -> None:
     r = run(str(CLEAN), "--report", f"json={out}")
     assert r.exit_code == 0
     jsonschema.validate(json.loads(out.read_text()), export_report_schema())
-    assert "Verdict:" in r.stdout
+    assert "Check passed" in r.stdout
 
 
 def test_output_option(tmp_path: Path) -> None:

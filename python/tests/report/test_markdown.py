@@ -1,5 +1,4 @@
 import os
-import re
 from pathlib import Path
 
 from click.testing import CliRunner
@@ -34,11 +33,9 @@ def test_markdown_structure() -> None:
     report = scan_target(str(FIXTURES / "claude-basic"), ScanOptions())
     md = to_markdown(report)
     pr = report.plugins[0]
-    assert f"## {pr.plugin.name} {pr.plugin.version}" in md
-    assert re.search(
-        r"\*\*Verdict: (SAFE|CAUTION|DO NOT INSTALL)\*\* · score \d+/100 · targets: ", md
-    )
-    assert "### What it can do" in md and "### Findings" in md
+    assert md.startswith("# ✅ PluginSpector: check passed\n")
+    assert f"## ✅ {pr.plugin.name} {pr.plugin.version}: SAFE" in md
+    assert "**Nothing dangerous found.**" in md and "**What it can do**" in md
 
 
 def test_markdown_escapes_html() -> None:
