@@ -12,8 +12,12 @@ Pin the version you run, so a new rule never fails a build by surprise:
 Run this in your plugin or marketplace repository, then commit the files it writes:
 
 ```sh
-uvx pluginspector init
+uvx pluginspector init                 # GitHub
+uvx pluginspector init --ci gitlab     # GitLab
+uvx pluginspector init --ci pre-commit # before each commit
 ```
+
+`pluginspector setup` asks the same step by step, with the choices explained.
 
 A plugin gets one workflow that scans it on every pull request. A marketplace gets the
 [intake recipe](../examples/marketplace-intake/README.md), which scans every submission against

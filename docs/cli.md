@@ -7,7 +7,8 @@ pluginspector [--version] [--help] COMMAND ...
 | Command | What it does |
 |---|---|
 | [`scan TARGET`](#scan) | Scan a plugin folder, file, archive, git URL or marketplace. `pluginspector TARGET` does the same. |
-| [`init`](#init) | Set up GitHub so that every pull request is checked. |
+| [`setup`](#setup) | Choose what to turn on, step by step. Shows what each thing needs. |
+| [`init`](#init) | Check every change automatically, on GitHub, GitLab or before each commit. |
 | [`diff OLD NEW`](#diff) | Report only what a new version adds compared with the approved one. |
 | [`batch LIST_FILE`](#batch) | Scan a list of targets, one report each; rerun to resume. |
 | [`baseline TARGET`](#baseline) | Accept a plugin's current findings, with a reason. |
@@ -59,10 +60,55 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--previous TARGET_OR_REPORT` | The approved version: a JSON report saved earlier (`--format json` or `--report json=…`) or any target. Adds the update-risk rules UP1–UP5 and CX5 (new hooks, new network destinations, changed MCP servers, grown capabilities, content changed without a version bump, loosened tool policies) to the scan and re-scores. Plugins are matched by name; a single plugin on each side always matches. A JSON file that is not a `pluginspector-report/1` report is an error (exit 2). |
 | `--baseline FILE` | Findings accepted earlier with `pluginspector baseline`. They stay in the report (marked `baseline`, and as SARIF suppressions) but count for neither the score nor the exit code. Entries past their `expires` date are not applied and are listed in the report's `errors`. Only this path is read: a baseline file inside a scanned plugin is ignored. An unreadable or malformed file is an error (exit 2). |
 
+## setup
+
+```text
+pluginspector setup [--list] [--reset] [FOLDER]
+```
+
+Asks eight short questions and explains each answer: which AI clients you use, when a scan
+should fail, known vulnerabilities (online or offline), an AI review, how much to show, checking
+the repository in `FOLDER` (default: the current one) automatically, and letting your AI
+assistant scan plugins. `pluginspector --setup` does the same.
+
+| Option | Meaning |
+|---|---|
+| `--list` | Only print everything you can use: whether it is on, ready or needs something first, what it needs, what it sends, and the command. Also printed when there is no terminal to ask in. |
+| `--reset` | Delete the saved choices. |
+
+Nothing is written before the last question. Setup installs nothing, runs no other program and
+contacts no server; to see what is there it looks for programs on your `PATH`, for variables that
+are set (their values are never shown) and for Ollama on this computer.
+
+### Saved choices
+
+Your answers become the defaults of `scan`, for you only. They are in
+`~/.config/pluginspector/settings.yaml` (`$XDG_CONFIG_HOME` and, on Windows, `%APPDATA%` are
+respected):
+
+```yaml
+platform: claude,bob
+fail-on: high
+online: true
+```
+
+The settings are `platform`, `fail-on`, `fail-on-incomplete`, `details`, `online`, `osv-db` and
+`inspect-dependencies`. Good to know:
+
+- A scan that uses them says so on stderr: `Using your settings: --platform claude,bob …`.
+- A value you type wins. To scan once without them: `pluginspector --no-settings ./my-plugin`.
+  `PLUGINSPECTOR_NO_SETTINGS=1` turns them off everywhere.
+- The GitHub Action, the GitLab and pre-commit templates and the VS Code extension ignore them,
+  so a pipeline gives everyone the same result. Other commands (`diff`, `batch`, `inventory`, …)
+  do not use them.
+- A settings file inside a scanned plugin is never read.
+- The [AI review](llm.md) cannot be saved: it sends plugin text away, so you ask for it each time.
+
 ## init
 
 ```text
-pluginspector init [--marketplace | --plugin] [FOLDER]
+pluginspector init [--marketplace | --plugin] [--ci github|gitlab|pre-commit]
+                   [--fail-on SEVERITY] [--online] [FOLDER]
 ```
 
 Writes the GitHub workflow for the repository in `FOLDER` (default: the current one) and says
@@ -70,6 +116,11 @@ what to do next. A repository with a `marketplace.json` gets the
 [intake recipe](../examples/marketplace-intake/README.md): the scan and comment workflows, an
 empty baseline and a first approved report. Any other gets one workflow that scans the plugin
 and comments on pull requests. Files that exist are kept as they are.
+
+`--ci gitlab` writes `.gitlab-ci.yml` and `--ci pre-commit` writes `.pre-commit-config.yaml`
+instead; if you have that file already, the lines to add are printed. `--fail-on` sets the
+severity that fails the check (default `high`). `--online` also looks up known vulnerabilities
+there, which sends package names and versions, private ones included, to OSV.dev.
 
 ## diff
 

@@ -26,7 +26,9 @@ let problems: Problem[] = [];
 
 function run(bin: string, args: string[], cwd: string): Promise<{ code: number; stdout: string; stderr: string; missing: boolean }> {
   return new Promise((done) => {
-    execFile(bin, args, { cwd, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
+    // The extension has its own settings; the defaults of `pluginspector setup` are for the terminal.
+    const env = { ...process.env, PLUGINSPECTOR_NO_SETTINGS: "1" };
+    execFile(bin, args, { cwd, env, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
       const e = err as (NodeJS.ErrnoException & { code?: number | string }) | null;
       done({
         code: e ? (typeof e.code === "number" ? e.code : 2) : 0,

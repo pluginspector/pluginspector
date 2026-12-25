@@ -120,6 +120,13 @@ repository and commit the files it writes.
 uvx pluginspector init
 ```
 
+Not sure what to turn on? This lists everything you can use and what each needs, then sets up what
+you choose, step by step:
+
+```sh
+uvx pluginspector setup
+```
+
 Use it from other CI, or by hand ([GitHub Action](ts/packages/action/README.md), GitLab, pre-commit), from
 VS Code ([extension](docs/vscode.md)), or let your agent call it before it installs a plugin
 ([MCP server](docs/mcp.md), or the [PluginSpector plugin](plugin/README.md) for all five

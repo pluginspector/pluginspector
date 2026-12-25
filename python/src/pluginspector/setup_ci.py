@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from pluginspector import __version__
 from pluginspector._paths import shared_dir
 from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.models import Report
@@ -19,13 +20,46 @@ MARKETPLACES = (
 )
 BASELINE = ".pluginspector-baseline.yaml"
 APPROVED = "approved/pluginspector.json"
+SYSTEMS = ("github", "gitlab", "pre-commit")
+_GITLAB = """\
+include:
+  - remote: https://raw.githubusercontent.com/pluginspector/pluginspector/v{version}/ci/gitlab/pluginspector.gitlab-ci.yml
+
+pluginspector:
+  variables:
+    PLUGINSPECTOR_ARGS: "{args}"
+"""  # noqa: E501
+_PRE_COMMIT = """\
+repos:
+  - repo: https://github.com/pluginspector/pluginspector
+    rev: v{version}
+    hooks:
+      - id: pluginspector
+        args: [{args}]
+"""
+
+
+@dataclass(frozen=True)
+class Choices:
+    fail_on: str = "high"
+    online: bool = False
+    fail_on_incomplete: bool | None = None  # None: as the template has it
+
+    def options(self) -> list[str]:
+        out = ["--fail-on", self.fail_on]
+        if self.fail_on_incomplete:
+            out.append("--fail-on-incomplete")
+        return [*out, "--online"] if self.online else out
 
 
 @dataclass
 class Setup:
     marketplace: bool
+    system: str = "github"
     written: list[str] = field(default_factory=list)
     kept: list[str] = field(default_factory=list)
+    # For a file that is there already and often holds other jobs: what to add to it by hand.
+    add: dict[str, str] = field(default_factory=dict)
     approved: Report | None = None
 
 
@@ -33,24 +67,62 @@ def is_marketplace(root: Path) -> bool:
     return any((root / m).is_file() for m in MARKETPLACES)
 
 
-def set_up(root: Path, marketplace: bool | None = None) -> Setup:
-    """The workflow for a plugin, or the intake workflows and first approval for a marketplace."""
-    done = Setup(is_marketplace(root) if marketplace is None else marketplace)
+def _workflow(name: str, choices: Choices) -> str:
+    """A template of shared/ci with the choices filled in."""
+    text = (shared_dir() / "ci" / name).read_text(encoding="utf-8")
+    line = "          fail-on: high\n"
+    if line not in text:
+        return text
+    new = f"          fail-on: {choices.fail_on}\n"
+    strict = "          fail-on-incomplete: true\n"
+    if choices.fail_on_incomplete is False:
+        text = text.replace(strict, "")
+    elif choices.fail_on_incomplete and strict not in text:
+        new += strict
+    if choices.online:
+        new += "          args: --online # known vulnerabilities, from OSV.dev\n"
+    return text.replace(line, new)
 
-    def write(rel: str, text: str) -> None:
+
+def set_up(
+    root: Path,
+    marketplace: bool | None = None,
+    system: str = "github",
+    choices: Choices | None = None,
+) -> Setup:
+    """The workflow for a plugin, or the intake workflows and first approval for a marketplace."""
+    choices = choices or Choices()
+    done = Setup(is_marketplace(root) if marketplace is None else marketplace, system)
+
+    def write(rel: str, text: str) -> bool:
         path = root / rel
         if path.exists() or path.is_symlink():
             done.kept.append(rel)
-            return
+            return False
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
         done.written.append(rel)
+        return True
 
-    def template(name: str) -> str:
-        return (shared_dir() / "ci" / name).read_text(encoding="utf-8")
+    if system != "github":
+        options = choices.options()
+        if system == "gitlab":
+            rel, text = (
+                ".gitlab-ci.yml",
+                _GITLAB.format(version=__version__, args=" ".join(options)),
+            )
+        else:
+            args = ", ".join(f'"{o}"' for o in [".", *options])
+            rel, text = (
+                ".pre-commit-config.yaml",
+                _PRE_COMMIT.format(version=__version__, args=args),
+            )
+        if not write(rel, text):
+            done.add[rel] = text
+        return done
 
     if not done.marketplace:
-        write(f"{WORKFLOWS}/pluginspector.yml", template("plugin.yml"))
+        write(f"{WORKFLOWS}/pluginspector.yml", _workflow("plugin.yml", choices))
         return done
     if not (root / APPROVED).exists():  # before anything is written, so it is not in the scan
         done.approved = scan_target(str(root), ScanOptions())
@@ -59,6 +131,6 @@ def set_up(root: Path, marketplace: bool | None = None) -> Setup:
     else:
         done.kept.append(APPROVED)
     write(BASELINE, "version: 1\nentries: []\n")
-    write(f"{WORKFLOWS}/pluginspector-intake.yml", template("marketplace-intake.yml"))
-    write(f"{WORKFLOWS}/pluginspector-comment.yml", template("marketplace-comment.yml"))
+    write(f"{WORKFLOWS}/pluginspector-intake.yml", _workflow("marketplace-intake.yml", choices))
+    write(f"{WORKFLOWS}/pluginspector-comment.yml", _workflow("marketplace-comment.yml", choices))
     return done

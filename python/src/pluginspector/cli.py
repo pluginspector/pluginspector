@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import shutil
 import sys
 import textwrap
@@ -14,21 +15,30 @@ from typing import Any
 import click
 from rich.console import Console
 
-from pluginspector import __version__
+from pluginspector import __version__, guide
 from pluginspector.engine import ScanOptions, scan_target
 from pluginspector.exit import EXIT_ERROR, Gates, exit_code
+from pluginspector.features import Machine
 from pluginspector.ingest.errors import IngestError
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.llm.config import options_from_cli
 from pluginspector.models import Platform, Report, Severity
 from pluginspector.report.aibom import to_aibom
-from pluginspector.report.explain import tally
 from pluginspector.report.html import to_html
 from pluginspector.report.json_report import to_json
 from pluginspector.report.markdown import to_markdown
 from pluginspector.report.sanitize import clean
 from pluginspector.report.sarif import to_sarif
 from pluginspector.report.terminal import render_terminal
+from pluginspector.settings import (
+    OFF,
+    SettingsError,
+    as_defaults,
+    as_options,
+    load_settings,
+    settings_path,
+)
+from pluginspector.setup_ci import SYSTEMS, Choices, set_up
 
 FORMATS = ("terminal", "json", "markdown", "sarif", "html", "aibom")
 _TEXT_FORMATS = {
@@ -186,6 +196,7 @@ class _Main(click.Group):
             ("pluginspector ./my-plugin", "scan a folder"),
             ("pluginspector https://github.com/owner/repo", "scan a repository"),
             ("pluginspector inventory", "scan what is already installed"),
+            ("pluginspector setup", "choose what to turn on, step by step"),
             ("pluginspector init", "check every pull request on GitHub"),
         )
 
@@ -232,12 +243,47 @@ class _Scan(click.Command):
 
 @click.group(cls=_Main)
 @click.version_option(__version__, prog_name="pluginspector", message="%(prog)s %(version)s")
-def main() -> None:
+@click.option(
+    "--setup",
+    is_flag=True,
+    is_eager=True,
+    expose_value=False,
+    callback=lambda ctx, param, value: _setup_option(ctx, value),
+    help="Same as the setup command: choose what to turn on.",
+)
+@click.option(
+    "--no-settings",
+    is_flag=True,
+    envvar=OFF,
+    help="Ignore the choices saved by setup.",
+)
+@click.pass_context
+def main(ctx: click.Context, no_settings: bool) -> None:
     """Know what an AI agent plugin will do before you install it."""
     # An old Windows console or a pipe may not have every sign: show "?" rather than crash.
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper) and stream.errors == "strict":
             stream.reconfigure(errors="replace")
+    if os.environ.get("NO_COLOR"):
+        ctx.color = False
+    if ctx.invoked_subcommand == "scan" and not no_settings:
+        try:
+            saved = load_settings()
+        except SettingsError as exc:
+            fail(f"{exc}. Fix it, or start again with `pluginspector setup --reset`")
+            return
+        if saved:
+            ctx.default_map = {"scan": as_defaults(saved)}
+            # On stderr, in every format: a scan must not differ from another without saying so.
+            click.echo(
+                f"Using your settings: {as_options(saved)} (see: pluginspector setup)", err=True
+            )
+
+
+def _setup_option(ctx: click.Context, value: bool) -> None:
+    if value and not ctx.resilient_parsing:
+        ctx.invoke(setup)
+        ctx.exit()
 
 
 @main.command(cls=_Scan)
@@ -391,12 +437,30 @@ def scan(
     default=None,
     help="What the repository holds. Default: a marketplace if it has a marketplace.json.",
 )
-def init(folder: Path, marketplace: bool | None) -> None:
-    """Set up GitHub so that every pull request is checked."""
-    from pluginspector.setup_ci import set_up
-
+@click.option(
+    "--ci",
+    "system",
+    type=click.Choice(SYSTEMS),
+    default="github",
+    show_default=True,
+    help="Where the check runs.",
+)
+@click.option(
+    "--fail-on",
+    type=click.Choice([s.value for s in Severity]),
+    default="high",
+    show_default=True,
+    help="Fail the check from this severity.",
+)
+@click.option(
+    "--online",
+    is_flag=True,
+    help="Look up known vulnerabilities there (sends package names and versions to OSV.dev).",
+)
+def init(folder: Path, marketplace: bool | None, system: str, fail_on: str, online: bool) -> None:
+    """Check every change automatically: writes the files for GitHub, GitLab or pre-commit."""
     try:
-        done = set_up(folder, marketplace)
+        done = set_up(folder, marketplace, system, Choices(fail_on=fail_on, online=online))
     except IngestError as exc:
         fail(str(exc))
         return
@@ -406,19 +470,36 @@ def init(folder: Path, marketplace: bool | None) -> None:
         click.echo(f"  wrote  {rel}")
     for rel in done.kept:
         click.echo(f"  kept   {rel} (already there)")
-    click.echo("\nNext:")
-    if done.approved is not None:
-        click.echo(
-            f"  1. This approves what is here now ({tally(done.approved)}).\n"
-            "     Read what `pluginspector .` says before you commit it."
-        )
-        click.echo("  2. Commit these files to your main branch.")
-        click.echo(
-            "  3. Make the `intake` check required for merging, and\n"
-            "     require a review for changes to .github/."
-        )
-    else:
-        click.echo("  1. Commit these files. The next pull request gets a report.")
+    click.echo()
+    guide.print_next(guide.pipeline_next(done))
+
+
+@main.command()
+@click.argument(
+    "folder", type=click.Path(exists=True, file_okay=False, path_type=Path), default=Path(".")
+)
+@click.option("--list", "show", is_flag=True, help="Only list what you can use and what it needs.")
+@click.option("--reset", is_flag=True, help="Forget your saved choices.")
+def setup(folder: Path, show: bool, reset: bool) -> None:
+    """Choose what to turn on, step by step. Shows what each thing needs."""
+    path = settings_path()
+    if reset:
+        found = path.exists()
+        path.unlink(missing_ok=True)
+        click.echo(f"Removed {path}" if found else "There were no saved choices.")
+        return
+    try:
+        saved = load_settings()
+    except SettingsError as exc:
+        fail(f"{exc}. Fix it, or start again with `pluginspector setup --reset`")
+        return
+    machine = Machine(settings=saved)
+    if show or not guide.interactive():
+        guide.show_list(machine)
+        if not show:
+            click.echo("\nTo choose step by step, run `pluginspector setup` in a terminal.")
+        return
+    guide.run_guide(machine, folder)
 
 
 @main.command()

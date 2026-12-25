@@ -175,7 +175,9 @@ if (invokedDirectly()) {
         log: (line) => process.stdout.write(`${line}\n`),
         tempDir: () => mkdtempSync(join(process.env.RUNNER_TEMP ?? tmpdir(), "pluginspector-")),
         spawn: (cmd, args, cwd) => new Promise((done) => {
-            const child = nodeSpawn(cmd, args, { stdio: "inherit", cwd });
+            // The workflow decides, not the defaults of whoever set up a self-hosted runner.
+            const env = { ...process.env, PLUGINSPECTOR_NO_SETTINGS: "1" };
+            const child = nodeSpawn(cmd, args, { stdio: "inherit", cwd, env });
             child.on("error", (err) => {
                 process.stdout.write(`::error::could not start ${cmd}: ${err.message}\n`);
                 done(127);

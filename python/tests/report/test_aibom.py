@@ -239,6 +239,9 @@ def _iri_valid(url: str) -> bool:
         'https://x.invalid/"q"',
         "https://x.invalid/a b",
         "no-scheme/path",
+        "https://@@",
+        "https://x.invalid/##",
+        "https://a@b@x.invalid/",
     ],
 )
 def test_url_refuses_what_the_schema_refuses(url: str) -> None:

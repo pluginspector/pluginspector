@@ -8,7 +8,7 @@
 - id: pluginspector
   name: PluginSpector
   description: Scan the AI agent plugin in this repository (hooks, MCP servers, skills, commands).
-  entry: pluginspector scan
+  entry: pluginspector --no-settings scan # the same result for everyone in the team
   language: python
   args: [".", "--fail-on", "high"]
   pass_filenames: false

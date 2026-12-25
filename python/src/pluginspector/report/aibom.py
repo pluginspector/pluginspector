@@ -69,6 +69,8 @@ def _url(value: str | None) -> str | None:
         return None
     if not _SCHEME.fullmatch(parts.scheme):
         return None
+    if parts.netloc.count("@") > 1 or value.count("#") > 1:
+        return None
     return value
 
 

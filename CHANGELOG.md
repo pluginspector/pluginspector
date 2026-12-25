@@ -22,12 +22,19 @@ listed under 1.1.1, which was not released on its own. **If you use 1.1.0, pleas
   verdict and its reason, then what the plugin can do, then each problem with where it is, why
   it matters and how to fix it. Minor points are folded away; `--details` shows everything.
 - **`pluginspector ./my-plugin`** works without the word `scan`.
-- **`pluginspector init`** sets up GitHub in one step, for a plugin or for a marketplace.
+- **`pluginspector setup`** guides you through everything you can turn on: what it does, what it
+  needs, whether your computer has it, and what it sends. `setup --list` prints it all. Your
+  choices become the defaults of your own scans (`--no-settings` skips them). It never turns on
+  the AI review, which sends plugin text away.
+- **`pluginspector init`** sets up GitHub in one step, for a plugin or for a marketplace, and
+  GitLab or pre-commit with `--ci`.
 - **Pull request comment:** new and changed plugins first, unchanged and safe ones folded. A new
   plugin is marked "new", no longer listed as an error. The title says if the check failed.
 - **The last line of a scan says whether the check passed**, and why not.
 - `--help` starts with examples, and groups the options.
 - JSON: plugins have a `change` field when scanned with `--previous`.
+- Fixed: a malformed web address in a plugin (`https://a@b@host`, two `#`) could make the CycloneDX
+  parts list invalid.
 
 **Behaviour changes**
 

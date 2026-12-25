@@ -16,6 +16,7 @@ pluginspector:
     PLUGINSPECTOR_VERSION: "1.2.0"
     PLUGINSPECTOR_TARGET: "."
     PLUGINSPECTOR_ARGS: "--fail-on high"
+    PLUGINSPECTOR_NO_SETTINGS: "1" # the pipeline decides, not a person's saved defaults
   script:
     - pip install --quiet --disable-pip-version-check "pluginspector==${PLUGINSPECTOR_VERSION}"
     - pluginspector scan "${PLUGINSPECTOR_TARGET}" ${PLUGINSPECTOR_ARGS} --format markdown --output pluginspector.md --report json=pluginspector.json --report sarif=pluginspector.sarif

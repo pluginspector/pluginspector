@@ -49,6 +49,17 @@ cosign verify ghcr.io/pluginspector/pluginspector:1.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
+## Choose what to turn on
+
+Everything works without setup. To see all you can use, what each needs and what is already there:
+
+```sh
+pluginspector setup --list
+```
+
+`pluginspector setup` then asks, step by step, and saves your choices as the defaults of your
+scans. [Details](cli.md#setup).
+
 ## Scan a plugin
 
 Point it at a plugin folder and name the clients you use (the word `scan` is optional):
