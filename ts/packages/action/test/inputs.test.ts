@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
-import { buildArgs, command, readInputs } from "../src/inputs.js";
+import { buildArgs, installArgs, readInputs } from "../src/inputs.js";
 
 const FILES = { sarif: "out.sarif", json: "out.json", markdown: "out.md" };
 
@@ -53,10 +53,9 @@ test("invalid inputs are rejected", () => {
   assert.throws(() => readInputs({ INPUT_VERSION: "latest; rm -rf /" }, "0.3.0"), /version/);
 });
 
-test("command uses the binary input, else a pinned npx launcher", () => {
-  const i = readInputs({}, "0.3.0");
-  assert.deepEqual(command(i, "linux"), ["npx", ["--yes", "pluginspector@0.3.0"]]);
-  const b = readInputs({ INPUT_BINARY: "/opt/pluginspector" }, "0.3.0");
-  assert.deepEqual(command(b, "win32"), ["/opt/pluginspector", []]);
-  assert.throws(() => command(i, "win32"), /binary/);
+test("the launcher is installed at an exact version, without running package scripts", () => {
+  const args = installArgs("0.3.0");
+  assert.equal(args[0], "install");
+  assert.ok(args.includes("--ignore-scripts"));
+  assert.equal(args.at(-1), "pluginspector@0.3.0");
 });

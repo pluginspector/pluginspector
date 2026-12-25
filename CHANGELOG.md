@@ -5,6 +5,24 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 1.1.1
+
+Security fixes for the GitHub Action and the marketplace recipe. **If you gate pull requests
+from forks, update to this version.** The scanner and its verdicts are unchanged.
+
+- **A submitter could approve their own plugin.** The accepted findings (`baseline`) and the
+  approved report (`previous`) were read from the pull request. For forks they now come from
+  the base branch; if that cannot be read, the step fails.
+- **A submitter could replace the scanner.** The Action ran `npx` inside the checkout, which
+  obeys the `node_modules` and `.npmrc` found there. It now installs the pinned version in an
+  empty folder.
+- A report committed to the pull request could be shown as ours when the scan failed.
+- The Action could write its report into somebody else's comment, which its author could then
+  edit. It now only updates its own.
+- Names from a plugin can no longer @mention people through the comment.
+- **Comments on pull requests from forks:** new `comment-from` input and a second workflow in
+  the marketplace recipe. A pull request that edits `.github/` is marked "Not verified".
+
 ## 1.1.0
 
 We wrote 101 attack plugins meant to get past the scanner. 1.0.0 rated 83 of them SAFE. This

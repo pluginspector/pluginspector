@@ -54,7 +54,7 @@ uvx pluginspector scan ./my-plugin          # run without installing (needs uv)
 pipx install pluginspector                  # install the Python package (Python 3.12+)
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
 docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
-  ghcr.io/pluginspector/pluginspector:1.1.0 scan /scan   # signed image, non-root
+  ghcr.io/pluginspector/pluginspector:1.1.1 scan /scan   # signed image, non-root
 ```
 
 Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every
@@ -121,7 +121,7 @@ Exit codes: `0` the scan passed its gates, `1` a gate failed, `2` the scan could
 
 ## Documentation
 
-Status: 1.1.0. What changed is in the [changelog](CHANGELOG.md).
+Status: 1.1.1. What changed is in the [changelog](CHANGELOG.md).
 
 - [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [MCP server](docs/mcp.md) · [VS Code](docs/vscode.md) · [Feature checklist](docs/parity.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.

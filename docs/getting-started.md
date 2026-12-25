@@ -10,7 +10,7 @@ Any one of these gives you the `pluginspector` command:
 | Install the Python package | `pipx install pluginspector` | Python 3.12+ |
 | Run through npm | `npx pluginspector …` | Node 18+ |
 | Standalone binary | download from the [releases page](https://github.com/pluginspector/pluginspector/releases) | nothing |
-| Container image | `docker run … ghcr.io/pluginspector/pluginspector:1.1.0 …` | Docker or Podman |
+| Container image | `docker run … ghcr.io/pluginspector/pluginspector:1.1.1 …` | Docker or Podman |
 
 The npm package is a small launcher. On first run it downloads the standalone binary for
 your platform from the matching GitHub release, checks its SHA-256, caches it under
@@ -22,8 +22,8 @@ Binaries exist for Linux (x64, arm64) and Windows (x64); on macOS, use `uvx` or 
 Each comes with a `.sha256` file and a Sigstore bundle. To check a download by hand:
 
 ```sh
-sha256sum -c pluginspector-1.1.0-linux-x64.sha256
-gh attestation verify pluginspector-1.1.0-linux-x64 --repo pluginspector/pluginspector
+sha256sum -c pluginspector-1.1.1-linux-x64.sha256
+gh attestation verify pluginspector-1.1.1-linux-x64 --repo pluginspector/pluginspector
 ```
 
 ### Container image
@@ -33,7 +33,7 @@ no writable root. Mount the plugin read-only:
 
 ```sh
 docker run --rm --read-only --network none --tmpfs /tmp \
-  -v "$PWD/my-plugin:/scan:ro" ghcr.io/pluginspector/pluginspector:1.1.0 scan /scan
+  -v "$PWD/my-plugin:/scan:ro" ghcr.io/pluginspector/pluginspector:1.1.1 scan /scan
 ```
 
 `--network none` is right for every static scan. Leave it out only for
@@ -44,7 +44,7 @@ or your model. Reports written with `--report` need a writable mount, such as
 (keyless) and carries an SBOM and build provenance:
 
 ```sh
-cosign verify ghcr.io/pluginspector/pluginspector:1.1.0 \
+cosign verify ghcr.io/pluginspector/pluginspector:1.1.1 \
   --certificate-identity-regexp '^https://github.com/pluginspector/pluginspector/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

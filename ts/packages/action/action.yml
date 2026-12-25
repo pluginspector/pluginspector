@@ -18,19 +18,19 @@ inputs:
     description: Fail when part of the plugin could not be analyzed.
     default: "false"
   baseline:
-    description: Baseline file of accepted findings (from `pluginspector baseline`).
+    description: "Baseline file of accepted findings (from `pluginspector baseline`). On a pull request from a fork it is read from the base branch."
     default: ""
   previous:
-    description: The approved version (saved JSON report or any target); adds the update-risk rules.
+    description: "The approved version (saved JSON report or any target); adds the update-risk rules. On a pull request from a fork a report file is read from the base branch."
     default: ""
   args:
     description: More `pluginspector scan` options, separated by spaces (e.g. "--recursive --jobs 4").
     default: ""
   version:
-    description: PluginSpector version to run through `npx pluginspector@<version>`. Default the action's own version.
+    description: PluginSpector version to install from npm. Default the action's own version.
     default: ""
   binary:
-    description: Path to a pluginspector executable to use instead of npx (required on Windows runners).
+    description: Path to a pluginspector executable to use instead of the npm package (required on Windows runners).
     default: ""
   sarif:
     description: Where to write the SARIF report.
@@ -41,6 +41,9 @@ inputs:
   comment:
     description: "Create or update one comment on the pull request (needs `pull-requests: write`)."
     default: "true"
+  comment-from:
+    description: "Scan nothing: post this saved Markdown report instead. For a workflow_run workflow, which can comment on pull requests from forks (needs `pull-requests: write`)."
+    default: ""
   token:
     description: Token for the code scanning upload and the comment.
     default: ${{ github.token }}

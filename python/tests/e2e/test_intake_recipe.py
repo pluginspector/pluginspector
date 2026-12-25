@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import yaml
 from click.testing import CliRunner
 
 from pluginspector.cli import main
@@ -55,3 +56,35 @@ def test_workflow_uses_the_gate() -> None:
         "previous: approved/pluginspector.json",
     ):
         assert needle in text
+
+
+def test_the_comment_workflow_never_touches_the_submission() -> None:
+    """It holds a write token, so it may only read the report the scan saved."""
+    recipe = SAMPLE.parent
+    scan = yaml.safe_load((recipe / "workflow.yml").read_text())
+    comment = yaml.safe_load((recipe / "comment.yml").read_text())
+    on = comment[True]  # YAML 1.1 reads the key `on` as true
+    assert on == {"workflow_run": {"workflows": [scan["name"]], "types": ["completed"]}}
+    assert comment["permissions"] == {}
+    (job,) = comment["jobs"].values()
+    assert job["permissions"] == {"actions": "read", "pull-requests": "write"}
+    assert not any("run" in step for step in job["steps"])
+    used = [step["uses"].split("@")[0] for step in job["steps"]]
+    assert used == ["actions/download-artifact", "pluginspector/pluginspector/ts/packages/action"]
+
+    # The scan runs the submitter's branch: it saves the report and cannot write to the PR.
+    (gate,) = scan["jobs"].values()
+    assert "pull-requests" not in gate["permissions"]
+    saved = gate["steps"][-1]["with"]
+    fetched = job["steps"][0]["with"]
+    assert saved["name"] == fetched["name"]
+    assert "pluginspector.md" in saved["path"].split()
+    assert job["steps"][1]["with"] == {"comment-from": f"{fetched['path']}/pluginspector.md"}
+
+
+def test_the_empty_baseline_of_the_setup_steps_works(tmp_path: Path) -> None:
+    empty = "version: 1\nentries: []\n"
+    assert empty.encode("unicode_escape").decode() in (SAMPLE.parent / "README.md").read_text()
+    baseline = tmp_path / "baseline.yaml"
+    baseline.write_text(empty)
+    assert cli("scan", str(SAMPLE / "v1"), *GATE, "--baseline", str(baseline)).exit_code == 0

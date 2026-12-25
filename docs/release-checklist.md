@@ -22,8 +22,8 @@ channel (environments, tokens, the tap, the marketplace publishers) is in
 ## Tag
 
 ```sh
-git tag -s v1.1.0 -m "PluginSpector 1.1.0"
-git push origin main v1.1.0
+git tag -s v1.1.1 -m "PluginSpector 1.1.1"
+git push origin main v1.1.1
 ```
 
 The tag starts `release.yml` (every channel), which starts `pages.yml` (the docs site).
@@ -38,25 +38,25 @@ succeeds without publishing.
 
 | Channel | Check |
 |---|---|
-| PyPI | `uvx pluginspector@1.1.0 --version` |
-| npm | `npx pluginspector@1.1.0 --version` (downloads and verifies the binary) |
-| GHCR | `docker run --rm ghcr.io/pluginspector/pluginspector:1.1.0 --version`, then `cosign verify ghcr.io/pluginspector/pluginspector:1.1.0 --certificate-identity-regexp '^https://github.com/pluginspector/pluginspector/' --certificate-oidc-issuer https://token.actions.githubusercontent.com` |
+| PyPI | `uvx pluginspector@1.1.1 --version` |
+| npm | `npx pluginspector@1.1.1 --version` (downloads and verifies the binary) |
+| GHCR | `docker run --rm ghcr.io/pluginspector/pluginspector:1.1.1 --version`, then `cosign verify ghcr.io/pluginspector/pluginspector:1.1.1 --certificate-identity-regexp '^https://github.com/pluginspector/pluginspector/' --certificate-oidc-issuer https://token.actions.githubusercontent.com` |
 | Homebrew (once the tap exists) | `brew install pluginspector/tap/pluginspector && pluginspector --version` |
-| GitHub Marketplace | <https://github.com/marketplace/actions/pluginspector> shows 1.1.0 |
+| GitHub Marketplace | <https://github.com/marketplace/actions/pluginspector> shows 1.1.1 |
 | VS Code Marketplace | `code --install-extension pluginspector.pluginspector-vscode` |
-| Open VSX | <https://open-vsx.org/extension/pluginspector/pluginspector-vscode> shows 1.1.0 |
+| Open VSX | <https://open-vsx.org/extension/pluginspector/pluginspector-vscode> shows 1.1.1 |
 
 ## Verify the signatures
 
 One artifact of each kind, after downloading it from the release:
 
 ```sh
-gh attestation verify pluginspector-1.1.0-linux-x64 --repo pluginspector/pluginspector
-gh attestation verify pluginspector-1.1.0-py3-none-any.whl --repo pluginspector/pluginspector
-gh attestation verify pluginspector-1.1.0.cdx.json --repo pluginspector/pluginspector
-gh attestation verify pluginspector-npm-cli-1.1.0.cdx.json --repo pluginspector/pluginspector
-gh attestation verify pluginspector-vscode-1.1.0.vsix --repo pluginspector/pluginspector
-gh attestation verify oci://ghcr.io/pluginspector/pluginspector:1.1.0 --repo pluginspector/pluginspector
+gh attestation verify pluginspector-1.1.1-linux-x64 --repo pluginspector/pluginspector
+gh attestation verify pluginspector-1.1.1-py3-none-any.whl --repo pluginspector/pluginspector
+gh attestation verify pluginspector-1.1.1.cdx.json --repo pluginspector/pluginspector
+gh attestation verify pluginspector-npm-cli-1.1.1.cdx.json --repo pluginspector/pluginspector
+gh attestation verify pluginspector-vscode-1.1.1.vsix --repo pluginspector/pluginspector
+gh attestation verify oci://ghcr.io/pluginspector/pluginspector:1.1.1 --repo pluginspector/pluginspector
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
