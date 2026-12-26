@@ -68,7 +68,7 @@ change the exit code. After three outages in a row the review stops for the rest
 
 Only the provider you named is contacted: HTTPS, or `http://` to a loopback host for
 `ollama` and `openai-compatible`. Redirects are not followed, each request times out after
-60 seconds and replies over 2 MiB are rejected.
+3 minutes (15 with `ollama`, which may run without a graphics card) and replies over 2 MiB are rejected.
 
 Before anything leaves the machine, secrets (the same patterns as the secrets rules),
 email addresses and home-directory paths are masked, and the plugin's own path becomes
