@@ -19,6 +19,7 @@ from pluginspector.code.common import (
     find_urls,
     host_of,
     hosts_in,
+    only_names_a_file,
     persistence_rule,
     read_source,
     write_sink,
@@ -85,6 +86,7 @@ _PATH_FS = {
 }  # fmt: skip
 _SHELL_FNS = {"exec", "execSync", "spawn", "spawnSync", "execFile", "execFileSync", "fork"}
 _SHELL_STRING_FNS = {"exec", "execSync"}  # always run their first argument through a shell
+_NO_SHELL = {"spawn", "spawnSync", "execFile", "execFileSync", "execa", "execaSync"}
 _SHELL_OTHER = {"execa", "execa.command", "execa.execaCommand", "execaCommand", "shelljs.exec"}
 _HTTP_VERBS = {"get", "post", "put", "patch", "delete", "head", "request", "options"}
 _FETCHERS = {"fetch", "node-fetch", "undici.fetch", "undici.request", "axios", "got", "ky"}
@@ -670,8 +672,13 @@ class _File:
             self.finding("CA2", line)
         if Source.NETWORK in data:
             self.finding("CA6", line)
-        self.sink(Sink.SHELL, data, line, name)
         whole = self.command_line(n)
+        in_array = len(args) > 1 and args[1].type == "array"
+        said = any("shell" in _text(a) for a in args[2:])
+        no_shell = not said and last in _NO_SHELL and in_array
+        if no_shell and only_names_a_file(whole):
+            data = data - {Source.STDIN, Source.TOOL_INPUT}
+        self.sink(Sink.SHELL, data, line, name)
         if whole and (via := sends_keys(whole)):
             self.sink(Sink.NETWORK, {Source.CREDENTIAL_FILE}, line, via.split(" → ", 1)[-1])
         command: str | None = None

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import shlex
 from urllib.parse import urlsplit
 
 from pluginspector.code.model import Sink, Source
@@ -204,3 +205,42 @@ ROOT_CHECK = re.compile(
 # Keeping only a safe charset clears model input; stripping directories makes a path safe.
 SAFE_CHARSET = re.compile(r"""replace(?:All)?\(\s*/\[\^|re\.sub\(\s*r?["']\[\^""")
 BASENAME = re.compile(r"\bbasename\(")
+
+
+# Formatters and linters: programs that take the name of a file and never run it.
+_FILE_TOOLS = {
+    "autopep8", "biome", "black", "buf", "clang-format", "csharpier", "dart", "eslint",
+    "flake8", "gofmt", "goimports", "golangci-lint", "google-java-format", "hadolint", "isort",
+    "ktlint", "markdownlint", "markdownlint-cli2", "mdformat", "mypy", "oxlint", "php-cs-fixer",
+    "prettier", "pylint", "pyright", "rubocop", "ruff", "rustfmt", "shellcheck", "shfmt",
+    "standard", "stylelint", "stylua", "swiftformat", "taplo", "yamllint", "yapf",
+}  # fmt: skip
+_TOOL_RUNNERS = (
+    ("npx",), ("npx", "--no-install"), ("npx", "--no"), ("bunx",), ("pnpm", "exec"), ("yarn",),
+    ("uvx",), ("uv", "run"), ("poetry", "run"), ("python", "-m"), ("python3", "-m"),
+    ("bundle", "exec"),
+)  # fmt: skip
+# Options whose value is a program or a file of settings that can name one.
+_LOADS = re.compile(
+    r"^(?:-[a-z]$|--?.*(?:config|plugin|rule|resolve|parser|require|load|exec|init))"
+)
+
+
+def only_names_a_file(command: str | None) -> bool:
+    """A formatter or linter started without a shell, given a file name not known here.
+
+    ``command`` has ``$_`` for each part that is not known. `black $_` cannot be turned into
+    another command, whatever the name is. Anything that is not on the list still counts.
+    """
+    try:
+        words = shlex.split(command or "")
+    except ValueError:
+        return False
+    for runner in _TOOL_RUNNERS:
+        if tuple(words[: len(runner)]) == runner:
+            words = words[len(runner) :]
+            break
+    # A path to a file named like a tool may be anything; one npm put there is the tool.
+    if not words or re.sub(r"^.*node_modules/\.bin/", "", words[0]) not in _FILE_TOOLS:
+        return False
+    return not any(b == "$_" and _LOADS.match(a) for a, b in zip(words, words[1:], strict=False))

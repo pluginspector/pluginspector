@@ -14,6 +14,7 @@ from pluginspector.code.common import (
     host_of,
     hosts_in,
     is_host,
+    only_names_a_file,
     persistence_rule,
     read_source,
     write_sink,
@@ -132,6 +133,10 @@ def _const_str(node: ast.AST | None) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     return None
+
+
+def _is_false(n: ast.AST) -> bool:
+    return isinstance(n, ast.Constant) and n.value is False
 
 
 def _is_constant(node: ast.AST | None) -> bool:
@@ -579,8 +584,14 @@ class _Module:
         runs_shell = shell_kw or name in _ALWAYS_SHELL
         if first is not None and runs_shell and not _is_constant(first):
             self.finding("CA2", line)
+        whole = self.command_line(call)
+        no_shell = not any(
+            kw.arg in ("shell", None) and not _is_false(kw.value) for kw in call.keywords
+        )
+        if no_shell and isinstance(first, (ast.List, ast.Tuple)) and only_names_a_file(whole):
+            data = data - {Source.STDIN, Source.TOOL_INPUT}
         self.sink(Sink.SHELL, data, line, name)
-        if (whole := self.command_line(call)) and (via := sends_keys(whole)):
+        if whole and (via := sends_keys(whole)):
             self.sink(Sink.NETWORK, {Source.CREDENTIAL_FILE}, line, via.split(" → ", 1)[-1])
         command: str | None = None
         if (s := _const_str(first)) is not None:

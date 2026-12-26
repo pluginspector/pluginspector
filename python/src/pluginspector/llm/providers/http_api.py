@@ -21,6 +21,7 @@ from pluginspector.llm.providers.base import (
 
 IAM_URL = "https://iam.cloud.ibm.com/identity/token"
 OLLAMA_DEFAULT = "http://127.0.0.1:11434"
+OLLAMA_CONTEXT = 8192
 
 
 def _env(*names: str) -> str | None:
@@ -168,12 +169,21 @@ class HttpProvider:
     ) -> tuple[str, dict[str, str], dict[str, Any]]:
         b = self.options.budget
         url = (self.options.base_url or OLLAMA_DEFAULT).rstrip("/") + "/api/chat"
+        # Ollama cuts a prompt that is longer than its context, without a word. Room for all of
+        # it, in steps, so that the model is not loaded again for every request.
+        need = estimate_tokens(system) + estimate_tokens(user) + max_out
+        context = max(OLLAMA_CONTEXT, -(-need * 5 // 4 // OLLAMA_CONTEXT) * OLLAMA_CONTEXT)
         body = {
             "model": self.model,
             "messages": self._messages(system, user),
             "stream": False,
             "format": wire_schema(schema),
-            "options": {"temperature": b.temperature, "seed": b.seed, "num_predict": max_out},
+            "options": {
+                "temperature": b.temperature,
+                "seed": b.seed,
+                "num_predict": max_out,
+                "num_ctx": context,
+            },
         }
         return url, {}, body
 
@@ -206,7 +216,8 @@ class HttpProvider:
         url, headers, body = build(system, user, schema, max_output_tokens)
         raw = json.dumps(body).encode()
         where = http.host_of(url)
-        doc = http.post(url, raw, headers, opener=self.opener)
+        limit = http.LOCAL_TIMEOUT if self.name == "ollama" else http.TIMEOUT
+        doc = http.post(url, raw, headers, timeout=limit, opener=self.opener)
         data, tokens_in, tokens_out = self._read(doc, where)
         return Completion(
             data=data,

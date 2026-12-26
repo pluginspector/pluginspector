@@ -16,6 +16,7 @@ from pluginspector._paths import shared_dir
 
 ProviderKind = Literal["http", "sdk", "cli"]
 DEFAULT_WORKFLOW_SECONDS = 1080.0
+LOCAL_SECONDS = 7200.0  # a model on a computer without a graphics card needs minutes per answer
 
 
 class ProviderSpec(BaseModel):
@@ -88,6 +89,8 @@ def options_from_cli(
     if spec.kind != "cli" and not chosen:
         raise click.UsageError(f"--llm-provider {provider} needs --llm-model")
     budget = Budget(language=language)
+    if provider == "ollama" and "PLUGINSPECTOR_MAX_WORKFLOW_SECONDS" not in os.environ:
+        budget.max_seconds = LOCAL_SECONDS
     if max_tokens:
         budget.max_input_tokens = max_tokens
     return LlmOptions(

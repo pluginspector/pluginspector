@@ -53,7 +53,7 @@ def test_cli_argv_never_contains_prompt(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert not Path(r.kwargs["cwd"]).exists()  # removed afterwards
     assert set(r.kwargs["env"]) <= ALLOWED_ENV | set(load_providers()["claude-cli"].credentials)
     assert "AWS_SECRET_ACCESS_KEY" not in r.kwargs["env"]
-    assert r.kwargs["timeout"] == 60.0
+    assert r.kwargs["timeout"] == 180.0
     assert c.endpoint == "cli:claude-cli"
 
 

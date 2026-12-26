@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from pluginspector.llm.config import LlmOptions, load_providers
-from pluginspector.llm.http import check_endpoint
+from pluginspector.llm.http import LOCAL_TIMEOUT, check_endpoint
 from pluginspector.llm.providers.base import ProviderError
 from pluginspector.llm.providers.http_api import HttpProvider
 
@@ -32,9 +32,11 @@ class FakeOpener:
     def __init__(self, *handlers: Handler) -> None:
         self.handlers = list(handlers)
         self.requests: list[urllib.request.Request] = []
+        self.timeouts: list[float] = []
 
     def __call__(self, req: urllib.request.Request, timeout: float) -> Resp:
         self.requests.append(req)
+        self.timeouts.append(timeout)
         out = self.handlers[min(len(self.requests), len(self.handlers)) - 1](req)
         if isinstance(out, Exception):
             raise out
@@ -136,7 +138,7 @@ def test_ollama_request_shape() -> None:
     body = op.body()
     assert op.requests[0].full_url == "http://127.0.0.1:11434/api/chat"
     assert body["format"] == SCHEMA and body["stream"] is False
-    assert body["options"] == {"temperature": 0.0, "seed": 7, "num_predict": 100}
+    assert body["options"] == {"temperature": 0.0, "seed": 7, "num_predict": 100, "num_ctx": 8192}
     assert c.data == {"verdict": "uncertain"}
 
 
@@ -242,3 +244,13 @@ def test_gemini_schema_is_the_openapi_subset(monkeypatch: pytest.MonkeyPatch) ->
     provider("gemini", op).complete_json("s", "u", INTENT_SCHEMA, 10)
     sent = op.body()["generationConfig"]["responseSchema"]
     assert not _keywords(sent) & (LIMITS | {"additionalProperties"})
+
+
+def test_ollama_gets_room_for_the_whole_prompt() -> None:
+    """Ollama drops what does not fit its context, without saying so."""
+    op = FakeOpener(lambda r: json.dumps({"message": {"content": "{}"}}).encode())
+    p = provider("ollama", op)
+    p.complete_json("s", "word " * 20_000, SCHEMA, 1000)  # about 25,000 tokens
+    context = op.body()["options"]["num_ctx"]
+    assert context >= 26_000 and context % 8192 == 0
+    assert op.timeouts == [LOCAL_TIMEOUT]

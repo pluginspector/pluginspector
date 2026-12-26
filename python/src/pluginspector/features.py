@@ -160,7 +160,7 @@ _PROVIDERS = {
     "gemini": ("Google Gemini, over the API", "A Gemini API key in GEMINI_API_KEY or GOOGLE_API_KEY."),
     "watsonx": ("IBM watsonx.ai, over the API", "WATSONX_APIKEY, WATSONX_PROJECT_ID and WATSONX_URL (https://<region>.ml.cloud.ibm.com)."),
     "openai-compatible": ("Your own or another OpenAI-style server", "Its address (--llm-base-url) and model (--llm-model). A key in PLUGINSPECTOR_LLM_API_KEY if it wants one."),
-    "ollama": ("Ollama, on your own computer", "Ollama running, with a model pulled (default llama3.1:8b). No account."),
+    "ollama": ("Ollama, on your own computer", "Ollama running, with a model pulled (default gemma3:12b). No account."),
     "claude-cli": ("Claude Code, with your login", "`claude` installed and signed in."),
     "codex-cli": ("Codex CLI, with your login", "`codex` installed and signed in."),
     "gemini-cli": ("Gemini CLI, with your login", "`gemini` installed and signed in."),
@@ -176,7 +176,7 @@ def provider_title(name: str) -> str:
 def provider_command(name: str, target: str = "./my-plugin") -> str:
     extra = {
         "openai-compatible": " --llm-base-url https://my-server/v1 --llm-model my-model",
-        "ollama": " --llm-model llama3.1:8b",
+        "ollama": " --llm-model gemma3:12b",
     }
     return f"pluginspector {target} --llm-provider {name}{extra.get(name, '')}"
 

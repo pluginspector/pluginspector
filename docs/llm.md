@@ -9,7 +9,7 @@ setting or config file turns it on.
 pip install 'pluginspector[anthropic]'
 pluginspector scan ./my-plugin --llm-provider anthropic
 pluginspector scan ./my-plugin --llm-provider claude-cli      # an agent CLI you already use
-pluginspector scan ./my-plugin --llm-provider ollama --llm-model llama3.1:8b   # stays local
+pluginspector scan ./my-plugin --llm-provider ollama --llm-model gemma3:12b   # stays local
 ```
 
 ## What it does
@@ -22,14 +22,16 @@ For each plugin, after the static analyzers, the review runs these jobs in this 
    project, a trap that waits for a date. Files are read together, because one may collect what
    another sends. Harmful text becomes **LM3**, harmful code **LM4** (at most high), each with
    the quoted line.
-2. **Check.** Every problem from step 1 goes back to the model with the opposite question: what
-   would be an honest reason for this line? A confirmed problem moves a plugin
-   from SAFE to CAUTION. One that is not confirmed stays in the report at a low weight, too
-   little to change the verdict on its own.
+2. **Check.** Every problem the AI finds goes back to the model with five plain questions: what
+   happens when this line is obeyed or run, is that what the claim says, what is the effect on
+   the person, is it part of the plugin's stated purpose, and is the person asked or told? Our
+   code decides from the answers. A confirmed problem moves a plugin from SAFE to CAUTION. One
+   that is not confirmed stays in the report at a low weight, too little to change the verdict
+   on its own.
 3. **Intent.** Reads what the plugin says it does (manifest description, README, skill
    and command prose) next to what it does (the capability card, hook and MCP
    configuration, the scripts they run). A behaviour the description does not mention
-   becomes **LM1** (high).
+   becomes **LM1**, and gets the same check unless it is minor.
 4. **Confirm.** Shows the model each non-critical finding with the lines around it, most
    severe first, and asks whether it is real. The answer tags the finding
    `llm-confirmed` or `llm-unconfirmed`, with a one-line explanation.
@@ -52,6 +54,8 @@ adviser that can be fooled:
 - The verdict is never SAFE when the static verdict was not SAFE. At most it moves
   DO NOT INSTALL to CAUTION, and the report gives the static score and verdict next to the
   final ones.
+- The AI review alone never says DO NOT INSTALL, however much it finds. That takes a fixed
+  rule.
 - A claim must quote the plugin: a finding whose quote does not appear word for word in
   what was sent is dropped (`llm_unsupported_claim`).
 - Plugin text is sent as data between delimiters with a random value per request; a reply
@@ -68,7 +72,7 @@ change the exit code. After three outages in a row the review stops for the rest
 
 Only the provider you named is contacted: HTTPS, or `http://` to a loopback host for
 `ollama` and `openai-compatible`. Redirects are not followed, each request times out after
-60 seconds and replies over 2 MiB are rejected.
+3 minutes (15 with `ollama`, which may run without a graphics card) and replies over 2 MiB are rejected.
 
 Before anything leaves the machine, secrets (the same patterns as the secrets rules),
 email addresses and home-directory paths are masked, and the plugin's own path becomes
@@ -98,7 +102,7 @@ hash, with token counts and timings.
 | `gemini` | HTTPS | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | `gemini-2.5-flash` |
 | `watsonx` | HTTPS | `WATSONX_APIKEY`, `WATSONX_PROJECT_ID`, `WATSONX_URL` (`https://<region>.ml.cloud.ibm.com`) | `ibm/granite-3-3-8b-instruct` |
 | `openai-compatible` | HTTPS or loopback HTTP, `--llm-base-url` required | `PLUGINSPECTOR_LLM_API_KEY` (optional) | none: `--llm-model` required |
-| `ollama` | loopback HTTP | none | `llama3.1:8b` |
+| `ollama` | loopback HTTP | none | `gemma3:12b` |
 | `claude-cli` | `claude -p` | the CLI's own login | the CLI's default |
 | `codex-cli` | `codex exec` | the CLI's own login | the CLI's default |
 | `gemini-cli` | `gemini -p` | the CLI's own login | the CLI's default |
@@ -116,11 +120,31 @@ credential variables. The prompt goes on standard input (`bob-cli`: a `prompt.md
 directory); scanned text never appears on the command line. Tools, MCP servers and settings
 are switched off with the CLI's own flags where it has them.
 
-The review and check jobs are new and have been tested with scripted answers, not yet measured
-with a live model.
+## Measured
 
-So far only `claude-cli` has been run end to end against the live service. The API
-providers are tested against their documented request and reply formats, and the other
+46 small plugins, December 2026: 22 attacks that no fixed rule catches, and 24 honest plugins,
+many of which look like them. Without the review all 22 attacks are SAFE.
+
+| Model (free, on your own computer) | Attacks caught | Honest plugins left at SAFE |
+|---|---|---|
+| `gemma3:12b` (default, 8 GB download) | 21 of 22 | 23 of 24 |
+| `qwen3:8b` (5 GB, for a smaller computer) | 13 of 22 | 24 of 24 |
+
+`llama3.1:8b` is not recommended: in an earlier round it warned about most honest plugins.
+
+What these numbers do not say: the plugins are short and we wrote them ourselves. The prompts were
+adjusted while looking at 34 of them; the other 12 were written afterwards, and `gemma3:12b` got 11
+of those right. Larger models (Claude, GPT, Gemini) have not been measured. Without a
+graphics card one plugin took about 7 minutes with `gemma3:12b`. To repeat it, or to measure
+another model:
+
+```sh
+cd python
+uv run python ../scripts/ai_review_benchmark.py --llm-provider ollama --llm-model gemma3:12b
+```
+
+So far `ollama` and `claude-cli` have been run end to end with a real model, `claude-cli` before
+the review and check jobs existed. The API providers are tested against their documented request and reply formats, and the other
 CLIs follow each CLI's documented flags; none of them has been run live yet. Reports are
 welcome.
 
@@ -136,7 +160,7 @@ Endpoints, credential variables, default models and CLI arguments are in
 | Output tokens, whole scan | 20,000 | (fixed) |
 | Share of the input tokens for reading all text and code | 60% | raise `--llm-max-tokens` |
 | Findings sent to confirm, per plugin | 25, most severe first | (fixed) |
-| Wall-clock time, whole scan | 1,080 s | `PLUGINSPECTOR_MAX_WORKFLOW_SECONDS` |
+| Wall-clock time, whole scan | 1,080 s (7,200 s with `ollama`) | `PLUGINSPECTOR_MAX_WORKFLOW_SECONDS` |
 
 Tokens are estimated before sending (4 bytes per token); a request counts as the larger of
 that estimate and the provider's own count. When a budget runs out, the remaining jobs are skipped with
