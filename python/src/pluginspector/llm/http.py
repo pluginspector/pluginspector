@@ -16,7 +16,8 @@ from urllib.parse import urlsplit
 from pluginspector import __version__
 from pluginspector.llm.providers.base import ProviderError
 
-TIMEOUT = 60.0
+TIMEOUT = 180.0  # a request can hold 24,000 tokens to read
+LOCAL_TIMEOUT = 900.0  # a model on this computer, maybe without a graphics card
 MAX_BYTES = 2 * 1024 * 1024
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
 

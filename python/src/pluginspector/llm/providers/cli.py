@@ -19,7 +19,7 @@ from pluginspector.llm.config import LlmOptions, ProviderSpec
 from pluginspector.llm.providers.base import Completion, ProviderError, digest, estimate_tokens
 from pluginspector.report.sanitize import clean
 
-TIMEOUT = 60.0
+TIMEOUT = 180.0
 ALLOWED_ENV = frozenset(
     {
         "PATH",

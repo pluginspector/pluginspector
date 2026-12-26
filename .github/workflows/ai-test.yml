@@ -1,0 +1,25 @@
+name: ai-test
+on:
+  push:
+    branches: [test/ai-review]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ["llama3.1:8b", "qwen3:8b"]
+        part: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: curl -fsSL https://ollama.com/install.sh | sh
+      - run: ollama pull "$MODEL"
+        env: { MODEL: "${{ matrix.model }}" }
+      - run: uv run --project python python .ai-test/run.py "$MODEL" "$PART" 3
+        env: { MODEL: "${{ matrix.model }}", PART: "${{ matrix.part }}" }
