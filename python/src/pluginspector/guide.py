@@ -158,7 +158,8 @@ def _ask_packages(new: dict[str, Any]) -> None:
     choice = _pick(
         [
             "No. Nothing leaves your computer",
-            "Yes, online. Needs internet; sends package names and versions to OSV.dev",
+            "Yes, online. Needs internet; sends package names and versions to OSV.dev, "
+            "npm and PyPI",
             "Yes, without internet. Needs a downloaded copy of the database",
         ],
         now,
@@ -245,7 +246,8 @@ def _ask_pipeline(folder: Path, new: dict[str, Any]) -> tuple[str, bool, Choices
         default=new.get("fail-on") or "high",
     )
     online = click.confirm(
-        "   Look up known vulnerabilities there? Sends package names and versions to OSV.dev",
+        "   Look up known vulnerabilities there? Sends package names and versions to OSV.dev, "
+        "npm and PyPI",
         default=True,
     )
     strict = click.confirm("   Fail when part of a plugin could not be read?", default=True)

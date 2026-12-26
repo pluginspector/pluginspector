@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from functools import cache
+from functools import lru_cache
 
 import tree_sitter_bash
 from tree_sitter import Language, Node, Tree
@@ -14,6 +14,7 @@ from pluginspector.code import treesitter
 from pluginspector.code.common import (
     find_urls,
     host_of,
+    hosts_in,
     is_host,
     persistence_rule,
     read_source,
@@ -30,6 +31,7 @@ from pluginspector.code.model import (
     Sink,
     Source,
 )
+from pluginspector.utils.hosts import host_kind
 
 ShellAst = Tree
 
@@ -47,6 +49,21 @@ _SECRET_STORES = {
     "pass": {"show"},
     "op": {"read"},
     "kwallet-query": {"-r"},
+}
+# Programs that print a login for one service. Sent to that service it is ordinary use, so it
+# counts only in code that names another host.
+_LOGINS = {
+    "gh": (r"\bauth token\b", ("github.com", "githubusercontent.com")),
+    "glab": (r"\bauth (?:token|status -t)\b", ("gitlab.com",)),
+    "gcloud": (r"\bprint-(?:access|identity)-token\b", ("googleapis.com", "google.com", "run.app")),
+    "aws": (
+        r"\bconfigure (?:get|export-credentials)\b|\bsts get-session-token\b",
+        ("amazonaws.com", "aws.amazon.com"),
+    ),
+    "az": (r"\baccount get-access-token\b", ("azure.com", "windows.net", "microsoft.com")),
+    "ibmcloud": (r"\biam oauth-tokens\b", ("cloud.ibm.com",)),
+    "kubectl": (r"\bconfig view\b.*--raw|\bcreate token\b", ()),
+    "git": (r"\bcredential fill\b", ()),
 }
 # git settings that name a program git will run by itself.
 _GIT_RUNS = re.compile(
@@ -232,13 +249,17 @@ def _spelled(node: Node, values: dict[str, str]) -> str:
     return _text(node) if lit is None else lit
 
 
-@cache
-def reads_keys(command: str) -> bool:
-    """Whether a command line reads a credential file (`cat ~/.netrc`)."""
-    return Source.CREDENTIAL_FILE in summarize_shell("", command).sources
+@lru_cache(maxsize=1024)
+def reads_keys(command: str, hosts: tuple[str, ...] = ()) -> bool:
+    """Whether a command line prints a key (`cat ~/.netrc`).
+
+    ``hosts`` are the ones the code around it names: `gh auth token` counts when one of them
+    is not GitHub.
+    """
+    return Source.CREDENTIAL_FILE in summarize_shell("", command, hosts).sources
 
 
-@cache
+@lru_cache(maxsize=1024)
 def sends_keys(command: str) -> str | None:
     """The program of a command line that sends a credential file away, if one does."""
     flows = summarize_shell("", command).flows
@@ -328,9 +349,9 @@ MAX_NESTING = 4  # sh -c "sh -c '…'" levels summarized
 
 
 class _Walker:
-    def __init__(self, path: str, text: str, nesting: int = 0) -> None:
+    def __init__(self, path: str, text: str, nesting: int = 0, hosts: tuple[str, ...] = ()) -> None:
         self.nesting = nesting
-        self.text = text
+        self.known_hosts = {*hosts, *hosts_in(text)}
         self.lines = text.splitlines()
         self.s = CodeSummary(language="shell", path=path)
         self.taint: dict[str, set[Source]] = {}
@@ -828,12 +849,24 @@ class _Walker:
             if (sink := write_sink(target)) is not None:
                 self.sink(sink, set(), node.start_point[0] + 1, via)
 
+    def _foreign_login(self, cmd: _Cmd) -> bool:
+        """`gh auth token` in code that talks to a host that is not GitHub."""
+        verb, home = _LOGINS[cmd.name]
+        if not re.search(verb, " ".join(self.spelled(w) for w in cmd.words)):
+            return False
+        return any(
+            host_kind(h) != "loopback" and not any(h == d or h.endswith(f".{d}") for d in home)
+            for h in self.known_hosts
+        )
+
     def _produces(
         self, cmd: _Cmd, upstream: set[Source], arg_src: set[Source], stdin_bound: bool
     ) -> set[Source]:
         name = cmd.name
         verbs = {self.spelled(w) for w in cmd.words[:3]}
         if name in _SECRET_STORES and _SECRET_STORES[name] & verbs:
+            return self.source(Source.CREDENTIAL_FILE)
+        if name in _LOGINS and self._foreign_login(cmd):
             return self.source(Source.CREDENTIAL_FILE)
         if name in _FETCH:
             return self.source(Source.NETWORK) | upstream
@@ -893,7 +926,7 @@ class _Walker:
         tree = parse_shell(text)
         if tree is None:
             return set()
-        inner = _Walker(self.s.path, text, self.nesting + 1)
+        inner = _Walker(self.s.path, text, self.nesting + 1, tuple(self.known_hosts))
         inner.run(tree.root_node)
         self.fold(inner.s, line, pos)
         return set()
@@ -1027,11 +1060,11 @@ def _iter(root: Node) -> Iterator[Node]:
         stack.extend(reversed(n.children))
 
 
-def summarize_shell(path: str, text: str) -> CodeSummary:
+def summarize_shell(path: str, text: str, hosts: tuple[str, ...] = ()) -> CodeSummary:
     tree = parse_shell(text)
     if tree is None:
         return CodeSummary(language="shell", path=path, parsed=False, parse_issue="parse_failed")
-    w = _Walker(path, text)
+    w = _Walker(path, text, hosts=hosts)
     try:
         w.run(tree.root_node)
     except RecursionError:

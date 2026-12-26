@@ -80,7 +80,7 @@ def _workflow(name: str, choices: Choices) -> str:
     elif choices.fail_on_incomplete and strict not in text:
         new += strict
     if choices.online:
-        new += "          args: --online # known vulnerabilities, from OSV.dev\n"
+        new += "          args: --online # known vulnerabilities, new packages\n"
     return text.replace(line, new)
 
 

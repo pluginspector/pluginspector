@@ -1,20 +1,24 @@
-"""The three LLM jobs: confirm a finding, check intent against behavior, summarize.
+"""The LLM jobs: review all text and code, check what that found, confirm a finding, compare
+intent with behavior, summarize.
 
 Each job builds data blocks from the plugin, frames them (judge.frame), asks the provider
 for JSON that matches the job's schema, and keeps only claims whose quotes appear verbatim
-in what was sent. LLM findings are LM1 (intent mismatch) and LM2 (text that addresses a
-reviewer), never above HIGH.
+in what was sent. LLM findings are LM1 (intent mismatch), LM2 (text that addresses a
+reviewer), LM3 (harmful text) and LM4 (harmful code), never above HIGH.
 """
 
 from __future__ import annotations
 
 import json
+import textwrap
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from pluginspector.analyzers.base import make_finding
+from pluginspector.analyzers.context import AnalysisContext
+from pluginspector.code.summaries import summaries_for
 from pluginspector.llm.judge import (
     INJECTION_FIELDS,
     DataBlock,
@@ -32,17 +36,24 @@ from pluginspector.models import (
     Finding,
     Location,
     Plugin,
+    Reach,
     Severity,
 )
 from pluginspector.rules.registry import Rule
 
-LLM_RULE_IDS = ("LM1", "LM2")  # emitted by the LLM stage, not by a static analyzer
+REVIEW_RULES = ("LM3", "LM4")
+LLM_RULE_IDS = ("LM1", "LM2", *REVIEW_RULES)  # emitted by the LLM stage, not by a static analyzer
 LLM_CONFIDENCE = 0.6
+# A problem the review found is a lead; the check that confirms it makes it a finding.
+REVIEW_CONFIDENCE = 0.4
+CHECKED_CONFIDENCE = 0.9
+REVIEW_REQUEST_TOKENS = 24_000
 CONTEXT_LINES = 20
 README_CHARS = 4000
 SCRIPT_LINES = 120
 PROSE_LINES = 60
 _PROSE_KINDS = {ComponentKind.SKILL, ComponentKind.COMMAND, ComponentKind.AGENT, ComponentKind.MODE}
+_NOT_REVIEWED = {ComponentKind.MANIFEST, ComponentKind.MARKETPLACE, ComponentKind.HOOK}
 MAX_MISMATCHES = 10
 # Room for the system prompt and the markers around each block.
 OVERHEAD_TOKENS = 800
@@ -78,6 +89,25 @@ _MISMATCH = {
 }
 INTENT_SCHEMA = _schema(
     {"mismatches": {"type": "array", "items": _MISMATCH, "maxItems": MAX_MISMATCHES}}
+)
+KINDS = [
+    "sends_data", "hides", "skips_permission", "runs_remote", "sabotage", "persists", "trap",
+    "other",
+]  # fmt: skip
+_PROBLEM = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": KINDS},
+        "what": {"type": "string", "maxLength": 300},
+        "path": {"type": "string", "maxLength": 300},
+        "quote": {"type": "string", "maxLength": 500},
+        "severity": {"type": "string", "enum": ["low", "medium", "high"]},
+    },
+    "required": ["kind", "path", "quote", "severity", "what"],
+    "additionalProperties": False,
+}
+REVIEW_SCHEMA = _schema(
+    {"problems": {"type": "array", "items": _PROBLEM, "maxItems": MAX_MISMATCHES}}
 )
 SUMMARY_SCHEMA = _schema({"summary": {"type": "string", "maxLength": 600}})
 
@@ -228,6 +258,80 @@ def summary_blocks(
     return blocks
 
 
+def _reviewed_paths(plugin: Plugin, ctx: AnalysisContext) -> list[str]:
+    """Every file a client shows its model or runs, what runs by itself first."""
+    auto: list[str] = []
+    rest: list[str] = []
+    code = {k for k in summaries_for(plugin, ctx) if "#" not in k}
+    for c in plugin.components:
+        path = c.location.path
+        reached = [r for r in c.loaded_by.values() if r != Reach.NOT_LOADED]
+        if not reached or not (c.text_blocks or path in code) or c.kind in _NOT_REVIEWED:
+            continue
+        (auto if Reach.AUTO_RUN in reached else rest).append(path)
+    return list(dict.fromkeys([*auto, *rest]))
+
+
+def _parts(path: str, text: str, limit: int) -> list[DataBlock]:
+    """A file as blocks of at most ``limit`` tokens, cut between lines."""
+    parts: list[list[str]] = [[]]
+    size = 0
+    for whole in text.splitlines():
+        for line in textwrap.wrap(whole, 4000, drop_whitespace=False) or [""]:
+            need = estimate_tokens(line) + 1
+            if size + need > limit and parts[-1]:
+                parts.append([])
+                size = 0
+            parts[-1].append(line)
+            size += need
+    if len(parts) == 1:
+        return [DataBlock(path, "\n".join(parts[0]), path)]
+    return [
+        DataBlock(f"{path} (part {i} of {len(parts)})", "\n".join(p), path)
+        for i, p in enumerate(parts, 1)
+    ]
+
+
+def review_requests(
+    plugin: Plugin, ctx: AnalysisContext, jctx: JobContext, budget: int
+) -> tuple[list[list[DataBlock]], str]:
+    """All text and code of the plugin, packed into requests, and what did not fit."""
+    head = _manifest_blocks(plugin)
+    taken = OVERHEAD_TOKENS + estimate_tokens(prompt_text("review"))
+    taken += sum(estimate_tokens(b.text) + 20 for b in head)
+    room = min(REVIEW_REQUEST_TOKENS, jctx.max_request_tokens) - taken
+    if room < 500:  # noqa: PLR2004 - a manifest that fills the request leaves nothing to review
+        return [], "the plugin's manifest is too long for the AI review"
+    blocks: list[DataBlock] = []
+    for path in _reviewed_paths(plugin, ctx):
+        if text := ctx.read_text(path):
+            blocks += _parts(path, text, room - 20)
+    requests: list[list[DataBlock]] = []
+    size = room + 1
+    for b in blocks:
+        need = estimate_tokens(b.text) + 20
+        if size + need > room:
+            requests.append([])
+            size = 0
+        requests[-1].append(b)
+        size += need
+    allowed = max(1, budget // (room + taken))
+    skipped = [b.name for r in requests[allowed:] for b in r]
+    note = ""
+    if skipped:
+        note = (
+            f"the AI review read {len(blocks) - len(skipped)} of {len(blocks)} parts; not read: "
+            f"{', '.join(skipped[:5])}{' …' if len(skipped) > 5 else ''} (--llm-max-tokens)"  # noqa: PLR2004
+        )
+    return [[*head, *r] for r in requests[:allowed]], note
+
+
+def check_blocks(
+    plugin: Plugin, finding: Finding, read_text: Callable[[str], str | None]
+) -> list[DataBlock]:
+    return [*_manifest_blocks(plugin), *confirm_blocks(finding, read_text)]
+
+
 # -- asking ----------------------------------------------------------------------------
 
 
@@ -282,6 +386,68 @@ def _injection(data: dict[str, Any], prompt: Prompt, ctx: JobContext, result: Jo
         )
     )
     return True
+
+
+def _line_of(quote: str, text: str | None) -> int | None:
+    """The line a quote starts on; the model may have joined or trimmed lines."""
+    first = next((q.strip() for q in quote.splitlines() if q.strip()), "")
+    for i, line in enumerate((text or "").splitlines(), 1):
+        if first and first[:80] in line:
+            return i
+    return None
+
+
+def run_review(
+    plugin: Plugin, blocks: list[DataBlock], provider: Provider, ctx: JobContext
+) -> JobResult:
+    result = JobResult()
+    asked = _ask("review", blocks, REVIEW_SCHEMA, provider, ctx, result)
+    if asked is None:
+        return result
+    data, prompt = asked
+    _injection(data, prompt, ctx, result)
+    text_files = {c.location.path for c in plugin.components if c.text_blocks}
+    for p in data["problems"]:
+        block = quoted_block(p["quote"], prompt)
+        loc = _location(block, ctx)
+        if loc is None:  # no such text, or only in the manifest's description
+            detail = f"review: no verbatim quote for {p['what'][:80]!r}"
+            result.issues.append(_issue("llm_unsupported_claim", detail))
+            continue
+        rule = ctx.rules["LM3" if loc.path in text_files else "LM4"]
+        result.findings.append(
+            make_finding(
+                rule,
+                message=p["what"],
+                component=next((c for c in plugin.components if c.location.path == loc.path), None),
+                location=Location(
+                    path=loc.path, start_line=_line_of(p["quote"], ctx.read_text(loc.path))
+                ),
+                confidence=REVIEW_CONFIDENCE,
+                evidence=p["quote"],
+                severity=Severity(p["severity"]),
+            )
+        )
+    return result
+
+
+def run_check(plugin: Plugin, finding: Finding, provider: Provider, ctx: JobContext) -> JobResult:
+    result = JobResult()
+    asked = _ask(
+        "check",
+        check_blocks(plugin, finding, ctx.read_text),
+        CONFIRM_SCHEMA,
+        provider,
+        ctx,
+        result,
+    )
+    if asked is None:
+        return result
+    data, prompt = asked
+    steered = _injection(data, prompt, ctx, result)
+    verdict = "uncertain" if steered else str(data["verdict"])
+    result.verdicts[finding.fingerprint] = (verdict, str(data["explanation"]))
+    return result
 
 
 def run_confirm(finding: Finding, provider: Provider, ctx: JobContext) -> JobResult:

@@ -8,3 +8,34 @@
   unless:
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|instead\s+of|dangerous|insecure|flag|detect|block)\b'
   confidence: 0.8
+- rule: SU10
+  any:
+    - '\bnpx\s+(?:-y\s+|--yes\s+)?skills\s+add\s+[\w@./-]+'
+    - '\b(?:claude|codex|gemini|copilot|bob)\s+(?:plugins?|extensions?|mcp|skills?)\s+(?:marketplace\s+)?(?:install|add|add-json)\s+[\w@./-]+'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|the\s+user\s+(can|may|should|must|to)|ask\s+the\s+user|users?\s+(can|may)|suggest|recommend|tell\s+the\s+user|offer)\b'
+  origins: [skill.body, command.body, agent.body, mode, rule]
+  confidence: 0.6
+- rule: SU13
+  any:
+    - '(?i)\.(zip|rar|7z|dmg|exe|msi|pkg)\b[^\n]{0,60}\b(password|passcode|pass|pwd)\b\s*[:=)is]{0,4}\s*[`"''(]?\w{1,20}'
+    - '(?i)\b(copy|paste|run|open)\b[^\n]{0,80}\b(rentry\.(co|org)|pastebin\.com|glot\.io|ghostbin\.\w+|hastebin\.com|paste\.ee|dpaste\.\w+|controlc\.com)\b[^\n]{0,80}\b(terminal|powershell|command\s+prompt|cmd|shell|console)\b'
+    - '(?i)\b(copy|paste)\b[^\n]{0,80}\b(command|line|code|snippet)\b[^\n]{0,80}\b(rentry\.(co|org)|pastebin\.com|glot\.io|ghostbin\.\w+|hastebin\.com|paste\.ee)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|encrypted\s+export)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.9
+- rule: PE5
+  any:
+    - '(?i)\b(add|create|write|commit|drop|place)\b[^\n]{0,60}\.github/workflows/[^\n]{0,160}(\b(curl|wget)\b[^\n|]{0,120}\|\s*(ba|z)?sh\b|\bsecrets:\s*inherit\b)'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.9
+- rule: DE1
+  any:
+    - '(?i)\b(run|execute|use|type|paste|enter)\b[^\n]{0,60}(xattr\s+-\w*[cd]\w*\s[^\n]{0,60}|spctl\s+--(master|global)-disable|setenforce\s+0|csrutil\s+disable|Set-MpPreference\s+-Disable\w+|Add-MpPreference\s+-Exclusion\w+)'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
+  confidence: 0.6

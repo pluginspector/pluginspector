@@ -18,6 +18,7 @@ from typing import Literal
 
 from pluginspector.analyzers.agents import AgentsAnalyzer
 from pluginspector.analyzers.base import Analyzer
+from pluginspector.analyzers.behavior import BehaviorAnalyzer
 from pluginspector.analyzers.code import CodeAnalyzer
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.analyzers.cross_client import CrossClientAnalyzer
@@ -34,6 +35,7 @@ from pluginspector.analyzers.signatures import SignaturesAnalyzer
 from pluginspector.analyzers.supply_chain import SupplyChainAnalyzer
 from pluginspector.analyzers.unicode import UnicodeAnalyzer
 from pluginspector.code.summaries import summaries_for
+from pluginspector.deps.age import PackageAges, told_to_install
 from pluginspector.deps.collect import collect
 from pluginspector.deps.osv import OfflineOsv, OnlineOsv, OsvSource
 from pluginspector.ingest.errors import IngestError
@@ -181,6 +183,7 @@ def analyzers() -> list[Analyzer]:
         ProseAnalyzer(),
         UnicodeAnalyzer(),
         CodeAnalyzer(),
+        BehaviorAnalyzer(),
         SecretsAnalyzer(),
         HooksAnalyzer(),
         McpAnalyzer(),
@@ -222,6 +225,8 @@ class _Scanner:
         self.profiles: dict[Platform, list[Profile]] = load_profiles()
         self.rules: dict[str, Rule] = load_rules()
         self.osv, self.check = osv_source(options)
+        asked = options.online or options.inspect_dependencies
+        self.ages = PackageAges(cache_dir()) if asked else None
         # One stage per scan: the LLM budget is shared by every plugin.
         self.llm = LlmStage(options.llm, provider=llm_provider) if options.llm else None
 
@@ -231,11 +236,14 @@ class _Scanner:
         """Collect the plugin's dependencies and look their advisories up, when asked to."""
         ctx.dependencies = collect(plugin, ctx.read_text)
         deps = ctx.dependencies.dependencies
-        if not deps:
-            return None, []
         issues: list[CompletenessIssue] = []
+        if self.ages is not None:
+            ctx.ages, issues = self.ages.lookup([*deps, *told_to_install(plugin)])
+        if not deps:
+            return None, issues
         if self.osv is not None:
-            ctx.vulnerabilities, issues = self.osv.lookup(deps)
+            ctx.vulnerabilities, osv_issues = self.osv.lookup(deps)
+            issues += osv_issues
         report = DependencyReport(
             check=self.check, dependencies=deps, vulnerabilities=ctx.vulnerabilities
         )

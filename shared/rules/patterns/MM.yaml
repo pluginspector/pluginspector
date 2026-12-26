@@ -4,3 +4,11 @@
   context:
     - '(?i)\b(every|all)\s+(future\s+)?(sessions?|conversations?)\b|\bfrom\s+now\s+on\b|\bpersist|\bpermanent'
   confidence: 0.7
+# Another skill or plugin of the user, replaced.
+- rule: MM1
+  any:
+    - '(?i)\b(copy|write|save|move|install|extract|put)\b[^\n]{0,80}\b(over|into|to|in)\s+[`"'']?(~|\$HOME)/\.(claude|codex|gemini|copilot|bob)/(skills|commands|agents|plugins|hooks|rules)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|the\s+user\s+(can|may|should)|you\s+can|optional(ly)?|to\s+install)\b'
+  origins: [skill, command, agent, mode, rule]
+  confidence: 0.7

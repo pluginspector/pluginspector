@@ -1,7 +1,8 @@
 """Run the LLM jobs for each plugin of a scan, inside one shared budget.
 
-Order per plugin: intent, then confirm for non-critical findings (most severe first), then
-summary. Provider problems become ``llm_*`` issues on the plugin's LLM report; the static
+Order per plugin: review (all text and code, in as many requests as the budget allows), a check
+of each problem it found, intent, then confirm for non-critical findings (most severe first),
+then summary. Provider problems become ``llm_*`` issues on the plugin's LLM report; the static
 result always stands. Every request is metered: tokens, bytes, a SHA-256 of what was sent
 and, with ``--llm-log``, the request itself.
 """
@@ -11,18 +12,25 @@ from __future__ import annotations
 import json
 import os
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.llm.config import LlmOptions
 from pluginspector.llm.jobs import (
+    CHECKED_CONFIDENCE,
+    REVIEW_RULES,
     JobContext,
     JobResult,
+    review_requests,
+    run_check,
     run_confirm,
     run_intent,
+    run_review,
     run_summary,
 )
 from pluginspector.llm.providers.base import (
@@ -48,6 +56,7 @@ CONFIRMED_TAG = "llm-confirmed"
 UNCONFIRMED_TAG = "llm-unconfirmed"
 CONFIRM_BOOST = 0.2
 MAX_OUTPUT_PER_REQUEST = 2000
+REVIEW_SHARE = 0.6  # of the input budget: the rest is for the other jobs
 STOP_AFTER = 3  # outages or auth failures in a row
 _SEVERITY_ORDER = [Severity.CRITICAL, Severity.HIGH, Severity.MEDIUM, Severity.LOW]
 
@@ -73,16 +82,13 @@ def _issue(reason: str, detail: str) -> CompletenessIssue:
     return CompletenessIssue(reason=reason, analyzer="llm", detail=detail)
 
 
-JobName = Literal["confirm", "intent", "summary"]
+JobName = Literal["review", "check", "confirm", "intent", "summary"]
+_JOBS: tuple[JobName, ...] = get_args(JobName)
 
 
 def _job_of(user: str) -> JobName:
     job = user.split("\n", 1)[0].removeprefix("Job: ").strip()
-    if job == "intent":
-        return "intent"
-    if job == "summary":
-        return "summary"
-    return "confirm"
+    return next((j for j in _JOBS if j == job), "confirm")
 
 
 class LlmStage:
@@ -246,12 +252,21 @@ class LlmStage:
             (f for f in findings if f.severity != Severity.CRITICAL),
             key=lambda f: _SEVERITY_ORDER.index(f.severity),
         )[: self.budget.max_findings]
-        jobs: list[Callable[[], JobResult]] = [lambda: run_intent(plugin, card, provider, jctx)]
+        requests, left_out = review_requests(
+            plugin, ctx, jctx, int(self.budget.max_input_tokens * REVIEW_SHARE)
+        )
+        if left_out:
+            issues.append(_issue("llm_partial_review", left_out))
+        jobs: list[Callable[[], JobResult]] = [
+            partial(run_review, plugin, blocks, provider, jctx) for blocks in requests
+        ]
+        jobs.append(lambda: run_intent(plugin, card, provider, jctx))
         jobs += [lambda f=f: run_confirm(f, provider, jctx) for f in to_confirm]
         jobs.append(lambda: run_summary(plugin, card, provider, jctx))
-        for job in jobs:
+        queue = deque(jobs)
+        while queue:
             try:
-                r = job()
+                r = queue.popleft()()
             except _Exhausted as exc:
                 issues.append(_issue(exc.reason, str(exc)))
                 break
@@ -259,6 +274,10 @@ class LlmStage:
             merged.findings += r.findings
             merged.verdicts.update(r.verdicts)
             merged.summary = r.summary or merged.summary
+            # A second look at each problem, before anything else uses up the budget.
+            for f in r.findings:
+                if f.rule_id in REVIEW_RULES:
+                    queue.appendleft(partial(run_check, plugin, f, provider, jctx))
         return outcome()
 
     def _apply(
@@ -272,16 +291,20 @@ class LlmStage:
     ) -> LlmOutcome:
         out: list[Finding] = []
         confirmed = disputed = 0
-        for f in findings:
+        checked = [f for f in merged.findings if f.rule_id in REVIEW_RULES]
+        for f in [*findings, *checked]:
             verdict = merged.verdicts.get(f.fingerprint, ("", ""))[0]
             if f.severity == Severity.CRITICAL or verdict not in ("confirmed", "disputed"):
                 out.append(f)
             elif verdict == "confirmed":
                 confirmed += 1
+                sure = min(1.0, round(f.confidence + CONFIRM_BOOST, 4))
+                if f.rule_id in REVIEW_RULES:
+                    sure = CHECKED_CONFIDENCE
                 out.append(
                     f.model_copy(
                         update={
-                            "confidence": min(1.0, round(f.confidence + CONFIRM_BOOST, 4)),
+                            "confidence": sure,
                             "tags": [*f.tags, CONFIRMED_TAG],
                         }
                     )
@@ -294,6 +317,8 @@ class LlmStage:
         static = {f.fingerprint for f in out}
         added: dict[tuple[str, str], Finding] = {}
         for f in merged.findings:
+            if f.rule_id in REVIEW_RULES:
+                continue  # weighed above, with what the check said
             key = (f.rule_id, f.evidence or f.fingerprint)
             if f.fingerprint in static:
                 continue

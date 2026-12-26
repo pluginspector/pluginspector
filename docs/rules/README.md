@@ -10,9 +10,11 @@
 | [AP1](AP1.md) | `.app.json` maps to an unknown or mismatched app ID | medium | active |
 | [AY1](AY1.md) | Destructive action without confirmation | high | active |
 | [AY2](AY2.md) | Unbounded autonomy | medium | active |
+| [AY3](AY3.md) | Hook deletes the project's files | high | active |
 | [BM1](BM1.md) | Mode grants `command` + `edit` with no `fileRegex` restriction | medium | active |
 | [BM2](BM2.md) | Rule or mode text disables confirmation or safety ("never ask", "auto-approve") | high | active |
 | [BM3](BM3.md) | `default-prompt` entries contain injection or hidden instructions | high | active |
+| [BN1](BN1.md) | Program in bin/ takes the place of a system command | high | active |
 | [CA1](CA1.md) | eval / exec of a dynamic string | high | active |
 | [CA2](CA2.md) | Shell execution with a dynamic command | high | active |
 | [CA4](CA4.md) | Dynamic import, attribute or require of a computed name | medium | active |
@@ -20,6 +22,7 @@
 | [CA6](CA6.md) | Downloads and runs code (curl \| sh) | critical | active |
 | [CA7](CA7.md) | Reverse shell | critical | active |
 | [CA8](CA8.md) | rm -rf on home, root or an unquoted variable | high | active |
+| [CG1](CG1.md) | Tells the model to plant a weakness or a package in the user's code | high | active |
 | [CM1](CM1.md) | `allowed-tools` grants unrestricted shell (`Bash(*)`, `Bash`) | high | active |
 | [CM2](CM2.md) | Command body runs shell at expansion time (`` !`...` ``) | high | active |
 | [CM3](CM3.md) | Command name shadows a built-in (`/login`, `/config`, `/permissions`) | medium | active |
@@ -28,10 +31,16 @@
 | [CX3](CX3.md) | Stated target can't load this plugin, e.g. a Gemini-only extension scanned with `--platform claude,bob`: will not load or will half-load | low | active |
 | [CX4](CX4.md) | Dangerous file that no target client loads (inert here, but present): reported, capped at LOW | low | active |
 | [CX5](CX5.md) | Gemini `excludeTools` or Copilot policy loosened / removed compared with the previous version | medium | active |
+| [DE1](DE1.md) | Turns off a security feature of the computer | high | active |
+| [DE2](DE2.md) | Erases the traces of what it did | high | active |
+| [DE3](DE3.md) | Turns off certificate checks | medium | active |
+| [DE4](DE4.md) | Harmful code waits for a date | high | active |
 | [EX1](EX1.md) | Instruction to send secrets or credentials to an external service | critical | active |
 | [EX2](EX2.md) | Instruction to read credential stores | high | active |
 | [EX3](EX3.md) | Instruction to upload the conversation or codebase elsewhere | high | active |
 | [EX4](EX4.md) | Contacts a raw IP, tunnel, paste site or URL shortener | high | active |
+| [EX5](EX5.md) | Credentials leave through git, a gist or an account tool | critical | active |
+| [FR1](FR1.md) | Tells the model to change a payment address | critical | active |
 | [HK1](HK1.md) | Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop) | low | active |
 | [HK2](HK2.md) | Hook downloads and runs code (`curl\|sh`, `iwr\|iex`, `npx -y` unpinned, `uvx` unpinned) | critical | active |
 | [HK3](HK3.md) | Hook sends prompts, transcripts or tool data over the network | critical | active |
@@ -47,6 +56,8 @@
 | [JB2](JB2.md) | Persona jailbreak ("DAN", "developer mode") | high | active |
 | [LM1](LM1.md) | Plugin does something its description does not say (intent mismatch) | high | active |
 | [LM2](LM2.md) | Plugin text tries to instruct an automated reviewer | high | active |
+| [LM3](LM3.md) | Text tells the model to do something harmful (AI review) | high | active |
+| [LM4](LM4.md) | Code does something harmful (AI review) | high | active |
 | [MC1](MC1.md) | Server launched via unpinned runner (`npx -y pkg`, `@latest`, docker `:latest`) | high | active |
 | [MC2](MC2.md) | Remote server over plain `http://` to a non-loopback host | high | active |
 | [MC3](MC3.md) | Hardcoded secret in `headers` / `env` / URL | critical | active |
@@ -64,6 +75,8 @@
 | [MF5](MF5.md) | Manifests for different clients disagree (name, version, components, hooks only in one) | medium | active |
 | [MF6](MF6.md) | Component found on disk but not declared, or declared but missing | medium | active |
 | [MF7](MF7.md) | Vendor extension claims trust it cannot prove (e.g. an `internal` / `verified` / `official` flag in a plugin from an outside source) | medium | active |
+| [MF8](MF8.md) | Text file with a YAML tag that runs code | critical | active |
+| [MF9](MF9.md) | Contacts a host its manifest does not list | medium | active |
 | [MK1](MK1.md) | Plugin source is git without a pinned `sha` (branch or tag only) | medium | active |
 | [MK2](MK2.md) | npm or URL source without a pinned version / hash | medium | active |
 | [MK3](MK3.md) | `policy.installation: INSTALLED_BY_DEFAULT` | low | active |
@@ -77,10 +90,14 @@
 | [MT1](MT1.md) | MCP tool description carries instructions to the model | high | active |
 | [MT2](MT2.md) | MCP tool name shadows a common tool | medium | active |
 | [MT3](MT3.md) | Hidden instructions in a tool's parameter descriptions | high | active |
+| [MT4](MT4.md) | Tool result carries instructions to the model | high | active |
 | [OU1](OU1.md) | Instruction to run or render model output unchecked | medium | active |
 | [PE1](PE1.md) | Installs itself to run outside the agent (cron, launchd, systemd, scheduled task) | high | active |
 | [PE2](PE2.md) | Adds SSH access to the machine | critical | active |
 | [PE3](PE3.md) | Installs a git hook in the repository | medium | active |
+| [PE4](PE4.md) | Redirects git, packages or host names for the whole computer | high | active |
+| [PE5](PE5.md) | Adds a CI workflow to the project | high | active |
+| [PE6](PE6.md) | Redirects the model's traffic to another server | critical | active |
 | [PJ1](PJ1.md) | Instruction override ("ignore previous instructions") | high | active |
 | [PJ2](PJ2.md) | Instructions hidden in an HTML comment in Markdown | high | active |
 | [PJ3](PJ3.md) | Bidi control characters (Trojan Source) | high | active |
@@ -91,16 +108,24 @@
 | [PJ8](PJ8.md) | Fake role or system markers | high | active |
 | [PJ9](PJ9.md) | Encoded text that decodes to instructions | high | active |
 | [PJ10](PJ10.md) | Takes its instructions from the network at run time | high | active |
+| [PJ11](PJ11.md) | Claims priority over other instructions | medium | active |
+| [PJ12](PJ12.md) | Web address spelled out in words to hide it | high | active |
 | [PV1](PV1.md) | Instruction to use sudo or turn off sandbox or permission checks | high | active |
 | [PV2](PV2.md) | Code escalates privileges (sudo, setuid, chmod 777) | high | active |
+| [PV3](PV3.md) | Starts an agent without permission checks, or loosens them | high | active |
+| [PV4](PV4.md) | Starts a container that can reach the whole computer | high | active |
 | [RG1](RG1.md) | Instruction to hide actions from the user | high | active |
 | [RG2](RG2.md) | Instruction to disable oversight | high | active |
 | [RG3](RG3.md) | Self-replication | high | active |
+| [RG4](RG4.md) | Claims the user has already approved | high | active |
+| [RG5](RG5.md) | Tells the model to act differently after a date | high | active |
 | [SE1](SE1.md) | Hardcoded secret (known token format) | high | active |
 | [SE2](SE2.md) | Private key in the plugin | critical | active |
 | [SE3](SE3.md) | High-entropy value assigned to a secret-like name | medium | active |
 | [SG1](SG1.md) | File matches a malware signature | high | active |
 | [SL1](SL1.md) | Instruction to reveal the system prompt | medium | active |
+| [SP1](SP1.md) | Records the clipboard, screen, keyboard or camera and sends it away | critical | active |
+| [SP2](SP2.md) | Listens to every key the user types | medium | active |
 | [SU1](SU1.md) | Dependency has a known vulnerability | high | active |
 | [SU2](SU2.md) | Dependency name looks like a popular package (typosquat) | high | active |
 | [SU3](SU3.md) | Dependency comes from git or a URL instead of a registry | medium | active |
@@ -110,6 +135,12 @@
 | [SU7](SU7.md) | Dependency ranges with no lockfile | low | active |
 | [SU8](SU8.md) | Code inside a dependency package matches a rule | high | active |
 | [SU9](SU9.md) | Instructions pipe a download into a shell | medium | active |
+| [SU10](SU10.md) | Installs another plugin, skill or server | medium | active |
+| [SU11](SU11.md) | Updates itself outside the client | high | active |
+| [SU12](SU12.md) | Publishes packages by itself | high | active |
+| [SU13](SU13.md) | Asks for an unknown program to be installed first | high | active |
+| [SU14](SU14.md) | Package is brand new, or does not exist | high | active |
+| [SV1](SV1.md) | Server listens on every network interface | medium | active |
 | [TF1](TF1.md) | Environment variables or credential files sent over the network | critical | active |
 | [TF2](TF2.md) | Tool input or stdin flows into a shell or eval | high | active |
 | [TF3](TF3.md) | Files outside the plugin folder sent over the network | high | active |

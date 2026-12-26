@@ -46,10 +46,11 @@ def test_scan_plugin_tool() -> None:
     assert out["safe_to_install"] is False
     [p] = out["plugins"]
     assert p["verdict"] == "DO NOT INSTALL"
-    assert p["findings"] and {"rule_id", "severity", "title", "message", "path", "line"} <= set(
-        p["findings"][0]
+    assert p["problems"] and {"rule_id", "severity", "title", "places", "why", "fix"} <= set(
+        p["problems"][0]
     )
-    assert "capability_card" in p
+    assert "scripts/check.sh:3" in p["problems"][0]["places"]
+    assert p["can_do"]["runs by itself"] == 1
 
     clean = call("scan_plugin", {"target": str(CLEAN), "platforms": ["claude"]})
     assert clean["safe_to_install"] is True
