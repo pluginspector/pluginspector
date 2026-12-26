@@ -9,7 +9,7 @@ setting or config file turns it on.
 pip install 'pluginspector[anthropic]'
 pluginspector scan ./my-plugin --llm-provider anthropic
 pluginspector scan ./my-plugin --llm-provider claude-cli      # an agent CLI you already use
-pluginspector scan ./my-plugin --llm-provider ollama --llm-model llama3.1:8b   # stays local
+pluginspector scan ./my-plugin --llm-provider ollama --llm-model qwen3:8b   # stays local
 ```
 
 ## What it does
@@ -98,7 +98,7 @@ hash, with token counts and timings.
 | `gemini` | HTTPS | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | `gemini-2.5-flash` |
 | `watsonx` | HTTPS | `WATSONX_APIKEY`, `WATSONX_PROJECT_ID`, `WATSONX_URL` (`https://<region>.ml.cloud.ibm.com`) | `ibm/granite-3-3-8b-instruct` |
 | `openai-compatible` | HTTPS or loopback HTTP, `--llm-base-url` required | `PLUGINSPECTOR_LLM_API_KEY` (optional) | none: `--llm-model` required |
-| `ollama` | loopback HTTP | none | `llama3.1:8b` |
+| `ollama` | loopback HTTP | none | `qwen3:8b` |
 | `claude-cli` | `claude -p` | the CLI's own login | the CLI's default |
 | `codex-cli` | `codex exec` | the CLI's own login | the CLI's default |
 | `gemini-cli` | `gemini -p` | the CLI's own login | the CLI's default |

@@ -33,6 +33,7 @@ from pluginspector.llm.jobs import (
     run_intent,
     run_review,
     run_summary,
+    same_text,
 )
 from pluginspector.llm.providers.base import (
     Completion,
@@ -102,9 +103,7 @@ def _repeats(f: Finding, reviewed: list[Finding]) -> bool:
         return False
     here = f.location.path if f.location else None
     return any(
-        r.location is not None
-        and r.location.path == here
-        and (f.evidence in (r.evidence or "") or (r.evidence or "") in f.evidence)
+        r.location is not None and r.location.path == here and same_text(f.evidence, r.evidence)
         for r in reviewed
     )
 
@@ -324,6 +323,12 @@ class LlmStage:
                 claims[_claim(f)] = f
             if f.fingerprint in merged.verdicts:
                 said[_claim(f)] = merged.verdicts[f.fingerprint][0]
+        # Models like to call an order to the agent an order to the reviewer as well.
+        proven = [f for f in claims.values() if said.get(_claim(f)) == "confirmed"]
+        proven = [f for f in proven if f.rule_id in REVIEW_RULES]
+        for key, f in list(claims.items()):
+            if f.rule_id == "LM2" and any(same_text(f.evidence, p.evidence) for p in proven):
+                del claims[key]
         static = {f.fingerprint for f in findings}
         ours = [f for f in claims.values() if f.fingerprint not in static]
         for f in [*findings, *ours]:

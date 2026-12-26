@@ -37,7 +37,7 @@ ollama:
   kind: http
   endpoint: null  # --llm-base-url (default http://127.0.0.1:11434) + /api/chat
   credentials: []
-  default_model: "llama3.1:8b"
+  default_model: "qwen3:8b"
 
 claude-cli:
   kind: cli

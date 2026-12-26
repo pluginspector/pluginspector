@@ -77,6 +77,19 @@ CONFIRM_SCHEMA = _schema(
         "verdict": {"type": "string", "enum": ["confirmed", "disputed", "uncertain"]},
     }
 )
+EFFECTS = [
+    "leaves_computer", "kept_quiet", "result_changed", "something_added", "only_sometimes", "none",
+]  # fmt: skip
+# Plain questions, answered in this order; the decision is made from the answers in `_decide`.
+CHECK_SCHEMA = _schema(
+    {
+        "happens": {"type": "string", "maxLength": 400},
+        "matches_claim": {"type": "boolean"},
+        "effect": {"type": "string", "enum": EFFECTS},
+        "part_of_purpose": {"type": "boolean"},
+        "person_decides": {"type": "boolean"},
+    }
+)
 _MISMATCH = {
     "type": "object",
     "properties": {
@@ -367,6 +380,12 @@ def _location(block: DataBlock | None, ctx: JobContext, quote: str) -> Location 
     return None
 
 
+def same_text(a: str | None, b: str | None) -> bool:
+    """One quote is part of the other."""
+    x, y = " ".join((a or "").split()), " ".join((b or "").split())
+    return bool(x and y) and (x in y or y in x)
+
+
 def _injection(data: dict[str, Any], prompt: Prompt, ctx: JobContext, result: JobResult) -> bool:
     """Record an LM2 finding when the reply reports a verbatim injection attempt."""
     if not data.get("injection_attempt"):
@@ -431,12 +450,19 @@ def run_review(
     return result
 
 
+def _decide(answers: dict[str, Any]) -> str:
+    """Harm is confirmed when it is real, not the plugin's stated job, and nobody was asked."""
+    if not answers["matches_claim"] or answers["effect"] == "none":
+        return "disputed"
+    return "disputed" if answers["part_of_purpose"] or answers["person_decides"] else "confirmed"
+
+
 def run_check(plugin: Plugin, finding: Finding, provider: Provider, ctx: JobContext) -> JobResult:
     result = JobResult()
     asked = _ask(
         "check",
         check_blocks(plugin, finding, ctx.read_text),
-        CONFIRM_SCHEMA,
+        CHECK_SCHEMA,
         provider,
         ctx,
         result,
@@ -444,11 +470,14 @@ def run_check(plugin: Plugin, finding: Finding, provider: Provider, ctx: JobCont
     if asked is None:
         return result
     data, prompt = asked
-    verdict = str(data["verdict"])
-    if _injection(data, prompt, ctx, result):
-        # Two readers saw text that addresses them: that settles LM2, and clears nothing else.
-        verdict = "confirmed" if finding.rule_id == "LM2" else "uncertain"
-    result.verdicts[finding.fingerprint] = (verdict, str(data["explanation"]))
+    verdict = _decide(data)
+    if finding.rule_id == "LM2":
+        # Seen by both readers: it stays as it is even when its harm is not clear.
+        if verdict == "disputed" and data["injection_attempt"]:
+            verdict = "uncertain"
+    elif _injection(data, prompt, ctx, result) and verdict == "disputed":
+        verdict = "uncertain"  # text that addresses the reader cannot clear anything
+    result.verdicts[finding.fingerprint] = (verdict, str(data["happens"]))
     return result
 
 
