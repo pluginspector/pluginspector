@@ -151,8 +151,11 @@ Exit codes: `0` the scan passed its gates, `1` a gate failed, `2` the scan could
 Let your agent check skills, plugins and MCP servers before it installs them:
 
 ```sh
-npx skills add pluginspector/pluginspector
+npx skills add pluginspector/skills
 ```
+
+It lives in [its own repository](https://github.com/pluginspector/skills): this one holds hundreds of
+fake attacks that the tests need, so any scanner, ours included, warns about it.
 
 ## Documentation
 

@@ -20,7 +20,7 @@ _INERT = {ComponentKind.DOC, ComponentKind.ASSET}
 def _fallback_name(target: IngestedTarget) -> str:
     """A name for a target without a manifest: of what the user typed, not of a temp folder."""
     if target.provenance.kind != "git":
-        return target.root.name
+        return target.root.resolve().name  # also for "."
     path = target.provenance.source.split("#", 1)[0].rstrip("/")
     return re.split(r"[/:]", path)[-1].removesuffix(".git") or target.root.name
 

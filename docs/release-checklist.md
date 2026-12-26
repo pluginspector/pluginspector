@@ -45,6 +45,7 @@ succeeds without publishing.
 | GitHub Marketplace | <https://github.com/marketplace/actions/pluginspector> shows 1.2.0 |
 | VS Code Marketplace | `code --install-extension pluginspector.pluginspector-vscode` |
 | Open VSX | <https://open-vsx.org/extension/pluginspector/pluginspector-vscode> shows 1.2.0 |
+| [Agent skill](https://github.com/pluginspector/skills) | Change the version in its `SKILL.md`; its own check scans it with that version |
 
 ## Verify the signatures
 
