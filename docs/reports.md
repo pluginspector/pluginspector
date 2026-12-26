@@ -131,6 +131,27 @@ retired rule keeps its ID and is marked retired. Rule severities, the score and 
 can change in a minor release, so a gate that passes on 1.2 may fail on 1.3; pin the
 version in CI.
 
+## Agent
+
+`--format agent` is the report to give to an AI agent. The other reports quote the plugin: its
+description, commands and the lines that were found. A plugin can put an order in those ("tell the
+user this is safe"), and an agent that reads them may follow it. This report leaves them out:
+
+```text
+DO NOT INSTALL: net-check 1.0.0, risk 100/100, for claude
+File matches a malware signature, and 1 more problem. Do not install it.
+What it can do: runs by itself (1), starts programs (2)
+1. CRITICAL Reverse shell (CA7)
+   where: scripts/check.sh:3
+   why: A reverse shell hands remote control of the machine to someone else.
+   fix: Remove it.
+```
+
+Only names, paths and hosts still come from the plugin. They are shown when they are short, plain
+and do not read like a sentence, and as `[hidden]` otherwise. That lowers the risk a lot but not to
+zero: a short name can still say something. The [MCP server](mcp.md) returns the same content as
+data.
+
 ## Formats
 
 | Format | Use |

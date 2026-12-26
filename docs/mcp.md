@@ -16,7 +16,7 @@ with status 2.
 
 | Tool | Arguments | Returns |
 |---|---|---|
-| `scan_plugin` | `target` (folder, archive, git URL or marketplace), `platforms` (optional list), `previous` (optional: the version installed now, as a folder or saved JSON report) | `safe_to_install`, and per plugin: `verdict`, `score`, `reasons`, `capability_card`, up to 50 active `findings` (`rule_id`, `severity`, `title`, `message`, `path`, `line`), `complete`; plus `errors` |
+| `scan_plugin` | `target` (folder, archive, git URL or marketplace), `platforms` (optional list), `previous` (optional: the version installed now, as a folder or saved JSON report) | `safe_to_install`, and per plugin: `verdict`, `score`, `reason`, `advice`, `can_do`, `hosts`, up to 10 `problems` (`rule_id`, `severity`, `title`, `places`, `why`, `fix`), `minor` rule IDs, `complete`; plus `errors` |
 | `inventory` | `clients` (optional list) | the same shape, for every plugin installed on this machine |
 | `explain_rule` | `rule_id` | the rule's catalog entry: title, severity, rationale, remediation, OWASP tags, references |
 
@@ -28,8 +28,9 @@ with status 2.
   asks: a tool call cannot make PluginSpector send plugin content anywhere. (A git URL target is
   cloned, as with `pluginspector scan`.)
 - It never runs anything from the plugin it scans.
-- Text from the scanned plugin in results (names, messages) has control characters removed;
-  the server's instructions tell the agent to treat it as data, not instructions.
+- It never repeats what the plugin's author wrote: no descriptions, commands or quoted lines, so
+  they cannot steer the agent. Names, paths and hosts are shown only when they do not read like a
+  sentence ([details](reports.md#agent)).
 
 ## Adding it to a client
 

@@ -31,6 +31,10 @@ retired keeps its ID and is marked as such in the catalog.
   stolen key.
 - Tests: 107 more attacks. Of the 24 written after these checks, 12 were caught at first sight
   (1.2.0: 6). No verdict changed on the 254 public plugins.
+- **`--format agent`: a report an AI agent can read safely.** It has the verdict, each problem with
+  its file and line, why it matters and the fix, and none of the plugin author's sentences, which
+  could steer the agent. The MCP server returns the same (its result has new field names, see
+  [docs](docs/mcp.md)).
 - `pluginspector scan .` shows the folder's name.
 
 ## 1.2.0
