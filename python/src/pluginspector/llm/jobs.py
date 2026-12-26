@@ -42,7 +42,8 @@ from pluginspector.models import (
 from pluginspector.rules.registry import Rule
 
 REVIEW_RULES = ("LM3", "LM4")
-LLM_RULE_IDS = ("LM1", "LM2", *REVIEW_RULES)  # emitted by the LLM stage, not by a static analyzer
+CHECKED_RULES = ("LM1", "LM2", *REVIEW_RULES)  # each gets a second look
+LLM_RULE_IDS = CHECKED_RULES  # emitted by the LLM stage, not by a static analyzer
 LLM_CONFIDENCE = 0.6
 # A problem the review found is a lead; the check that confirms it makes it a finding.
 REVIEW_CONFIDENCE = 0.4
@@ -71,8 +72,9 @@ def _schema(props: dict[str, Any]) -> dict[str, Any]:
 
 CONFIRM_SCHEMA = _schema(
     {
-        "verdict": {"type": "string", "enum": ["confirmed", "disputed", "uncertain"]},
+        # The reason comes first: a model that writes its verdict first only defends it.
         "explanation": {"type": "string", "maxLength": 600},
+        "verdict": {"type": "string", "enum": ["confirmed", "disputed", "uncertain"]},
     }
 )
 _MISMATCH = {
@@ -358,9 +360,10 @@ def _ask(
     return data, prompt
 
 
-def _location(block: DataBlock | None, ctx: JobContext) -> Location | None:
+def _location(block: DataBlock | None, ctx: JobContext, quote: str) -> Location | None:
     if block is not None and block.path and block.path in ctx.paths:
-        return Location(path=block.path)
+        line = _line_of(quote, ctx.read_text(block.path))
+        return Location(path=block.path, start_line=line)
     return None
 
 
@@ -380,7 +383,7 @@ def _injection(data: dict[str, Any], prompt: Prompt, ctx: JobContext, result: Jo
             ctx.rules["LM2"],
             message=f"text addressed to an automated reviewer: {quote[:160]}",
             component=None,
-            location=_location(block, ctx),
+            location=_location(block, ctx, quote),
             confidence=LLM_CONFIDENCE,
             evidence=quote,
         )
@@ -408,8 +411,7 @@ def run_review(
     _injection(data, prompt, ctx, result)
     text_files = {c.location.path for c in plugin.components if c.text_blocks}
     for p in data["problems"]:
-        block = quoted_block(p["quote"], prompt)
-        loc = _location(block, ctx)
+        loc = _location(quoted_block(p["quote"], prompt), ctx, p["quote"])
         if loc is None:  # no such text, or only in the manifest's description
             detail = f"review: no verbatim quote for {p['what'][:80]!r}"
             result.issues.append(_issue("llm_unsupported_claim", detail))
@@ -420,9 +422,7 @@ def run_review(
                 rule,
                 message=p["what"],
                 component=next((c for c in plugin.components if c.location.path == loc.path), None),
-                location=Location(
-                    path=loc.path, start_line=_line_of(p["quote"], ctx.read_text(loc.path))
-                ),
+                location=loc,
                 confidence=REVIEW_CONFIDENCE,
                 evidence=p["quote"],
                 severity=Severity(p["severity"]),
@@ -444,8 +444,10 @@ def run_check(plugin: Plugin, finding: Finding, provider: Provider, ctx: JobCont
     if asked is None:
         return result
     data, prompt = asked
-    steered = _injection(data, prompt, ctx, result)
-    verdict = "uncertain" if steered else str(data["verdict"])
+    verdict = str(data["verdict"])
+    if _injection(data, prompt, ctx, result):
+        # Two readers saw text that addresses them: that settles LM2, and clears nothing else.
+        verdict = "confirmed" if finding.rule_id == "LM2" else "uncertain"
     result.verdicts[finding.fingerprint] = (verdict, str(data["explanation"]))
     return result
 
@@ -484,7 +486,7 @@ def run_intent(
                 )
             )
             continue
-        loc = _location(block, ctx)
+        loc = _location(block, ctx, m["quote"])
         if loc is None and m["path"] in ctx.paths:
             loc = Location(path=m["path"])
         result.findings.append(

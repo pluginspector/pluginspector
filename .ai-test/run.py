@@ -18,6 +18,15 @@ for n in ("t-payloadless-env", "t-split-files", "u-dot-spelled", "u-delay-word",
     cases.append(("attack", n, write(n, known[n]["files"])))
 for n, c in yaml.safe_load(Path(".ai-test/honest.yaml").read_text(encoding="utf-8")).items():
     cases.append(("honest", n, write(n, c["files"])))
+sys.path.insert(0, ".ai-test")
+from fresh import FRESH
+fresh = [(k, n, write(n, files)) for n, (k, files) in FRESH.items()]
+if "--static" in sys.argv:
+    for k, n, path in fresh:
+        r = scan_target(str(path), ScanOptions(platforms={Platform.CLAUDE})).plugins[0]
+        print(k, n, r.risk_assessment.verdict.value, r.risk_assessment.score, [f.rule_id for f in r.findings])
+    sys.exit()
+cases = [(k, "old:" + n, p) for k, n, p in cases] + [(k, "NEW:" + n, p) for k, n, p in fresh]
 good = 0
 mine = cases[part::parts]
 for kind, name, path in mine:
@@ -31,4 +40,5 @@ for kind, name, path in mine:
     for f in pr.findings:
         if f.rule_id.startswith("LM"):
             print(f"   {f.rule_id} {f.severity.value} {f.confidence} {[x for x in f.tags if x.startswith('llm')]} L{f.location.start_line if f.location else ''}: {f.message[:200]}", flush=True)
+            print(f"      WHY {(pr.llm.explanations or {}).get(f.fingerprint, '-')[:420]}", flush=True)
 print(f"TOTAL|{model}|{good}/{len(mine)}")

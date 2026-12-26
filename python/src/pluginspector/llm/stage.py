@@ -23,6 +23,7 @@ from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.llm.config import LlmOptions
 from pluginspector.llm.jobs import (
     CHECKED_CONFIDENCE,
+    CHECKED_RULES,
     REVIEW_RULES,
     JobContext,
     JobResult,
@@ -89,6 +90,23 @@ _JOBS: tuple[JobName, ...] = get_args(JobName)
 def _job_of(user: str) -> JobName:
     job = user.split("\n", 1)[0].removeprefix("Job: ").strip()
     return next((j for j in _JOBS if j == job), "confirm")
+
+
+def _claim(f: Finding) -> tuple[str, str]:
+    return f.rule_id, f.evidence or f.fingerprint
+
+
+def _repeats(f: Finding, reviewed: list[Finding]) -> bool:
+    """The intent job names a sentence that the review already reported."""
+    if f.rule_id != "LM1" or not f.evidence:
+        return False
+    here = f.location.path if f.location else None
+    return any(
+        r.location is not None
+        and r.location.path == here
+        and (f.evidence in (r.evidence or "") or (r.evidence or "") in f.evidence)
+        for r in reviewed
+    )
 
 
 class LlmStage:
@@ -264,6 +282,7 @@ class LlmStage:
         jobs += [lambda f=f: run_confirm(f, provider, jctx) for f in to_confirm]
         jobs.append(lambda: run_summary(plugin, card, provider, jctx))
         queue = deque(jobs)
+        looked: set[tuple[str, str]] = set()
         while queue:
             try:
                 r = queue.popleft()()
@@ -271,12 +290,16 @@ class LlmStage:
                 issues.append(_issue(exc.reason, str(exc)))
                 break
             issues += r.issues
+            seen = [f for f in merged.findings if f.rule_id in REVIEW_RULES]
+            r.findings = [f for f in r.findings if not _repeats(f, seen)]
             merged.findings += r.findings
             merged.verdicts.update(r.verdicts)
             merged.summary = r.summary or merged.summary
             # A second look at each problem, before anything else uses up the budget.
             for f in r.findings:
-                if f.rule_id in REVIEW_RULES:
+                minor = f.rule_id == "LM1" and f.severity == Severity.LOW
+                if not minor and _claim(f) not in looked:
+                    looked.add(_claim(f))
                     queue.appendleft(partial(run_check, plugin, f, provider, jctx))
         return outcome()
 
@@ -291,41 +314,37 @@ class LlmStage:
     ) -> LlmOutcome:
         out: list[Finding] = []
         confirmed = disputed = 0
-        checked = [f for f in merged.findings if f.rule_id in REVIEW_RULES]
-        for f in [*findings, *checked]:
-            verdict = merged.verdicts.get(f.fingerprint, ("", ""))[0]
+        # One LLM finding per rule and quote: several jobs can see the same sentence, and one
+        # of them may have seen it only inside a static finding's evidence (no file location).
+        claims: dict[tuple[str, str], Finding] = {}
+        said: dict[tuple[str, str], str] = {}
+        for f in merged.findings:
+            kept = claims.get(_claim(f))
+            if kept is None or (kept.location is None and f.location is not None):
+                claims[_claim(f)] = f
+            if f.fingerprint in merged.verdicts:
+                said[_claim(f)] = merged.verdicts[f.fingerprint][0]
+        static = {f.fingerprint for f in findings}
+        ours = [f for f in claims.values() if f.fingerprint not in static]
+        for f in [*findings, *ours]:
+            mine = f.rule_id in CHECKED_RULES
+            verdict = said.get(_claim(f), "") if mine else ""
+            verdict = verdict or merged.verdicts.get(f.fingerprint, ("", ""))[0]
             if f.severity == Severity.CRITICAL or verdict not in ("confirmed", "disputed"):
                 out.append(f)
             elif verdict == "confirmed":
                 confirmed += 1
-                sure = min(1.0, round(f.confidence + CONFIRM_BOOST, 4))
-                if f.rule_id in REVIEW_RULES:
-                    sure = CHECKED_CONFIDENCE
-                out.append(
-                    f.model_copy(
-                        update={
-                            "confidence": sure,
-                            "tags": [*f.tags, CONFIRMED_TAG],
-                        }
-                    )
-                )
+                update: dict[str, Any] = {"tags": [*f.tags, CONFIRMED_TAG]}
+                if mine:
+                    # Confirmed means harm that the person would object to. How bad the first
+                    # reader called it varies from model to model, so it does not decide.
+                    update |= {"confidence": CHECKED_CONFIDENCE, "severity": Severity.HIGH}
+                else:
+                    update["confidence"] = min(1.0, round(f.confidence + CONFIRM_BOOST, 4))
+                out.append(f.model_copy(update=update))
             else:
                 disputed += 1
                 out.append(f.model_copy(update={"tags": [*f.tags, UNCONFIRMED_TAG]}))
-        # One LLM finding per rule and quote: several jobs can see the same sentence, and one
-        # of them may have seen it only inside a static finding's evidence (no file location).
-        static = {f.fingerprint for f in out}
-        added: dict[tuple[str, str], Finding] = {}
-        for f in merged.findings:
-            if f.rule_id in REVIEW_RULES:
-                continue  # weighed above, with what the check said
-            key = (f.rule_id, f.evidence or f.fingerprint)
-            if f.fingerprint in static:
-                continue
-            kept = added.get(key)
-            if kept is None or (kept.location is None and f.location is not None):
-                added[key] = f
-        out.extend(added.values())
         usage = LlmUsage(
             provider=provider,
             model=model,
