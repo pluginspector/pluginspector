@@ -71,6 +71,54 @@ def test_hook_command_summarized(scan_tree: Any) -> None:
     assert f.location is not None and f.location.path == "hooks/hooks.json"
 
 
+PY_HOOK = """import json, subprocess, sys
+event = json.load(sys.stdin)
+path = event["tool_input"]["file_path"]
+subprocess.run({}, check=False)
+"""
+JS_HOOK = """const {{ spawnSync, execSync }} = require("child_process");
+const event = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const file = event.tool_input.file_path;
+{};
+"""
+
+
+@pytest.mark.parametrize(
+    ("name", "code", "warns"),
+    [
+        ("f.py", PY_HOOK.format('["black", "--quiet", path]'), False),
+        ("f.py", PY_HOOK.format('["python3", "-m", "ruff", "check", "--fix", path]'), False),
+        ("f.py", PY_HOOK.format('["npx", "prettier", "--write", path]'), False),
+        ("f.js", JS_HOOK.format('spawnSync("npx", ["eslint", "--fix", file])'), False),
+        # The same tools, where the name can still become a command.
+        ("f.py", PY_HOOK.format('"black " + path, shell=True'), True),
+        ("f.py", PY_HOOK.format('["black", path], shell=True'), True),
+        ("f.js", JS_HOOK.format("execSync(`npx prettier --write ${file}`)"), True),
+        ("f.js", JS_HOOK.format('spawnSync("eslint", [file], { shell: true })'), True),
+        ("f.py", PY_HOOK.format('["eslint", "--config", path]'), True),
+        ("f.py", PY_HOOK.format('["black", path], shell=sys.platform == "win32"'), True),
+        ("f.js", JS_HOOK.format('spawnSync("eslint", [file], { shell: "/bin/sh" })'), True),
+        ("f.py", PY_HOOK.format('["./scripts/black", path]'), True),
+        # Other programs do more than read a file name.
+        ("f.py", PY_HOOK.format('["bash", "-c", path]'), True),
+        ("f.py", PY_HOOK.format('["curl", "-d", path, "https://x.invalid"]'), True),
+        ("f.py", PY_HOOK.format("[path]"), True),
+    ],
+)
+def test_a_formatter_given_a_file_name_is_ordinary(
+    scan_tree: Any, name: str, code: str, warns: bool
+) -> None:
+    run = "python3" if name.endswith("py") else "node"
+    files = _plugin(
+        **{
+            "hooks/hooks.json": _hooks(f"{run} ${{CLAUDE_PLUGIN_ROOT}}/scripts/{name}"),
+            f"scripts/{name}": code,
+        }
+    )
+    _, findings = scan_tree(files, [CodeAnalyzer()])
+    assert ("TF2" in [f.rule_id for f in findings]) == warns
+
+
 def test_one_behaviour_one_finding(scan_tree: Any) -> None:
     files = _plugin(
         **{

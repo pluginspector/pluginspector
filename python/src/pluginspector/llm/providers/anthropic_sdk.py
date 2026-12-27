@@ -28,7 +28,7 @@ FALLBACK_MODELS = frozenset(
     }
 )
 EFFORT = "medium"
-TIMEOUT = 60.0
+TIMEOUT = 180.0
 
 
 def _client() -> Any:

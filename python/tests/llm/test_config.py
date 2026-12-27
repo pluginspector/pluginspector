@@ -39,6 +39,16 @@ def test_budget_reads_workflow_seconds(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Budget().max_seconds == 1080.0
 
 
+def test_a_local_model_gets_more_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    def seconds(provider: str) -> float:
+        return options_from_cli(provider, "m", None, "en", None, None).budget.max_seconds
+
+    monkeypatch.delenv("PLUGINSPECTOR_MAX_WORKFLOW_SECONDS", raising=False)
+    assert (seconds("ollama"), seconds("openai")) == (7200.0, 1080.0)
+    monkeypatch.setenv("PLUGINSPECTOR_MAX_WORKFLOW_SECONDS", "30")
+    assert seconds("ollama") == 30.0
+
+
 def test_options_from_cli_errors() -> None:
     with pytest.raises(click.UsageError, match="anthropic"):
         options_from_cli("nope", None, None, "en", None, None)

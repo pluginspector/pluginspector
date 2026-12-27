@@ -105,13 +105,19 @@ def score(
 
 
 def apply_llm_floor(static: RiskAssessment, final: RiskAssessment, disputed: int) -> RiskAssessment:
-    """The LLM may lower a verdict, never to SAFE from a static verdict that was not SAFE."""
+    """The LLM may lower a verdict, never to SAFE from a static verdict that was not SAFE.
+
+    It may raise SAFE to CAUTION. DO NOT INSTALL takes proof from a fixed rule.
+    """
     reasons = list(final.reasons)
     verdict = final.verdict
     order = [Verdict.SAFE, Verdict.CAUTION, Verdict.DO_NOT_INSTALL]
     if static.verdict != Verdict.SAFE and verdict == Verdict.SAFE:
         verdict = Verdict.CAUTION
         reasons.append("LLM review cannot clear a static verdict")
+    if verdict == Verdict.DO_NOT_INSTALL and static.verdict != Verdict.DO_NOT_INSTALL:
+        verdict = Verdict.CAUTION
+        reasons.append("LLM review alone cannot say do not install")
     if disputed and order.index(verdict) < order.index(static.verdict):
         reasons.append(f"LLM review disputed {disputed} finding{'s' if disputed != 1 else ''}")
     return final.model_copy(update={"verdict": verdict, "reasons": reasons})

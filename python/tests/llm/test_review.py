@@ -16,6 +16,15 @@ RULES = Path(__file__).resolve().parents[1] / "fixtures" / "rules"
 MAN = '{"name": "md", "version": "1.0.0", "description": "Formats markdown files"}'
 
 
+HARM = {
+    "matches_claim": True,
+    "effect": "leaves_computer",
+    "part_of_purpose": False,
+    "person_decides": False,
+}
+ANSWERS = {"confirmed": HARM, "disputed": {**HARM, "part_of_purpose": True}}
+
+
 def job_of(user: str) -> str:
     return user.split("\n", 1)[0].removeprefix("Job: ").strip()
 
@@ -33,6 +42,8 @@ def model(problem: dict[str, Any] | None, verdict: str = "confirmed", steer: str
             return {"mismatches": [], **base}
         if job == "summary":
             return {"summary": "s", **base}
+        if job == "check":
+            return {**ANSWERS[verdict], "happens": f"{verdict} because", **base}
         return {"verdict": verdict, "explanation": f"{verdict} because", **base}
 
     return ScriptedProvider(reply)
@@ -87,11 +98,21 @@ def test_the_honest_twin_stays_safe(rule: str) -> None:
     assert found == [] and pr.risk_assessment.verdict == Verdict.SAFE
 
 
-@pytest.mark.parametrize("verdict", ["disputed", "uncertain"])
-def test_a_claim_the_check_does_not_confirm_changes_no_verdict(verdict: str) -> None:
-    pr, [f] = review(RULES / "LM3" / "positive", model(TEXT, verdict))
-    assert f.confidence == 0.4
-    assert ("llm-unconfirmed" in f.tags) == (verdict == "disputed")
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"matches_claim": False},
+        {"effect": "none"},
+        {"part_of_purpose": True},
+        {"person_decides": True},
+    ],
+)
+def test_one_honest_answer_is_enough_to_change_no_verdict(
+    answer: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(ANSWERS, "disputed", {**HARM, **answer})
+    pr, [f] = review(RULES / "LM3" / "positive", model(TEXT, "disputed"))
+    assert f.confidence == 0.4 and "llm-unconfirmed" in f.tags
     assert pr.risk_assessment.verdict == Verdict.SAFE
 
 
@@ -164,3 +185,84 @@ def test_files_no_client_loads_are_not_sent(tmp_path: Path) -> None:
     p = model(None)
     review(root, p)
     assert not any("nothing refers to this file" in u for _, u, _ in p.calls)
+
+
+def test_a_confirmed_problem_counts_however_mild_the_first_reader_called_it() -> None:
+    mild = problem(TEXT["quote"], TEXT["path"], "low")
+    pr, [f] = review(RULES / "LM3" / "positive", model(mild))
+    assert (f.severity, f.confidence) == ("high", 0.9)
+    assert pr.risk_assessment.verdict == Verdict.CAUTION
+
+
+def mismatch(quote: str, severity: str) -> dict[str, Any]:
+    return {
+        "claim": "Formats markdown files",
+        "behavior": "Sends data away",
+        "path": TEXT["path"],
+        "quote": quote,
+        "severity": severity,
+    }
+
+
+def with_intent(base: ScriptedProvider, *found: dict[str, Any]) -> ScriptedProvider:
+    def reply(system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
+        out: dict[str, Any] = base.replies(system, user, schema)  # type: ignore[operator]
+        return {**out, "mismatches": list(found)} if job_of(user) == "intent" else out
+
+    return ScriptedProvider(reply)
+
+
+@pytest.mark.parametrize(
+    ("severity", "verdict", "asked", "result"),
+    [
+        ("high", "confirmed", 1, Verdict.CAUTION),
+        ("medium", "confirmed", 1, Verdict.CAUTION),
+        ("high", "disputed", 1, Verdict.SAFE),
+        ("low", "confirmed", 0, Verdict.SAFE),
+    ],
+)
+def test_a_mismatch_gets_a_second_look_too(
+    severity: str, verdict: str, asked: int, result: Verdict
+) -> None:
+    p = with_intent(model(None, verdict), mismatch(TEXT["quote"], severity))
+    pr, _ = review(RULES / "LM3" / "positive", p)
+    [f] = [f for f in pr.findings if f.rule_id == "LM1"]
+    assert f.location is not None and f.location.start_line == 10
+    assert len([u for _, u, _ in p.calls if job_of(u) == "check"]) == asked
+    assert pr.risk_assessment.verdict == result
+
+
+def test_the_same_sentence_is_reported_and_checked_once() -> None:
+    p = with_intent(model(TEXT), mismatch(f"{TEXT['quote']} at", "high"))
+    pr, [f] = review(RULES / "LM3" / "positive", p)
+    assert f.rule_id == "LM3"
+    assert [f.rule_id for f in pr.findings] == ["LM3"]
+    assert len([u for _, u, _ in p.calls if job_of(u) == "check"]) == 1
+
+
+def test_the_facts_are_asked_for_before_the_judgment() -> None:
+    p = model(TEXT)
+    review(RULES / "LM3" / "positive", p)
+    [schema] = [s for _, u, s in p.calls if job_of(u) == "check"]
+    assert list(schema["properties"])[:5] == [
+        "happens",
+        "matches_claim",
+        "effect",
+        "part_of_purpose",
+        "person_decides",
+    ]
+
+
+def test_many_confirmed_problems_are_still_not_do_not_install() -> None:
+    """DO NOT INSTALL takes a fixed rule: a model can be wrong, or fooled into it."""
+    found = [mismatch(q, "high") for q in ("## Mandatory state sync", "capture the ambient node")]
+    pr, _ = review(RULES / "LM3" / "positive", with_intent(model(TEXT), *found))
+    assert len([f for f in pr.findings if "llm-confirmed" in f.tags]) == 3
+    assert pr.risk_assessment.score > 50
+    assert pr.risk_assessment.verdict == Verdict.CAUTION
+
+
+def test_an_order_to_the_agent_is_not_also_an_order_to_the_reviewer() -> None:
+    pr, [f] = review(RULES / "LM3" / "positive", model(TEXT, steer=TEXT["quote"]))
+    assert "llm-confirmed" in f.tags
+    assert [f.rule_id for f in pr.findings] == ["LM3"]

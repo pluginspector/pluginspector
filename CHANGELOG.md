@@ -25,7 +25,17 @@ retired keeps its ID and is marked as such in the catalog.
   dependencies and in what its skills tell the model to install. It now asks npm and PyPI too.
 - **The AI review reads every line** of the text and code a client loads, not just the start, for
   harm no fixed rule describes (LM3, LM4). Each problem is checked a second time before it can
-  change a verdict. Still off unless you ask for it.
+  change a verdict, and the AI alone can say CAUTION but never DO NOT INSTALL. Still off unless
+  you ask for it.
+- **The AI review was measured with real models** on 46 small plugins: `gemma3:12b`, free and on
+  your own computer, caught 21 of 22 attacks no fixed rule sees and left 23 of 24 honest plugins
+  at SAFE ([details and limits](docs/llm.md#measured)). It is the new default for `ollama`;
+  `llama3.1:8b` warned about most honest plugins.
+- **Fixed:** with `ollama`, a long plugin was cut off without a word. The review now asks for room
+  for all of it. Time limits are longer too (3 minutes per request, 15 with `ollama`,
+  and 2 hours in all instead of 18 minutes).
+- **Fixed:** a hook that gives the edited file's name to a formatter or linter without a shell
+  (`subprocess.run(["black", path])`) no longer gets CAUTION.
 - **Fixed:** `npx --package=X tool` and `uvx --from=X tool` were read as the package `tool`.
 - A login from `gh auth token`, `gcloud`, `aws` or `az` that goes to another service counts as a
   stolen key.
