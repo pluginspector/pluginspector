@@ -284,7 +284,11 @@ def pipeline_next(done: Setup) -> list[Step]:
     if done.system == "gitlab":
         return [("Commit the file. The next pipeline scans the repository.", "")]
     if not done.marketplace:
-        return [("Commit the file. The next pull request gets a report.", "")]
+        own = " (put your own names for OWNER/REPO)" if "/OWNER/REPO/" in done.badge else ""
+        return [
+            ("Commit the file. The next pull request gets a report.", ""),
+            (f"If you like, show the result in your README{own}:", done.badge),
+        ]
     steps = []
     if done.approved is not None:
         text = (

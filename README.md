@@ -129,6 +129,13 @@ repository and commit the files it writes.
 uvx pluginspector init
 ```
 
+In a plugin repository you can then show the result in your README, with your own names for
+`OWNER/REPO` ([what it means](docs/ci.md#show-the-result-in-your-readme)):
+
+```md
+[![pluginspector](https://github.com/OWNER/REPO/actions/workflows/pluginspector.yml/badge.svg)](https://github.com/pluginspector/pluginspector)
+```
+
 Not sure what to turn on? This lists everything you can use and what each needs, then sets up what
 you choose, step by step:
 

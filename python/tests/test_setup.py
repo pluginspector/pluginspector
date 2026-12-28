@@ -249,3 +249,41 @@ def test_init_shows_what_to_add_to_a_file_that_is_there(tmp_path: Path, system: 
     assert (tmp_path / name).read_text() == "mine: 1\n"
     assert "Add this to it" in r.output
     assert "github.com/pluginspector" in r.output or "githubusercontent.com" in r.output
+
+
+# --- the badge -----------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("url", "repo"),
+    [
+        ("https://github.com/acme/hello.git", "acme/hello"),
+        ("https://github.com/acme/hello.world", "acme/hello.world"),
+        ("https://user:secret@github.com/acme/hello.git", "acme/hello"),
+        ("git@github.com:acme/hello.git", "acme/hello"),
+        ("ssh://git@github.com/acme/hello.git", "acme/hello"),
+        ("https://gitlab.com/acme/hello.git", None),
+        ("https://github.com.evil.invalid/acme/hello.git", None),
+        ("https://github.com/acme/hello)](https://evil.invalid", None),
+    ],
+)
+def test_init_shows_the_badge(plugin: Path, url: str, repo: str | None) -> None:
+    (plugin / ".git").mkdir()
+    other = '[remote "fork"]\n\turl = https://github.com/someone/else.git\n'
+    (plugin / ".git/config").write_text(
+        f'{other}[remote "origin"]\n\turl = {url}\n[branch "main"]\n'
+    )
+    r = run("init", str(plugin))
+    assert r.exit_code == 0, r.output
+    name = repo or "OWNER/REPO"
+    badge = f"https://github.com/{name}/actions/workflows/pluginspector.yml/badge.svg"
+    assert (
+        f"[![pluginspector]({badge})](https://github.com/pluginspector/pluginspector)" in r.output
+    )
+    assert ("your own names" in r.output) is (repo is None)
+    assert "secret" not in r.output
+    assert "evil" not in r.output
+    assert (plugin / ".github/workflows/pluginspector.yml").is_file()  # what the badge is about
+
+
+def test_a_marketplace_gets_no_badge(tmp_path: Path) -> None:
+    root = shutil.copytree(SAMPLE, tmp_path / "market")
+    assert "badge.svg" not in run("init", "--marketplace", str(root)).output
