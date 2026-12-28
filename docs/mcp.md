@@ -37,7 +37,7 @@ with status 2.
 Claude Code:
 
 ```sh
-claude mcp add pluginspector -- npx -y pluginspector@1.3.0 mcp
+claude mcp add pluginspector -- npx -y pluginspector@1.3.1 mcp
 ```
 
 Any client that takes an `mcpServers` JSON block:
@@ -45,10 +45,13 @@ Any client that takes an `mcpServers` JSON block:
 ```json
 {
   "mcpServers": {
-    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.3.0", "mcp"] }
+    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.3.1", "mcp"] }
   }
 }
 ```
+
+It is in the official [MCP Registry](https://registry.modelcontextprotocol.io) as
+`io.github.pluginspector/pluginspector`.
 
 Pin the version, as above: an unpinned `npx -y` runner is exactly what rule MC1 warns about.
 The [PluginSpector plugin](../plugin/README.md) sets this up for all five clients, with a skill

@@ -44,6 +44,16 @@ def test_the_action_and_our_own_plugin_follow() -> None:
         assert json.loads((REPO / "plugin" / manifest).read_text())["version"] == V
 
 
+def test_the_mcp_registry_listing_follows() -> None:
+    server = json.loads((REPO / "server.json").read_text(encoding="utf-8"))
+    npm = json.loads((REPO / "ts/packages/npm-cli/package.json").read_text(encoding="utf-8"))
+    [package] = server["packages"]
+    assert server["version"] == package["version"] == V
+    # The registry refuses a package that does not name the listing back.
+    assert (package["identifier"], server["name"]) == (npm["name"], npm["mcpName"])
+    assert len(server["description"]) <= 100
+
+
 @pytest.mark.parametrize("name", PACKAGES)
 def test_npm_package_versions(name: str) -> None:
     pkg = json.loads((REPO / "ts" / "packages" / name / "package.json").read_text())

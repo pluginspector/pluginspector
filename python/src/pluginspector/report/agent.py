@@ -201,6 +201,8 @@ def to_agent(report: Report, gates: Gates | None = None) -> str:
     else:
         blocks += ["\n".join(_text(p)) for p in view["plugins"]]
     blocks += [f"Note: {e}" for e in view["errors"]]
+    if not blocks:
+        return "No plugins found, so nothing was checked.\n"
     if gates is not None and report.plugins:
         failed = any(failure(pr, gates) for pr in report.plugins)
         blocks.append("Check failed (exit 1)." if failed else "Check passed (exit 0).")

@@ -11,7 +11,8 @@ A release is one tag, `v<version>`. Pushing it runs `.github/workflows/release.y
 4. publishes the GitHub Release: binaries, `.sha256` files, `.sigstore.json` bundles, the
    sdist and wheel, the SBOM and `SHA256SUMS`, with the changelog section as notes;
 5. publishes to PyPI with trusted publishing (no token in the repository);
-6. publishes the npm launcher with provenance, unless that version is already on npm.
+6. publishes the npm launcher with provenance, unless that version is already on npm;
+7. publishes `server.json` to the official MCP Registry.
 
 The GitHub Release is created as soon as the Python package passes, and neither PyPI nor
 npm waits for the binaries: npm publishes right after PyPI. Each binary build attaches its
@@ -134,6 +135,13 @@ release either way.
   open `action.yml` in that repository on github.com and choose "Publish this Action to
   the GitHub Marketplace". Each release then tags `v<version>` there and moves `v<major>`.
 
+### 9. MCP Registry
+
+Nothing to set up: `mcp-registry.yml` publishes `server.json` after npm and signs in as this
+GitHub organization, without a token. Its environment, `mcp-registry`, is created by the first
+run; add a required reviewer there if you want to approve it by hand. If the job fails, run the
+`mcp-registry` workflow from the Actions tab.
+
 ## Every release
 
 1. Make sure `main` is green in CI.
@@ -142,6 +150,7 @@ release either way.
    - `python/src/pluginspector/__init__.py`: `__version__ = "<version>"`
    - `ts/packages/npm-cli/package.json`: `"version": "<version>"`, then `cd ts && npm install`
      to refresh `package-lock.json`.
+   - every other pin, `server.json` included: `tests/test_versions.py` names the ones that are left.
 4. Add a `## <version>` section at the top of `CHANGELOG.md`.
 5. Run the local checks:
 

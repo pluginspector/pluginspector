@@ -50,6 +50,17 @@ def test_publish_jobs_have_environments() -> None:
         assert jobs[name].get("environment"), name
 
 
+def test_the_registry_listing_is_published_after_npm_without_a_token() -> None:
+    call = _load(RELEASE)["jobs"]["mcp-registry"]
+    assert call["needs"] == "npm"
+    wf = _load(REPO / call["uses"])
+    publish = wf["jobs"]["publish"]
+    assert publish["environment"] == "mcp-registry"
+    assert publish["permissions"] == {"contents": "read", "id-token": "write"}
+    assert "secrets." not in yaml.safe_dump(wf)
+    assert "sha256sum -c" in yaml.safe_dump(wf["jobs"]["validate"])
+
+
 def test_optional_publish_jobs_skip_without_secret() -> None:
     jobs = _load(RELEASE)["jobs"]
     for name, secret in OPTIONAL.items():
