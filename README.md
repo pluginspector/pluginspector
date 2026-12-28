@@ -55,7 +55,8 @@ release and publish what happens, misses included.
 | Attack plugins written to evade it | **219 of 234** flagged |
 | New attacks, on first sight | **36 of 63** flagged; most misses then became fixes |
 | Real plugins from 23 public repositories | **1 of 254** wrongly rated DO NOT INSTALL |
-| Automated tests | more than **1,500**, plus fuzzing of every parser |
+| Optional AI review, with a free local model | caught **21 of 22** small attacks that the fixed checks miss, and wrongly warned about 1 of 24 honest plugins ([limits](docs/llm.md#measured)) |
+| Automated tests | more than **2,200**, plus fuzzing of every parser |
 
 The public set holds plugins published by Anthropic, Docker, GitHub, Google, Mozilla, OpenAI,
 Shopify, Stripe and others, pinned to exact commits so anyone can repeat the comparison with
@@ -71,7 +72,7 @@ uvx pluginspector scan ./my-plugin          # run without installing (needs uv)
 pipx install pluginspector                  # install the Python package (Python 3.12+)
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
 docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
-  ghcr.io/pluginspector/pluginspector:1.2.0 scan /scan   # signed image, non-root
+  ghcr.io/pluginspector/pluginspector:1.3.0 scan /scan   # signed image, non-root
 ```
 
 Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every
@@ -166,7 +167,7 @@ fake attacks that the tests need, so any scanner, ours included, warns about it.
 
 ## Documentation
 
-Status: 1.2.0. What changed is in the [changelog](CHANGELOG.md).
+Status: 1.3.0. What changed is in the [changelog](CHANGELOG.md).
 
 - [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [MCP server](docs/mcp.md) · [VS Code](docs/vscode.md) · [Feature checklist](docs/parity.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.
