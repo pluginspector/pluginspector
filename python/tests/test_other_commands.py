@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from click.testing import CliRunner
 
 from pluginspector.cli import main
@@ -34,6 +35,14 @@ def test_inventory_cli_counts(tmp_path: Path) -> None:
     assert len(doc["plugins"]) == 5
     targets = sorted(p["plugin"]["targets"][0] for p in doc["plugins"])
     assert targets == ["bob", "bob", "claude", "copilot", "gemini"]
+
+
+@pytest.mark.parametrize("fmt", ["terminal", "agent"])
+def test_inventory_says_so_when_nothing_is_installed(fmt: str, tmp_path: Path) -> None:
+    home = str(tmp_path)
+    r = invoke("inventory", "--home", home, "--project", home, "--format", fmt)
+    assert r.exit_code == 0, r.output
+    assert r.stdout.strip() == "No plugins found, so nothing was checked."
 
 
 def test_inventory_client_filter(tmp_path: Path) -> None:

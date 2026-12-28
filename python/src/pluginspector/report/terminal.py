@@ -289,6 +289,8 @@ def render_terminal(
         _head(console, pr)
     for err in report.errors:
         _line(console, ("note: ", "yellow"), clean(err))
+    if not report.plugins and not report.errors:
+        _line(console, "No plugins found, so nothing was checked.")
     if gates is not None and report.plugins:
         _result(console, report, gates, details)
 

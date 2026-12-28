@@ -1,0 +1,57 @@
+name: mcp-registry
+
+# The listing in the official MCP Registry (server.json).
+#   pull request that changes it -> the registry validates it, nothing is published
+#   release.yml, after npm       -> publishes it (GitHub OIDC, no token in the repository)
+# To publish by hand, run it from the Actions tab: a version that is already there is accepted.
+
+on:
+  pull_request:
+    paths: [server.json, .github/workflows/mcp-registry.yml]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TOOL: v1.8.45
+  TOOL_SHA256: bc5788bfe84a5766eaed844a17116c12dc4ea1e90d840fa2fa723f7561d05a83
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - &tool
+        name: Get mcp-publisher (pinned)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/tool.tar.gz" \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$TOOL/mcp-publisher_linux_amd64.tar.gz"
+          echo "$TOOL_SHA256  $RUNNER_TEMP/tool.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/tool.tar.gz" -C "$RUNNER_TEMP" mcp-publisher
+      - run: |
+          "$RUNNER_TEMP/mcp-publisher" validate server.json
+
+  publish:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    environment: mcp-registry
+    permissions:
+      contents: read
+      id-token: write # proves to the registry that this is the pluginspector organization
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (v6.0.3+ handles SHA-256 repositories)
+        with:
+          persist-credentials: false
+      - *tool
+      - name: Wait until npm serves this version
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" wait-for-npm --timeout 15m server.json
+      - name: Publish
+        run: |
+          "$RUNNER_TEMP/mcp-publisher" login github-oidc
+          "$RUNNER_TEMP/mcp-publisher" publish --skip-existing server.json

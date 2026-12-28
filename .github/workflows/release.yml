@@ -6,6 +6,7 @@ name: release
 #          -> homebrew (formula on the release; the tap when HOMEBREW_TAP_TOKEN is set)
 #          -> npm (the launcher fetches its binary at run time and falls back to the PyPI
 #             package through uvx while a platform's binary is missing)
+#               -> mcp-registry (server.json, the listing in the official MCP Registry)
 #     -> binaries (each build signs and attaches itself to the release)
 #     -> benchmarks (benchmarks.json and benchmarks.md, docs/benchmarks.md)
 #   python -> image (GHCR, smoke-tested read-only, signed with cosign)
@@ -606,3 +607,11 @@ jobs:
             exit 0
           fi
           npm publish --provenance --access public
+
+  mcp-registry:
+    # The listing names the npm package, so npm has to have this version first.
+    needs: npm
+    uses: ./.github/workflows/mcp-registry.yml
+    permissions:
+      contents: read
+      id-token: write
