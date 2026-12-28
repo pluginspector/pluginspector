@@ -11,6 +11,7 @@ import yaml
 
 from pluginspector._paths import shared_dir
 from pluginspector.models import FileKind
+from pluginspector.parse.agent_plugins import schema_of
 from pluginspector.parse.depth import TOO_DEEP, TooDeep
 from pluginspector.parse.jsonc import loads_jsonc
 from pluginspector.parse.markdown import parse_frontmatter
@@ -77,7 +78,7 @@ def _is_hooks_map(value: Any) -> bool:
         if not is_event or not isinstance(entries, list):
             return False
         if not entries or not all(
-            isinstance(e, dict) and ("hooks" in e or "type" in e) for e in entries
+            isinstance(e, dict) and ("hooks" in e or "type" in e or "command" in e) for e in entries
         ):
             return False
     return True
@@ -135,6 +136,9 @@ def _classify_json(name: str, obj: dict[str, Any]) -> Classification:
     schema = str(obj.get("$schema", ""))
     if "agent-plugins.org/schemas" in schema and "plugin.schema" in schema:
         return Classification(FileKind.MANIFEST_PORTABLE, "portable $schema")
+    portable = schema_of(schema)
+    if portable is not None and portable[0] == "hooks":
+        return Classification(FileKind.HOOKS_CONFIG, "portable hooks $schema")
     has_name = "name" in obj
     if not has_name and (_is_hooks_map(obj.get("hooks")) or _is_hooks_map(obj)):
         return Classification(FileKind.HOOKS_CONFIG, "hook events")

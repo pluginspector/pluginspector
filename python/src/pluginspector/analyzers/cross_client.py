@@ -6,6 +6,7 @@ from collections.abc import Iterable
 
 from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
+from pluginspector.ir.components import PORTABLE
 from pluginspector.models import ComponentKind, Finding, Plugin, Reach
 
 
@@ -18,7 +19,8 @@ class CrossClientAnalyzer:
             if c.kind == ComponentKind.HOOK:
                 auto = sorted(p for p, r in c.loaded_by.items() if r == Reach.AUTO_RUN)
                 asks = sorted(p for p, r in c.loaded_by.items() if r == Reach.ON_DEMAND)
-                if auto and asks:
+                # In the portable format that is the clients' choice, not the author's.
+                if auto and asks and not c.metadata.get(PORTABLE):
                     yield make_finding(
                         ctx.rules["CX1"],
                         message=f"{c.id} runs automatically on {', '.join(auto)} "

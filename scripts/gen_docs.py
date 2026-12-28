@@ -83,6 +83,13 @@ def client_page(p: Profile, profiles: dict[Platform, list[Profile]]) -> str:
     out.append("\n## Components loaded by default\n\n| Kind | Paths |\n|---|---|\n")
     for kind, globs in sorted(p.components.items(), key=lambda kv: kv[0].value):
         out.append(f"| {kind.value} | {_code(list(globs))} |\n")
+    if p.portable_components:
+        out.append(
+            "\nAlso, when the root `plugin.json` is in the Agent Plugins format:\n\n"
+            "| Kind | Paths |\n|---|---|\n"
+        )
+        for kind, globs in sorted(p.portable_components.items(), key=lambda kv: kv[0].value):
+            out.append(f"| {kind.value} | {_code(list(globs))} |\n")
     if p.manifest_component_fields:
         out.append("\n## Manifest fields that declare components\n\n| Field | Kind |\n|---|---|\n")
         for fld, kind in sorted(p.manifest_component_fields.items()):

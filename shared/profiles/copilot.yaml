@@ -7,7 +7,7 @@ components:
   agent: ["com.github.copilot/agents/**/*.md"]
   command: ["com.github.copilot/commands/**/*.md"]
   rule: ["com.github.copilot/rules/**/*.md"]
-  hook: ["com.github.copilot/hooks/hooks.json"]
+  hook: ["hooks.json", "com.github.copilot/hooks/hooks.json"]
   lsp: ["com.github.copilot/lsp.json"]
   script:
     - "com.github.copilot/extensions/*/extension.mjs"
@@ -21,5 +21,9 @@ auto_run_scripts:
   - "com.github.copilot/extensions/*/extension.mjs"
   - "com.github.copilot/extensions/*/extension.cjs"
   - "com.github.copilot/extensions/*/extension.js"
-variables: {}
+variables:
+  PLUGIN_ROOT: root
+  PLUGIN_DATA: data
+  COPILOT_PLUGIN_DATA: data
+  CLAUDE_PLUGIN_DATA: data
 install_roots: [{path: "~/.copilot/installed-plugins", depth: 2}]

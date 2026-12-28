@@ -68,7 +68,7 @@ async function scanner(inputs, deps) {
         throw new Error(`pluginspector@${inputs.version} has no command`);
     return [process.execPath, [join(root, bin)]];
 }
-export async function run(env, deps, actionVersion = "1.3.1") {
+export async function run(env, deps, actionVersion = "1.3.2") {
     const fail = (err) => {
         deps.log(`::error::${err instanceof Error ? err.message : String(err)}`);
         return 2;

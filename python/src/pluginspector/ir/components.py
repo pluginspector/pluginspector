@@ -27,6 +27,7 @@ from pluginspector.models import (
     McpSpec,
     TextBlock,
 )
+from pluginspector.parse.agent_plugins import schema_of
 from pluginspector.parse.depth import TOO_DEEP, TooDeep
 from pluginspector.parse.hooks import MODULE_EVENT, ParsedHook, parse_hooks, parse_monitors
 from pluginspector.parse.issues import ParseIssue
@@ -51,6 +52,7 @@ _INLINE_HOOK_FIELDS = ("hooks", "extensions.com.openai.hooks")
 _INLINE_MONITOR_FIELDS = ("experimental.monitors", "monitors")
 _BUNDLE_EXT = (".mcpb", ".dxt")
 HEADERS_HELPER = "mcp.headers_helper"
+PORTABLE = "portable"  # hook metadata: in the format of Agent Plugins, which has no matcher
 HOST = "host"  # hook metadata: the component whose frontmatter declares it
 _DEFAULT_PROMPT_KEYS = {"default-prompt", "defaultPrompt"}
 
@@ -218,9 +220,14 @@ class _Builder:
         if kind in _MANIFEST_KINDS:
             self.manifest(parse_manifest(path, kind, data))
         elif kind == FileKind.HOOKS_CONFIG:
-            hooks, issues = parse_hooks(loads_jsonc(text))
+            doc = loads_jsonc(text)
+            portable = isinstance(doc, dict) and schema_of(doc.pop("$schema", None)) is not None
+            hooks, issues = parse_hooks(doc)
             self.parse_issues(path, issues)
-            self.components.extend(_hook_component(path, h, {}) for h in hooks)
+            for h in hooks:
+                self.components.append(
+                    _hook_component(path, h, {PORTABLE: True} if portable else {})
+                )
         elif kind == FileKind.MONITORS_CONFIG:
             hooks, issues = parse_monitors(loads_jsonc(text))
             self.parse_issues(path, issues)

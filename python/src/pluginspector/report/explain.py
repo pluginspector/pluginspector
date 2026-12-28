@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 from functools import cache
 
-from pluginspector.analyzers.manifest import MISSING_FILES
+from pluginspector.analyzers.manifest import MISSING_FILES, UNKNOWN_FORMAT
 from pluginspector.models import CapabilityCard, Finding, PluginReport, Report, Severity, Verdict
 from pluginspector.rules.registry import Rule, load_rules
 
@@ -147,6 +147,8 @@ def _unread(pr: PluginReport) -> str:
     reasons = {i.reason for i in pr.analysis_completeness.issues}
     if "source_not_fetched" in reasons:
         return "Its files were not fetched"
+    if UNKNOWN_FORMAT in reasons:
+        return "It uses a newer plugin format than this version of PluginSpector knows"
     if MISSING_FILES in reasons:
         return "It names files that are not here"
     return "Part of it could not be read"

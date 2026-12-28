@@ -39,6 +39,8 @@ $ uvx pluginspector ./markdown-helper
 
 - **Judges what really runs.** It follows the client's own loading rules, then the trail from a
   hook or skill to the scripts it calls and the files those import.
+- **Knows the formats.** The shared [Agent Plugins](https://agent-plugins.org/) format (1.0 and 1.1,
+  with its hooks) as well as each client's own.
 - **Reads code and prose.** Shell, Python, JavaScript and TypeScript are parsed and data is
   followed from secrets to the network; ten more languages are read line by line. Every
   instruction the model will see is checked too.
@@ -73,7 +75,7 @@ uvx pluginspector scan ./my-plugin          # run without installing (needs uv)
 pipx install pluginspector                  # install the Python package (Python 3.12+)
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
 docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
-  ghcr.io/pluginspector/pluginspector:1.3.1 scan /scan   # signed image, non-root
+  ghcr.io/pluginspector/pluginspector:1.3.2 scan /scan   # signed image, non-root
 ```
 
 Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every
@@ -179,7 +181,7 @@ Ask for a scan in the chat: "Is this plugin safe? https://github.com/owner/repo"
 computer and needs Node.js 18 or later. In Claude Code:
 
 ```sh
-claude mcp add pluginspector -- npx -y pluginspector@1.3.1 mcp
+claude mcp add pluginspector -- npx -y pluginspector@1.3.2 mcp
 ```
 
 In any other app that takes MCP servers as JSON:
@@ -187,7 +189,7 @@ In any other app that takes MCP servers as JSON:
 ```json
 {
   "mcpServers": {
-    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.3.1", "mcp"] }
+    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.3.2", "mcp"] }
   }
 }
 ```
@@ -198,7 +200,7 @@ look for `io.github.pluginspector/pluginspector`. What it offers and what it ref
 
 ## Documentation
 
-Status: 1.3.1. What changed is in the [changelog](CHANGELOG.md).
+Status: 1.3.2. What changed is in the [changelog](CHANGELOG.md).
 
 - [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [MCP server](docs/mcp.md) · [VS Code](docs/vscode.md) · [Feature checklist](docs/parity.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.

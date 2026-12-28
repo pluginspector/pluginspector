@@ -5,8 +5,19 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
-## Unreleased
+## 1.3.2
 
+**Please update** if you install plugins for Codex, GitHub Copilot or another app that reads the
+shared [Agent Plugins](https://agent-plugins.org/) format.
+
+- **Agent Plugins 1.1.** Version 1.1 of the format, published on 16 December 2026, lets a plugin
+  bring hooks in a `hooks.json`: commands that run by themselves. Earlier versions of PluginSpector
+  did not read them and could say SAFE. They are now checked like all other hooks, and the scripts
+  they name are read.
+- **A format version PluginSpector does not know is never SAFE.** The scan is incomplete, so the
+  plugin gets CAUTION, and the report says why.
+- **Fixed:** `${PLUGIN_ROOT}` was not understood for GitHub Copilot, so a script named that way was
+  not followed there.
 - `pluginspector init` ends with a badge for your README that shows the result of the last check
   ([docs](docs/ci.md#show-the-result-in-your-readme)).
 

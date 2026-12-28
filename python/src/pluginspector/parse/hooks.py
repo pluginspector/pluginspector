@@ -92,8 +92,10 @@ def parse_hooks(doc: Any) -> tuple[list[ParsedHook], list[ParseIssue]]:
                 issues.append(ParseIssue("hooks_shape", f"{event}: groups is not a list"))
                 continue
             for group in groups:
-                if isinstance(group, dict) and "hooks" not in group and "type" in group:
+                flat = isinstance(group, dict) and "hooks" not in group
+                if flat and ("type" in group or "command" in group):
                     # Copilot CLI: flat entries {"type", "bash"/"powershell", "timeoutSec"}.
+                    # Agent Plugins 1.1: {"command", "args"}, one program and its arguments.
                     group = {"matcher": group.get("matcher"), "hooks": [group]}
                 if not isinstance(group, dict) or not isinstance(group.get("hooks"), list):
                     issues.append(ParseIssue("hooks_shape", f"{event}: bad hook group"))

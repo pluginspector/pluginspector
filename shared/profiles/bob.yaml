@@ -7,6 +7,9 @@ manifests:
     schema: required
     # Bob writes these into plugin.json when it installs a plugin.
     install_fields: [id, displayName, category, disabled]
+# Agent Plugins 1.1. Bob reads the portable format; whether it runs these hooks yet is not
+# documented, so they are taken to run.
+portable_components: {hook: ["hooks.json"]}
 components:
   mcp_server: ["mcp.json", "mcp.template.json"]
   mcp_catalog: ["mcp/*.yaml"]

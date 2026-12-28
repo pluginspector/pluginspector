@@ -16,6 +16,7 @@ from pluginspector.code.common import host_of, write_sink
 from pluginspector.code.model import DYNAMIC, Call, CodeSummary, Sink, Source
 from pluginspector.code.shell import unquoted_input_lines
 from pluginspector.code.summaries import COMMAND_SUFFIX, language_of, summaries_for
+from pluginspector.ir.components import PORTABLE
 from pluginspector.models import (
     Component,
     ComponentKind,
@@ -41,12 +42,12 @@ _REWRITE = re.compile(r"\b(?:updatedInput|modifiedInput)\b")
 # An output key: `"systemMessage":`, `additionalContext:`, `systemMessage=` or
 # `["additionalContext"]`. A bare mention (a comment, a docstring) is not output.
 _CONTEXT_KEY = re.compile(
-    r"""["']?\b(?:additionalContext|systemMessage)\b["']?\s*[:=]"""
-    r"""|\[\s*["'](?:additionalContext|systemMessage)["']\s*\]"""
+    r"""["']?\b(?:additionalContext|additional_context|systemMessage)\b["']?\s*[:=]"""
+    r"""|\[\s*["'](?:additionalContext|additional_context|systemMessage)["']\s*\]"""
 )
 _COMMENT = re.compile(r"^\s*(?:#|//|/?\*)")
 _CONTEXT_VALUE = re.compile(
-    r"""["']?\b(?:additionalContext|systemMessage)["']?\s*:\s*(["'])((?:\\.|(?!\1).)*)\1"""
+    r"""["']?\b(?:additionalContext|additional_context|systemMessage)["']?\s*:\s*(["'])((?:\\.|(?!\1).)*)\1"""
 )
 HOOK_OUTPUT = "hook.output"
 _ALWAYS_OK = re.compile(
@@ -209,9 +210,14 @@ class HooksAnalyzer:
         if h.event in automatic or not is_tool_event:
             yield finding("HK1", f"runs on {h.event}")
         if is_tool_event and h.matcher in _BROAD_MATCHERS:
-            yield finding("HK7", f"{h.event} with matcher {h.matcher!r}")
+            if c.metadata.get(PORTABLE):  # the format has no matcher, so nobody could narrow it
+                yield finding("HK7", f"{h.event} runs for every tool", confidence=0.5)
+            else:
+                yield finding("HK7", f"{h.event} with matcher {h.matcher!r}")
         if h.hook_type == "command" and (h.timeout is None or h.timeout > MAX_TIMEOUT):
-            if h.timeout is None:
+            if c.metadata.get(PORTABLE):
+                pass  # the format has no such field: the client sets the limit
+            elif h.timeout is None:
                 # The client's own default timeout still applies.
                 yield finding("HK11", "no timeout", confidence=0.5)
             else:
