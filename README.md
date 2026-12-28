@@ -9,6 +9,11 @@ session starts, read your files, and tell the model what to do. PluginSpector re
 without running any of it, and tells you what would load, what it could reach, and whether to
 install it.
 
+<p align="center"><img src="docs/assets/pluginspector-in-action.gif" width="900" alt="PluginSpector scans a plugin that says it formats markdown. It opens every file without running any, follows the trail from a session hook to a script that reads AWS credentials and another that sends them to an unknown server, and reports CAUTION, risk 34 of 100, with the reason and the fix."></p>
+
+<details>
+<summary>The same report as text</summary>
+
 ```console
 $ uvx pluginspector ./markdown-helper
 
@@ -29,6 +34,8 @@ $ uvx pluginspector ./markdown-helper
      fix    Do not read credential files. If the plugin needs a token, ask for it in its
             configuration and send it only to the service it belongs to.
 ```
+
+</details>
 
 - **Judges what really runs.** It follows the client's own loading rules, then the trail from a
   hook or skill to the scripts it calls and the files those import.
