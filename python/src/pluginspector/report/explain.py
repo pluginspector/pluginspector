@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, field
 from functools import cache
 
+from pluginspector.analyzers.manifest import MISSING_FILES
 from pluginspector.models import CapabilityCard, Finding, PluginReport, Report, Severity, Verdict
 from pluginspector.rules.registry import Rule, load_rules
 
@@ -142,6 +143,25 @@ def split(pr: PluginReport) -> tuple[list[Problem], list[Problem]]:
     )
 
 
+def _unread(pr: PluginReport) -> str:
+    reasons = {i.reason for i in pr.analysis_completeness.issues}
+    if "source_not_fetched" in reasons:
+        return "Its files were not fetched"
+    if MISSING_FILES in reasons:
+        return "It names files that are not here"
+    return "Part of it could not be read"
+
+
+def nothing_found(pr: PluginReport) -> str:
+    """For an empty capability card: never more than what was really looked at."""
+    done = pr.analysis_completeness
+    if done.complete:
+        return "It runs nothing by itself, contacts no server and reads no secrets."
+    if done.coverage == 0:
+        return "What it can do is not known: none of its files were read."
+    return "What was read runs nothing by itself, contacts no server and reads no secrets."
+
+
 def headline(pr: PluginReport) -> str:
     """The verdict's reason in one sentence, in our own words only."""
     main, minor = split(pr)
@@ -154,7 +174,7 @@ def headline(pr: PluginReport) -> str:
         rest = f", and {more} more problem{'s' if more != 1 else ''}" if more else ""
         return f"{main[0].title}{rest}."
     if not pr.analysis_completeness.complete:
-        return "Part of it could not be read, so nobody can call it safe."
+        return f"{_unread(pr)}, so nobody can call it safe."
     return "Several small warnings add up." if minor else "See the reasons below."
 
 

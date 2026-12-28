@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import re
+import shlex
 
 from pluginspector.code.common import find_urls, host_of, write_sink
 from pluginspector.code.model import CodeSummary, Source
 from pluginspector.code.summaries import COMMAND_SUFFIX, is_launch, owner
 from pluginspector.models import CapabilityCard, Component, ComponentKind, Plugin, Reach
+from pluginspector.reach.reach import EXTENSION
 
 _PROSE = (
     ComponentKind.SKILL,
@@ -43,10 +45,22 @@ def build_card(plugin: Plugin, summaries: dict[str, CodeSummary] | None = None) 
     ]
     hooks = [c for c in loaded if c.kind == ComponentKind.HOOK and c.hook]
     mcps = [c for c in loaded if c.mcp is not None]
+    lsps = [c for c in loaded if c.kind == ComponentKind.LSP]
 
     runs: list[str] = []
     runs += [f"{c.hook.event} hook: {c.hook.command}" for c in hooks if _auto(c, plugin) and c.hook]
     runs += [f"MCP server {c.mcp.name} at startup" for c in mcps if _auto(c, plugin) and c.mcp]
+    runs += [
+        f"language server: {shlex.join(t.argv)}"[:_MAX]
+        for c in lsps
+        if _auto(c, plugin)
+        for t in c.exec_targets
+    ]
+    runs += [
+        f"extension {c.metadata[EXTENSION]} at startup"
+        for c in loaded
+        if EXTENSION in c.metadata and _auto(c, plugin)
+    ]
     runs += [
         f"loaded into every session: {c.location.path}"
         for c in loaded
@@ -59,6 +73,7 @@ def build_card(plugin: Plugin, summaries: dict[str, CodeSummary] | None = None) 
         for c in mcps
         if c.mcp and c.mcp.transport == "stdio" and c.mcp.command
     ]
+    launches += [shlex.join(t.argv)[:_MAX] for c in lsps for t in c.exec_targets]
 
     launches += [
         f"{key}:{call.line}: {call.text}"[:_MAX]

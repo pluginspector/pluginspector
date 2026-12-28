@@ -14,6 +14,13 @@ from pluginspector.models import ComponentKind, FileKind, Manifest, Platform
 from pluginspector.reach.globmatch import glob_match
 
 _PORTABLE_SCHEMA = "agent-plugins.org/schemas"
+# A marketplace entry can declare components itself; the client reads it like this manifest.
+ENTRY_STANDS_FOR = {
+    ".claude-plugin/marketplace.json": ".claude-plugin/plugin.json",
+    ".github/plugin/marketplace.json": "plugin.json",
+    ".plugin/marketplace.json": "plugin.json",
+    "marketplace.json": "plugin.json",
+}
 
 
 class ManifestSpec(BaseModel):
@@ -27,7 +34,8 @@ class ManifestSpec(BaseModel):
     install_fields: list[str] = []
 
     def matches(self, manifest: Manifest) -> bool:
-        if not glob_match(self.glob, manifest.path):
+        path = ENTRY_STANDS_FOR.get(manifest.path, manifest.path)
+        if not glob_match(self.glob, path):
             return False
         has_schema = _PORTABLE_SCHEMA in str(manifest.raw.get("$schema", ""))
         if self.schema_rule == "required":
@@ -56,6 +64,8 @@ class Profile(BaseModel):
     manifest_component_fields: dict[str, ComponentKind] = {}
     replace_defaults_when_declared: set[ComponentKind] = set()
     auto_run_kinds: set[ComponentKind]
+    # Programs the client starts by itself, by path (Copilot's extensions).
+    auto_run_scripts: list[str] = []
     # Components whose own frontmatter may declare hooks this client runs.
     frontmatter_hooks: set[ComponentKind] = set()
     variables: dict[str, Literal["root", "data", "sep"]]

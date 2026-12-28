@@ -47,7 +47,13 @@ from pluginspector.ingest.packages import PackageRef, download_package, fetch_pa
 from pluginspector.ingest.registry import load_servers, server_to_tree
 from pluginspector.ingest.target import IngestedTarget, ingest_target, list_children
 from pluginspector.ir.build import build_plugin
-from pluginspector.ir.marketplace import Marketplace, expand_marketplace, parse_marketplace
+from pluginspector.ir.marketplace import (
+    Marketplace,
+    entry_manifest,
+    expand_marketplace,
+    is_root,
+    parse_marketplace,
+)
 from pluginspector.llm.config import LlmOptions
 from pluginspector.llm.providers.base import Provider
 from pluginspector.llm.stage import LlmStage
@@ -67,7 +73,7 @@ from pluginspector.models import (
     Report,
 )
 from pluginspector.parse.jsonc import loads_jsonc
-from pluginspector.reach.profiles import Profile, load_profiles
+from pluginspector.reach.profiles import ENTRY_STANDS_FOR, Profile, load_profiles
 from pluginspector.report.build import build_report
 from pluginspector.report.redact import redact
 from pluginspector.rules.registry import Rule, load_rules
@@ -80,16 +86,16 @@ _MARKETPLACE_PLATFORM = {
     ".claude-plugin/marketplace.json": Platform.CLAUDE,
     ".agents/plugins/marketplace.json": Platform.CODEX,
     ".github/plugin/marketplace.json": Platform.COPILOT,
+    ".plugin/marketplace.json": Platform.COPILOT,
+    "marketplace.json": Platform.COPILOT,
 }
-MARKETPLACE_FILES = (
-    ".claude-plugin/marketplace.json",
-    ".agents/plugins/marketplace.json",
-    ".github/plugin/marketplace.json",
-)
+MARKETPLACE_FILES = tuple(_MARKETPLACE_PLATFORM)
 _MANIFEST_FILES = (
     ".claude-plugin/plugin.json",
     ".codex-plugin/plugin.json",
     "plugin.json",
+    ".plugin/plugin.json",
+    ".github/plugin/plugin.json",
     "gemini-extension.json",
 )
 
@@ -122,6 +128,7 @@ class WorkItem:
     provenance: Provenance
     entry: MarketplaceEntry | None
     label: str
+    marketplace_file: str | None = None
 
 
 def cache_dir() -> Path:
@@ -323,8 +330,21 @@ class _Scanner:
         target: IngestedTarget,
         targets: set[Platform] | None,
         entry: MarketplaceEntry | None = None,
+        marketplace_file: str | None = None,
+        not_fetched: CompletenessIssue | None = None,
     ) -> PluginReport:
-        plugin, build_issues = build_plugin(target, self.profiles, targets, self.options.limits)
+        listed = self.root_entries(target.root)
+        if entry is not None and marketplace_file is not None:
+            listed = [(marketplace_file, entry)]
+        paths = {f.path for f in target.files}
+        declared = []
+        for file, e in listed:
+            own = ENTRY_STANDS_FOR.get(file) in paths
+            if m := entry_manifest(e, file, has_manifest=own, fetched=not_fetched is None):
+                declared.append(m)
+        plugin, build_issues = build_plugin(
+            target, self.profiles, targets, self.options.limits, declared
+        )
         plugin.marketplace_entry = entry
         ctx = AnalysisContext(
             root=target.root,
@@ -335,12 +355,13 @@ class _Scanner:
         dependency_report, osv_issues = self.check_dependencies(plugin, ctx)
         findings, analyzer_issues = run_analyzers(plugin, analyzers(), ctx)
         findings = apply_reach(findings, plugin, self.rules)
-        issues = [*target.issues, *build_issues, *analyzer_issues, *ctx.issues, *osv_issues]
+        issues = [not_fetched] if not_fetched else []
+        issues += [*target.issues, *build_issues, *analyzer_issues, *ctx.issues, *osv_issues]
         regular = [
             f for f in plugin.files if not f.is_symlink and f.skipped_reason != "special_file"
         ]
         analyzed = [f for f in regular if f.skipped_reason is None]
-        coverage = len(analyzed) / len(regular) if regular else 1.0
+        coverage = len(analyzed) / len(regular) if regular else float(not_fetched is None)
         done = AnalysisCompleteness(complete=not issues, coverage=round(coverage, 4), issues=issues)
         components = {c.id: c for c in plugin.components}
         risk = score(findings, components, done)
@@ -385,7 +406,17 @@ class _Scanner:
             kind="marketplace",
             fetched_at=datetime.now(UTC),
         )
+        not_fetched = CompletenessIssue(
+            reason="source_not_fetched",
+            analyzer="marketplace",
+            detail=f"{entry.source_kind} source {entry.location} was not scanned",
+        )
         targets = self.options.platforms or {_MARKETPLACE_PLATFORM[marketplace_file]}
+        if entry_manifest(entry, marketplace_file, has_manifest=False, fetched=False):
+            # The plugin is elsewhere, but what the entry itself starts can be read right here.
+            with tempfile.TemporaryDirectory(prefix="pluginspector-entry-") as tmp:
+                nothing = IngestedTarget(root=Path(tmp), provenance=prov, files=[], issues=[])
+                return self.plugin_report(nothing, targets, entry, marketplace_file, not_fetched)
         plugin = Plugin(
             id=hashlib.sha256(f"{prov.source}\0{entry.name}".encode()).hexdigest()[:12],
             name=entry.name,
@@ -403,11 +434,6 @@ class _Scanner:
             root=Path("."), rules=self.rules, profiles=self.profiles, read_text=lambda _rel: None
         )
         findings, analyzer_issues = run_analyzers(plugin, [MarketplaceAnalyzer()], ctx)
-        not_fetched = CompletenessIssue(
-            reason="source_not_fetched",
-            analyzer="marketplace",
-            detail=f"{entry.source_kind} source {entry.location} was not scanned",
-        )
         done = AnalysisCompleteness(
             complete=False, coverage=0.0, issues=[not_fetched, *analyzer_issues, *ctx.issues]
         )
@@ -426,22 +452,23 @@ class _Scanner:
         )
 
     def marketplace(self, root: Path, workdir: Path) -> tuple[list[PluginReport], list[str]] | None:
-        names = {f for f in MARKETPLACE_FILES if (root / f).is_file()}
-        if not names or any((root / m).is_file() for m in _MANIFEST_FILES):
+        catalogs = self.catalogs(root)
+        entries = [e for _, mp in catalogs if isinstance(mp, Marketplace) for e in mp.entries]
+        is_plugin = any((root / m).is_file() for m in _MANIFEST_FILES)
+        beside = any(e.source_kind == "local" and not is_root(e) for e in entries)
+        if not catalogs or (is_plugin and not beside):
             return None
         # Reports, items still to scan and error lines, in the order they were met.
         slots: list[PluginReport | WorkItem | str] = []
         planned = 0
-        for rel in sorted(names):
-            try:
-                doc = loads_jsonc((root / rel).read_text(encoding="utf-8", errors="replace"))
-            except ValueError as exc:
-                slots.append(f"{rel}: {exc}")
+        if is_plugin and not any(is_root(e) for e in entries):  # a plugin that lists others
+            own = Provenance(source=str(root), kind="dir", fetched_at=datetime.now(UTC))
+            slots.append(WorkItem(root, own, None, root.name))
+            planned = 1
+        for rel, mp in catalogs:
+            if isinstance(mp, str):
+                slots.append(mp)
                 continue
-            if not isinstance(doc, dict):
-                slots.append(f"{rel}: marketplace is not a JSON object")
-                continue
-            mp = parse_marketplace(doc, rel)
             expanded, mp_errors = expand_marketplace(root, mp)
             if self.options.follow_sources:
                 fetched, fetch_errors = self.fetch_remote(mp, workdir)
@@ -457,19 +484,52 @@ class _Scanner:
                 planned += 1
                 path = paths.get(id(entry))
                 if path is None:
-                    slots.append(self.entry_report(entry, rel))
+                    if not is_plugin:  # a plugin's own catalog often lists itself by its URL
+                        slots.append(self.entry_report(entry, rel))
                     continue
                 prov = Provenance(
                     source=f"{mp.name}:{entry.name}",
                     kind="marketplace",
                     fetched_at=datetime.now(UTC),
                 )
-                slots.append(WorkItem(path, prov, entry, entry.name))
+                slots.append(WorkItem(path, prov, entry, entry.name, rel))
         return self.run_items(slots)
+
+    def catalogs(self, root: Path) -> list[tuple[str, Marketplace | str]]:
+        """The marketplace files of a folder, each parsed or with why it could not be."""
+        out: list[tuple[str, Marketplace | str]] = []
+        for rel in sorted(MARKETPLACE_FILES):
+            path = root / rel
+            if not path.is_file() or path.is_symlink():
+                continue
+            named = "/" in rel  # a bare marketplace.json can be anything
+            try:
+                doc = loads_jsonc(path.read_text(encoding="utf-8", errors="replace"))
+            except (OSError, ValueError) as exc:
+                if named:
+                    out.append((rel, f"{rel}: {exc}"))
+                continue
+            if isinstance(doc, dict) and (named or isinstance(doc.get("plugins"), list)):
+                out.append((rel, parse_marketplace(doc, rel)))
+            elif named:
+                out.append((rel, f"{rel}: marketplace is not a JSON object"))
+        return out
+
+    def root_entries(self, root: Path) -> list[tuple[str, MarketplaceEntry]]:
+        """Entries of a plugin's own marketplace file that are about the plugin itself."""
+        out: dict[str, MarketplaceEntry] = {}
+        for rel, mp in self.catalogs(root):
+            for e in mp.entries if isinstance(mp, Marketplace) else []:
+                if is_root(e) and e.declares:
+                    out.setdefault(rel, e)
+        return list(out.items())
 
     def scan_item(self, item: WorkItem) -> PluginReport:
         return self.plugin_report(
-            self.subtree(item.root, item.provenance), self.options.platforms, item.entry
+            self.subtree(item.root, item.provenance),
+            self.options.platforms,
+            item.entry,
+            item.marketplace_file,
         )
 
     def run_items(

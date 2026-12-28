@@ -21,6 +21,7 @@ from pluginspector.report.explain import (
     by_risk,
     found,
     headline,
+    nothing_found,
     split,
     tally,
 )
@@ -133,7 +134,7 @@ def _brief_card(console: Console, pr: PluginReport) -> None:
         if len(items) > _SHOWN:
             rows.append(("", f"and {len(items) - _SHOWN} more"))
     if not rows:
-        _sentence(console, "It runs nothing by itself, contacts no server and reads no secrets.")
+        _sentence(console, nothing_found(pr))
         return
     _line(console, ("  What it can do", "bold"))
     width = max(len(label) for label, _ in rows)

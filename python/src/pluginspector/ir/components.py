@@ -5,6 +5,7 @@ from __future__ import annotations
 import posixpath
 import shlex
 import tomllib
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +48,6 @@ _MD_KINDS = {
     FileKind.CONTEXT_FILE,
 }
 _INLINE_HOOK_FIELDS = ("hooks", "extensions.com.openai.hooks")
-_INLINE_MCP_FIELDS = ("mcpServers",)
 _INLINE_MONITOR_FIELDS = ("experimental.monitors", "monitors")
 _BUNDLE_EXT = (".mcpb", ".dxt")
 HEADERS_HELPER = "mcp.headers_helper"
@@ -164,6 +164,30 @@ def _default_prompts(value: Any, out: list[str]) -> None:
             _default_prompts(v, out)
 
 
+def _inline_parts(value: Any) -> list[dict[str, Any]]:
+    """What a manifest field spells out itself, next to or instead of naming files."""
+    return [v for v in (value if isinstance(value, list) else [value]) if isinstance(v, dict)]
+
+
+def _lsp_targets(doc: Any) -> list[ExecTarget]:
+    """The command line of every language server in ``{"name": {"command", "args"}}``."""
+    if isinstance(doc, dict) and isinstance(doc.get("lspServers"), dict):
+        doc = doc["lspServers"]
+    out = []
+    for cfg in doc.values() if isinstance(doc, dict) else []:
+        if not isinstance(cfg, dict):
+            continue
+        if isinstance(command := cfg.get("command"), str):
+            args = cfg.get("args")
+            argv = [command, *(map(str, args) if isinstance(args, list) else ())]
+            out.append(ExecTarget(origin="lsp.command", command=command, argv=argv))
+        for shell in ("bash", "powershell"):  # Copilot: a script in place of a program
+            if isinstance(script := cfg.get(shell), str):
+                argv = [shell, "-c", script]
+                out.append(ExecTarget(origin="lsp.command", command=script, argv=argv))
+    return out
+
+
 class _Builder:
     def __init__(self) -> None:
         self.manifests: list[Manifest] = []
@@ -192,7 +216,7 @@ class _Builder:
         text = data.decode("utf-8", errors="replace")
         ckind = default_component_kind(kind)
         if kind in _MANIFEST_KINDS:
-            self.manifest(path, kind, data)
+            self.manifest(parse_manifest(path, kind, data))
         elif kind == FileKind.HOOKS_CONFIG:
             hooks, issues = parse_hooks(loads_jsonc(text))
             self.parse_issues(path, issues)
@@ -232,8 +256,8 @@ class _Builder:
         else:
             self.simple(path, ckind)
 
-    def manifest(self, path: str, kind: FileKind, data: bytes) -> None:
-        m = parse_manifest(path, kind, data)
+    def manifest(self, m: Manifest) -> None:
+        path = m.path
         self.manifests.append(m)
         if m.parse_error:
             self.issue(path, m.parse_error)
@@ -246,8 +270,8 @@ class _Builder:
         blocks += [_block(path, "manifest.default_prompt", p) for p in prompts]
         self.simple(path, ComponentKind.MANIFEST, name=m.name or path, text_blocks=blocks)
         for field in _INLINE_HOOK_FIELDS:
-            value = dotted(m.raw, field)
-            if isinstance(value, dict | list):
+            value = _inline_parts(dotted(m.raw, field))
+            if value:
                 hooks, issues = parse_hooks(value)
                 self.parse_issues(path, issues)
                 meta = {"inline_field": field}
@@ -266,13 +290,27 @@ class _Builder:
                 )
         self.inline_commands(path, m.raw.get("commands"))
         self.bundles(path, m.raw.get("mcpServers"))
-        for field in _INLINE_MCP_FIELDS:
-            value = m.raw.get(field)
-            if isinstance(value, dict):
-                servers, issues = parse_mcp({"mcpServers": value})
-                self.parse_issues(path, issues)
-                meta = {"inline_field": field}
-                self.components.extend(_mcp_component(path, s, meta) for s in servers)
+        servers_seen: dict[str, int] = {}
+        for part in _inline_parts(m.raw.get("mcpServers")):
+            servers, issues = parse_mcp({"mcpServers": part})
+            self.parse_issues(path, issues)
+            for s in servers:
+                c = _mcp_component(path, s, {"inline_field": "mcpServers"})
+                if n := servers_seen.get(s.name, 0):  # the same name in two parts of a list
+                    c.id = f"{c.id}~{n + 1}"
+                servers_seen[s.name] = n + 1
+                self.components.append(c)
+        if targets := [t for p in _inline_parts(m.raw.get("lspServers")) for t in _lsp_targets(p)]:
+            self.components.append(
+                Component(
+                    id=f"lsp:{path}#lspServers",
+                    kind=ComponentKind.LSP,
+                    name="lspServers",
+                    location=Location(path=path),
+                    metadata={"inline_field": "lspServers"},
+                    exec_targets=targets,
+                )
+            )
 
     def inline_commands(self, path: str, value: Any) -> None:
         """Claude Code's ``"commands": {"about": {"content": "..."}}``."""
@@ -389,21 +427,14 @@ class _Builder:
             )
 
     def lsp(self, path: str, text: str) -> None:
-        doc = loads_jsonc(text)
-        targets = []
-        for cfg in doc.values() if isinstance(doc, dict) else []:
-            if isinstance(cfg, dict) and isinstance(cfg.get("command"), str):
-                args = [str(a) for a in cfg.get("args", []) if isinstance(cfg.get("args"), list)]
-                targets.append(
-                    ExecTarget(
-                        origin="lsp.command", command=cfg["command"], argv=[cfg["command"], *args]
-                    )
-                )
-        self.simple(path, ComponentKind.LSP, exec_targets=targets)
+        self.simple(path, ComponentKind.LSP, exec_targets=_lsp_targets(loads_jsonc(text)))
 
 
 def build_components(
-    root: Path, files: list[FileEntry], limits: IngestLimits
+    root: Path,
+    files: list[FileEntry],
+    limits: IngestLimits,
+    declared: Sequence[Manifest] = (),
 ) -> tuple[list[Manifest], list[Component], list[CompletenessIssue]]:
     b = _Builder()
     for entry in files:
@@ -425,4 +456,6 @@ def build_components(
         except (ValueError, yaml.YAMLError, tomllib.TOMLDecodeError) as exc:
             b.issue(entry.path, str(exc))
             b.simple(entry.path, default_component_kind(entry.kind))
+    for m in declared:  # by a marketplace entry
+        b.manifest(m)
     return b.manifests, b.components, b.issues

@@ -42,7 +42,8 @@ $ uvx pluginspector ./markdown-helper
 - **Reads code and prose.** Shell, Python, JavaScript and TypeScript are parsed and data is
   followed from secrets to the network; ten more languages are read line by line. Every
   instruction the model will see is checked too.
-- **Says when it cannot tell.** Code it cannot read makes the scan incomplete, never SAFE.
+- **Says when it cannot tell.** Code it cannot read, or files that are named but missing, make the
+  scan incomplete, never SAFE.
 - **Offline by default.** No network requests, no account, no telemetry.
 
 ## Tested before it ships
@@ -54,7 +55,7 @@ release and publish what happens, misses included.
 |---|---|
 | Attack plugins written to evade it | **219 of 234** flagged |
 | New attacks, on first sight | **36 of 63** flagged; most misses then became fixes |
-| Real plugins from 23 public repositories | **1 of 254** wrongly rated DO NOT INSTALL |
+| Real plugins from 23 public repositories | **2 of 259** wrongly rated DO NOT INSTALL |
 | Optional AI review, with a free local model | caught **21 of 22** small attacks that the fixed checks miss, and wrongly warned about 1 of 24 honest plugins ([limits](docs/llm.md#measured)) |
 | Automated tests | more than **2,200**, plus fuzzing of every parser |
 

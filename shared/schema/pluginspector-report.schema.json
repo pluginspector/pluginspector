@@ -1116,7 +1116,10 @@
             "git-subdir",
             "github",
             "url",
-            "npm"
+            "npm",
+            "archive",
+            "command",
+            "other"
           ],
           "title": "Source Kind",
           "type": "string"

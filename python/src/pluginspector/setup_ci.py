@@ -16,6 +16,7 @@ MARKETPLACES = (
     ".claude-plugin/marketplace.json",
     ".agents/plugins/marketplace.json",
     ".github/plugin/marketplace.json",
+    ".plugin/marketplace.json",
     "marketplace.json",
 )
 BASELINE = ".pluginspector-baseline.yaml"

@@ -155,7 +155,9 @@ class MarketplaceAnalyzer:
         )
 
     def _entry(self, e: MarketplaceEntry, ctx: AnalysisContext) -> Iterator[Finding]:
-        archive = e.source_kind == "url" and _ARCHIVE.search(e.location) is not None
+        archive = e.source_kind == "archive" or (
+            e.source_kind == "url" and _ARCHIVE.search(e.location) is not None
+        )
         pinned = bool(e.sha and _FULL_SHA.match(e.sha))
         if e.source_kind in _GIT_KINDS and not archive and not pinned:
             at = f"ref {e.ref}" if e.ref else "the default branch"

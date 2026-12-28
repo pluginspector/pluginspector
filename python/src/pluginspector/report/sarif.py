@@ -7,6 +7,7 @@ from typing import Any
 
 from pluginspector import __version__
 from pluginspector.models import Finding, PluginReport, Report, Severity
+from pluginspector.reach.profiles import ENTRY_STANDS_FOR
 from pluginspector.report.sanitize import clean
 from pluginspector.rules.registry import load_rules
 
@@ -39,7 +40,9 @@ def _uri(pr: PluginReport, f: Finding, prefix: bool) -> str:
     if not path:
         path = pr.plugin.manifests[0].path if pr.plugin.manifests else "."
     path = path.replace("\\", "/").lstrip("/")
-    return f"{_plugin_dir(pr)}/{path}" if prefix else path
+    # What a marketplace entry declares stands in the marketplace's own file.
+    listed = path in ENTRY_STANDS_FOR and path not in {x.path for x in pr.plugin.files}
+    return f"{_plugin_dir(pr)}/{path}" if prefix and not listed else path
 
 
 def _result(pr: PluginReport, f: Finding, prefix: bool) -> dict[str, Any]:

@@ -17,6 +17,7 @@ from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.ir.components import dotted
 from pluginspector.ir.marketplace import parse_marketplace
 from pluginspector.models import (
+    CompletenessIssue,
     Component,
     ComponentKind,
     FileKind,
@@ -38,7 +39,9 @@ _SCHEMAS = {
     FileKind.MANIFEST_GEMINI: "gemini-extension.json",
 }
 _EXTRA_PATH_FIELDS = ("icon", "logo", "composerIcon", "contextFileName")
+_PICTURES = (".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", ".ico")
 _DATA = "\x00data"
+MISSING_FILES = "missing_files"
 _DRIVE = re.compile(r"^[A-Za-z]:")
 _LEADING_VAR = re.compile(r"^\$\{([^}]+)\}")
 
@@ -217,7 +220,10 @@ class ManifestAnalyzer:
         rule = ctx.rules["MF6"]
         seen: set[tuple[str, str]] = set()
         explicit: dict[tuple[str, ComponentKind], list[str]] = {}
+        missing: dict[str, list[str]] = {}
         for m in plugin.manifests:
+            if gone := list(_vendor_files_missing(m, ctx)):
+                missing[m.path] = gone
             for profile in _profiles_for(m, ctx.profiles):
                 for field, kind in profile.manifest_component_fields.items():
                     value = dotted(m.raw, field)
@@ -234,6 +240,7 @@ class ManifestAnalyzer:
                             continue
                         seen.add((m.path, rel))
                         if not (ctx.root / rel).exists():
+                            missing.setdefault(m.path, []).append(v)
                             yield make_finding(
                                 rule,
                                 message=f"{m.path}: {field} declares {v}, which does not exist",
@@ -241,6 +248,18 @@ class ManifestAnalyzer:
                                 location=Location(path=m.path),
                                 evidence=v,
                             )
+        for path, names in missing.items():
+            # What is not here cannot be judged, so the plugin cannot be called safe.
+            names = list(dict.fromkeys(names))
+            more = f" and {len(names) - 5} more" if len(names) > 5 else ""
+            ctx.issues.append(
+                CompletenessIssue(
+                    reason=MISSING_FILES,
+                    path=path,
+                    analyzer=self.name,
+                    detail=f"named here, but not in the plugin: {', '.join(names[:5])}{more}",
+                )
+            )
         if not explicit:
             return
         kinds = {f.path: f.kind for f in plugin.files}
@@ -270,6 +289,26 @@ class ManifestAnalyzer:
                         severity=Severity.LOW,
                         confidence=0.8,
                     )
+
+
+def _vendor_files_missing(m: Manifest, ctx: AnalysisContext) -> Iterator[str]:
+    """``./paths`` in a client's own part of the manifest that lead nowhere.
+
+    Some catalogs keep a plugin's agents, skills and programs elsewhere and copy them in when
+    it is served; the folder in the repository is then only a description of the plugin.
+    """
+    stack: list[Any] = [m.raw.get("extensions")]
+    while stack:
+        value = stack.pop(0)
+        if isinstance(value, dict):
+            stack += [v for k, v in value.items() if str(k) not in _EXTRA_PATH_FIELDS]
+        elif isinstance(value, list):
+            stack += value
+        elif isinstance(value, str) and value.startswith("./") and "*" not in value:
+            if value.lower().endswith(_PICTURES) or escapes(value):
+                continue
+            if not (ctx.root / value).exists():
+                yield value[:200]
 
 
 def _covers(declared: str, path: str) -> bool:
