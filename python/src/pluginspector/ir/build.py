@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Sequence
 
 from pluginspector.ingest.errors import NoPluginFound
 from pluginspector.ingest.limits import IngestLimits
 from pluginspector.ingest.target import IngestedTarget
 from pluginspector.ir.components import build_components
 from pluginspector.ir.detect import detect_platforms
-from pluginspector.models import CompletenessIssue, ComponentKind, Platform, Plugin
+from pluginspector.models import CompletenessIssue, ComponentKind, Manifest, Platform, Plugin
 from pluginspector.reach.profiles import Profile
 from pluginspector.reach.reach import compute_reach
 
@@ -30,8 +31,9 @@ def build_plugin(
     profiles: dict[Platform, list[Profile]],
     targets: set[Platform] | None,
     limits: IngestLimits = IngestLimits(),
+    declared: Sequence[Manifest] = (),
 ) -> tuple[Plugin, list[CompletenessIssue]]:
-    manifests, components, issues = build_components(target.root, target.files, limits)
+    manifests, components, issues = build_components(target.root, target.files, limits, declared)
     if not manifests and all(c.kind in _INERT for c in components):
         raise NoPluginFound(f"no plugin found in {target.provenance.source}")
     found = detect_platforms(manifests, profiles)

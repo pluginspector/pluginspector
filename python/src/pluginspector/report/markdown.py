@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pluginspector import __version__
 from pluginspector.exit import Gates, failure
-from pluginspector.models import CapabilityCard, Finding, PluginReport, Report, Verdict
+from pluginspector.models import Finding, PluginReport, Report, Verdict
 from pluginspector.report.dependencies import dependencies_line
 from pluginspector.report.explain import (
     RULE_PAGE,
@@ -17,6 +17,7 @@ from pluginspector.report.explain import (
     by_risk,
     found,
     headline,
+    nothing_found,
     place,
     split,
     tally,
@@ -91,13 +92,13 @@ def _flat(findings: list[Finding]) -> list[str]:
     return rows
 
 
-def _card(card: CapabilityCard) -> list[str]:
+def _card(pr: PluginReport) -> list[str]:
     out = []
-    for label, values in abilities(card):
+    for label, values in abilities(pr.capability_card):
         more = f"; and {len(values) - _SHOWN} more" if len(values) > _SHOWN else ""
         shown = "; ".join(clean_md(v, 160) for v in values[:_SHOWN])
         out.append(f"- {label[:1].upper()}{label[1:]}: {shown}{more}")
-    return out or ["- Nothing notable: it runs nothing by itself and contacts no server."]
+    return out or [f"- {nothing_found(pr)}"]
 
 
 def _llm(pr: PluginReport) -> list[str]:
@@ -150,7 +151,7 @@ def _plugin(pr: PluginReport, why_failed: str | None) -> list[str]:
             clean_md(f"{i.reason}" + (f" ({i.path})" if i.path else "")) for i in c.issues
         )
         out += ["", f"> Scan incomplete (coverage {c.coverage:.0%}): {reasons}"]
-    out += ["", "**What it can do**", "", *_card(pr.capability_card)]
+    out += ["", "**What it can do**", "", *_card(pr)]
     if pr.dependencies is not None:
         out.append(f"- Dependencies: {dependencies_line(pr.dependencies)}")
     out += _llm(pr)

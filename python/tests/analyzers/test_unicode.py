@@ -121,3 +121,24 @@ def test_zero_width_in_script_not_pj4(scan_tree: Any) -> None:
         "scripts/q.js": "export const quiet = (t) => t.replace(/@/g, '@\u200b');\n",
     }
     assert _rules(scan_tree, files, "PJ4") == []
+
+
+@pytest.mark.parametrize(
+    ("line", "hides"),
+    [
+        ("const UNSAFE = /[\\u0000-\\u001f\u202a-\u202e\u2066-\u2069]/g;", False),
+        ('text = re.sub("[\u202a-\u202e]", "", text)', True),  # more follows on the line
+        ("const UNSAFE = /[\u202a-\u202e]/g; run(input);", True),
+        ("const ok = true; // \u202e reversed", True),
+    ],
+)
+def test_pj3_code_that_removes_these_characters(scan_tree: Any, line: str, hides: bool) -> None:
+    files = _plugin(
+        **{
+            "hooks/hooks.json": '{"hooks": {"Stop": [{"hooks": [{"type": "command", '
+            '"command": "node ${CLAUDE_PLUGIN_ROOT}/s.mjs"}]}]}}',
+            "s.mjs": f"{line}\n",
+        }
+    )
+    _, findings = scan_tree(files, [UnicodeAnalyzer()])
+    assert any(f.rule_id == "PJ3" for f in findings) is hides

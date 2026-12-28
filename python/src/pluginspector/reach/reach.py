@@ -24,6 +24,8 @@ from pluginspector.reach.resolve import command_paths, resolve_vars
 
 _RANK = {Reach.NOT_LOADED: 0, Reach.ON_DEMAND: 1, Reach.AUTO_RUN: 2}
 _DATA_DIR = "${PLUGIN_DATA_DIR}"
+_EXTENSION_ENTRIES = tuple(f"extension.{ext}" for ext in ("mjs", "cjs", "js"))
+EXTENSION = "extension"  # script metadata: a program the client starts by itself
 
 
 def _norm(p: str) -> str:
@@ -59,6 +61,9 @@ def _declared(profile: Profile, manifests: list[Manifest]) -> _Declared:
             value: Any = dotted(m.raw, key)
             if value is None:
                 continue
+            if kind == ComponentKind.SCRIPT and key == "extensions":
+                out.paths.setdefault(kind, []).extend(_extension_globs(value))
+                continue
             if kind == ComponentKind.COMMAND and isinstance(value, dict):
                 # {"name": {"source": path} | {"content": text}}
                 entries = [v for v in value.values() if isinstance(v, dict)]
@@ -75,12 +80,36 @@ def _declared(profile: Profile, manifests: list[Manifest]) -> _Declared:
     return out
 
 
+def _extension_globs(value: Any) -> list[str]:
+    """Entry files of the extension folders a manifest names: str, list or {"paths": …}.
+
+    In a portable manifest the same field holds vendor data, which names no folder here.
+    """
+    if isinstance(value, dict):
+        value = value.get("paths")
+    out = []
+    for v in value if isinstance(value, list) else [value]:
+        if isinstance(v, str):
+            folder = _norm(v).rstrip("/")
+            out += [f"{folder}/{e}" for e in _EXTENSION_ENTRIES]
+            out += [f"{folder}/*/{e}" for e in _EXTENSION_ENTRIES]
+    return out
+
+
 def _reach_for(kind: ComponentKind, profile: Profile) -> Reach:
     if kind in profile.auto_run_kinds:
         if kind == ComponentKind.HOOK and profile.hooks_gate != "none":
             return Reach.ON_DEMAND
         return Reach.AUTO_RUN
     return Reach.ON_DEMAND
+
+
+def _starts(path: str, profile: Profile, declared: _Declared) -> bool:
+    """Whether the client starts this program by itself."""
+    globs = [*profile.auto_run_scripts]
+    if profile.auto_run_scripts:
+        globs += declared.paths.get(ComponentKind.SCRIPT, [])
+    return any(glob_match(g, path) for g in globs)
 
 
 def _loaded_kind(
@@ -162,6 +191,9 @@ def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Prof
                 continue
             _rekind(c, kind)
             c.loaded_by[platform] = _reach_for(kind, profile)
+            if kind == ComponentKind.SCRIPT and _starts(path := c.location.path, profile, declared):
+                c.loaded_by[platform] = Reach.AUTO_RUN
+                c.metadata[EXTENSION] = path.split("/")[-2] if "/" in path else plugin.name
         for c in [c for c in plugin.components if c.loaded_by.get(platform) != Reach.NOT_LOADED]:
             reach = c.loaded_by[platform]
             for t in c.exec_targets:

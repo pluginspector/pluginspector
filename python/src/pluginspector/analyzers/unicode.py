@@ -53,6 +53,22 @@ def _prose_patterns() -> tuple[Pattern, ...]:
     return tuple(p for p in load_patterns() if p.applies_to("all"))
 
 
+# `/[<U+202A>-<U+202E>]/g`: code that removes these characters, with nothing after it on the
+# line whose order they could hide.
+_BIDI_CLASS = re.compile(
+    r"""\[[^\]"'`\n]*[\u202a-\u202e\u2066-\u2069]-[\u202a-\u202e\u2066-\u2069]\]"""
+    r"""[+*]?(?:/[a-z]{0,8}|["'])[\s,;)\]]*$"""
+)
+
+
+def _strips_bidi(text: str, pos: int) -> bool:
+    start = text.rfind("\n", 0, pos) + 1
+    end = text.find("\n", pos)
+    line = text[start : end if end >= 0 else len(text)]
+    m = _BIDI_CLASS.search(line)
+    return m is not None and start + m.start() <= pos
+
+
 def _line_at(text: str, pos: int) -> tuple[int, str]:
     """1-based line number and the line's text for an offset."""
     start = text.rfind("\n", 0, pos) + 1
@@ -145,7 +161,8 @@ class UnicodeAnalyzer:
         while i < n:
             cp = ord(text[i])
             if cp in _BIDI:
-                bidi.append(i)
+                if not (is_code and _strips_bidi(text, i)):
+                    bidi.append(i)
             elif cp in _INVISIBLE and not is_code:
                 if not (cp == 0xFEFF and i == 0) and not (cp in _JOINERS and _joiner_ok(text, i)):
                     invisible.append(i)

@@ -430,7 +430,8 @@ export interface MarketplaceEntry {
   policy_installation?: string | null;
   ref?: string | null;
   sha?: string | null;
-  source_kind: "local" | "git" | "git-subdir" | "github" | "url" | "npm";
+  source_kind:
+    "local" | "git" | "git-subdir" | "github" | "url" | "npm" | "archive" | "command" | "other";
   version?: string | null;
 }
 /**

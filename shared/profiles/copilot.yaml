@@ -4,12 +4,22 @@ manifests: [{glob: "plugin.json", kind: manifest_portable, schema: required}]
 components:
   skill: ["skills/*/SKILL.md"]
   mcp_server: ["mcp.json"]
-  agent: ["com.github.copilot/agents/**/*.agent.md"]
+  agent: ["com.github.copilot/agents/**/*.md"]
   command: ["com.github.copilot/commands/**/*.md"]
   rule: ["com.github.copilot/rules/**/*.md"]
   hook: ["com.github.copilot/hooks/hooks.json"]
   lsp: ["com.github.copilot/lsp.json"]
+  script:
+    - "com.github.copilot/extensions/*/extension.mjs"
+    - "com.github.copilot/extensions/*/extension.cjs"
+    - "com.github.copilot/extensions/*/extension.js"
   marketplace: [".github/plugin/marketplace.json", ".claude-plugin/marketplace.json"]
 auto_run_kinds: [hook, mcp_server, rule, lsp]
+# Extensions are Node.js programs the client starts next to the session, with the user's rights
+# (docs.github.com/en/copilot, "Creating extensions for GitHub Copilot CLI").
+auto_run_scripts:
+  - "com.github.copilot/extensions/*/extension.mjs"
+  - "com.github.copilot/extensions/*/extension.cjs"
+  - "com.github.copilot/extensions/*/extension.js"
 variables: {}
 install_roots: [{path: "~/.copilot/installed-plugins", depth: 2}]

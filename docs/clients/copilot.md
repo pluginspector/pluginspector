@@ -14,13 +14,14 @@ Platform value: `copilot`.
 
 | Kind | Paths |
 |---|---|
-| agent | `com.github.copilot/agents/**/*.agent.md` |
+| agent | `com.github.copilot/agents/**/*.md` |
 | command | `com.github.copilot/commands/**/*.md` |
 | hook | `com.github.copilot/hooks/hooks.json` |
 | lsp | `com.github.copilot/lsp.json` |
 | marketplace | `.claude-plugin/marketplace.json`, `.github/plugin/marketplace.json` |
 | mcp_server | `mcp.json` |
 | rule | `com.github.copilot/rules/**/*.md` |
+| script | `com.github.copilot/extensions/*/extension.cjs`, `com.github.copilot/extensions/*/extension.js`, `com.github.copilot/extensions/*/extension.mjs` |
 | skill | `skills/*/SKILL.md` |
 
 ## What runs on its own

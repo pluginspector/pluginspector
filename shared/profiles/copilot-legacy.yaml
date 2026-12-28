@@ -1,14 +1,30 @@
 # GitHub Copilot CLI, legacy mode (plugin.json without the agent-plugins $schema).
 platform: copilot
 variant: legacy
-manifests: [{glob: "plugin.json", kind: manifest_plugin, schema: forbidden}]
+manifests:
+  - {glob: "plugin.json", kind: manifest_plugin, schema: forbidden}
+  - {glob: ".plugin/plugin.json", kind: manifest_plugin, schema: forbidden}
+  - {glob: ".github/plugin/plugin.json", kind: manifest_plugin, schema: forbidden}
 components:
-  agent: ["agents/**/*.agent.md"]
-  skill: ["skills/*/SKILL.md"]
+  agent: ["agents/**/*.md"]
+  skill: ["skills/*/SKILL.md", "SKILL.md"]
   hook: ["hooks.json", "hooks/hooks.json"]
   mcp_server: [".mcp.json", ".github/mcp.json"]
-manifest_component_fields: {agents: agent, skills: skill, hooks: hook, mcpServers: mcp_server}
+  lsp: ["lsp.json", ".github/lsp.json"]
+  script: ["extensions/*/extension.mjs", "extensions/*/extension.cjs", "extensions/*/extension.js"]
+manifest_component_fields:
+  agents: agent
+  skills: skill
+  commands: command
+  hooks: hook
+  mcpServers: mcp_server
+  lspServers: lsp
+  extensions: script
 replace_defaults_when_declared: [agent, skill, hook, mcp_server]
 auto_run_kinds: [hook, mcp_server, rule, lsp]
+auto_run_scripts:
+  - "extensions/*/extension.mjs"
+  - "extensions/*/extension.cjs"
+  - "extensions/*/extension.js"
 variables: {}
 install_roots: [{path: "~/.copilot/installed-plugins", depth: 2}]

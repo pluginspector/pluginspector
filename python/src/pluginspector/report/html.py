@@ -13,7 +13,6 @@ from html import escape
 
 from pluginspector import __version__
 from pluginspector.models import (
-    CapabilityCard,
     Finding,
     Platform,
     PluginReport,
@@ -28,6 +27,7 @@ from pluginspector.report.explain import (
     by_risk,
     found,
     headline,
+    nothing_found,
     place,
     short_title,
     split,
@@ -218,13 +218,13 @@ def _flat(findings: list[Finding]) -> str:
     return f'<ol class="findings">{"".join(items)}</ol>'
 
 
-def _card(card: CapabilityCard) -> str:
+def _card(pr: PluginReport) -> str:
     rows = []
-    for label, values in abilities(card):
+    for label, values in abilities(pr.capability_card):
         items = "".join(f"<li><code>{_e(v, 300)}</code></li>" for v in values)
         rows.append(f"<dt>{label[:1].upper()}{label[1:]}</dt><dd><ul>{items}</ul></dd>")
     if not rows:
-        return "<p>Nothing notable: it runs nothing by itself and contacts no server.</p>"
+        return f"<p>{nothing_found(pr)}</p>"
     return f'<dl class="card">{"".join(rows)}</dl>'
 
 
@@ -274,7 +274,7 @@ def _plugin(n: int, pr: PluginReport) -> str:
             f'<p class="note">Scan incomplete, coverage {c.coverage:.0%}: {issues}. '
             "Parts of this plugin were not analyzed.</p>"
         )
-    out += ["<h3>What it can do</h3>", _card(pr.capability_card)]
+    out += ["<h3>What it can do</h3>", _card(pr)]
     if pr.dependencies is not None:
         out.append(f"<p>Dependencies: {_e(dependencies_line(pr.dependencies))}</p>")
     out.append(_llm(pr))

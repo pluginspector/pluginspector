@@ -7,6 +7,30 @@ retired keeps its ID and is marked as such in the catalog.
 
 ## 1.3.1
 
+**Please update.** Earlier versions could say SAFE about three kinds of plugins that start a program
+on your computer.
+
+- **Fixed: commands written in the marketplace file.** A `marketplace.json` entry can hold hooks, MCP
+  servers and language servers itself, and can name a command that fetches the plugin
+  (`command` sources, `headersHelper`). None of these were read. They now count as part of the
+  plugin, also when its files are in another repository. Copilot's `marketplace.json` and
+  `.plugin/marketplace.json` are read too.
+- **Fixed: language servers and MCP servers written in the manifest.** `lspServers` was not read
+  there, nor were `mcpServers` spelled out inside a list. Language servers are now shown among what
+  runs by itself.
+- **Fixed: GitHub Copilot extensions.** They are programs Copilot starts next to the session, but
+  they were treated as files nobody loads. Copilot agent files not named `*.agent.md` were
+  missed as well.
+- **A plugin that names files that are not there is no longer SAFE.** The scan is incomplete, so it
+  gets CAUTION.
+- **Fixed:** in a repository that is a plugin and also lists others, only the first was scanned.
+- **Corrected numbers.** 112 of the 254 public plugins we measured on, all from
+  `github/awesome-copilot`, held little more than a description: that repository adds the agents,
+  skills and programs when it serves a plugin. The test set now has them as people install
+  them. Result: 2 of 259 public plugins wrongly rated DO NOT INSTALL (published before: 1 of 254),
+  and 40 CAUTION.
+- **Fixed:** code that removes hidden text-direction characters was reported as hiding some (PJ3).
+- Reports no longer say "runs nothing by itself" about files they could not read.
 - **In the official MCP Registry** as `io.github.pluginspector/pluginspector`, so clients and
   directories that read the registry can find the MCP server ([docs](docs/mcp.md)).
 - **Fixed:** `pluginspector inventory` printed nothing when no plugins are installed. It now says

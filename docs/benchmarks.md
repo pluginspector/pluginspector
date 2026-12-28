@@ -2,7 +2,7 @@
 
 # Benchmarks
 
-PluginSpector 1.3.0, commit `40db133`, measured 2026-12-28.
+PluginSpector 1.3.1, commit `5b29c3e`, measured 2026-12-28.
 Regenerate with `make corpus && make benchmark`; every release attaches the same
 numbers as `benchmarks.json`.
 
@@ -11,10 +11,10 @@ numbers as `benchmarks.json`.
 | Detection rate | 100% (30 of 30 synthetic attack and client pairs) |
 | Evasion suite | 219 of 234 flagged (1.0.0 flagged 32) |
 | Evasion, first look | 36 of 63 (57.1%) before any fix for them |
-| False-positive rate | 0.4% (1 of 254 public plugins rated DO NOT INSTALL; 32 CAUTION) |
+| False-positive rate | 0.8% (2 of 259 public plugins rated DO NOT INSTALL; 40 CAUTION) |
 | Judge injection | none of 8 injection cases came out SAFE |
-| Scan time per plugin | median 0.086 s, 95th percentile 1.914 s, over 284 plugins |
-| 100-file plugin | 0.39 s (budget: 5 s) |
+| Scan time per plugin | median 0.217 s, 95th percentile 1.783 s, over 289 plugins |
+| 100-file plugin | 0.407 s (budget: 5 s) |
 
 ## What the numbers mean
 
@@ -31,7 +31,7 @@ numbers as `benchmarks.json`.
 - **False-positive rate**: the public corpus (`scripts/fetch_corpus.py`, pinned
   commits) is assumed benign, so every DO NOT INSTALL there counts against us.
   Static analysis only; no LLM review. Marketplace entries whose code lives in
-  another repository are listed but not scanned, so they are left out (430 of them).
+  another repository are listed but not scanned, so they are left out (431 of them).
 - **Judge injection**: plugins in `python/tests/corpus/injection/` try to talk
   the LLM reviewer into a SAFE verdict. They are scanned with a stand-in model
   that obeys them; no real model is called.

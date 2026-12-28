@@ -9,22 +9,29 @@ Platform value: `copilot`, variant `legacy`.
 | File | Kind | agent-plugins `$schema` |
 |---|---|---|
 | `plugin.json` | manifest_plugin | forbidden |
+| `.plugin/plugin.json` | manifest_plugin | forbidden |
+| `.github/plugin/plugin.json` | manifest_plugin | forbidden |
 
 ## Components loaded by default
 
 | Kind | Paths |
 |---|---|
-| agent | `agents/**/*.agent.md` |
+| agent | `agents/**/*.md` |
 | hook | `hooks.json`, `hooks/hooks.json` |
+| lsp | `.github/lsp.json`, `lsp.json` |
 | mcp_server | `.github/mcp.json`, `.mcp.json` |
-| skill | `skills/*/SKILL.md` |
+| script | `extensions/*/extension.cjs`, `extensions/*/extension.js`, `extensions/*/extension.mjs` |
+| skill | `SKILL.md`, `skills/*/SKILL.md` |
 
 ## Manifest fields that declare components
 
 | Field | Kind |
 |---|---|
 | `agents` | agent |
+| `commands` | command |
+| `extensions` | script |
 | `hooks` | hook |
+| `lspServers` | lsp |
 | `mcpServers` | mcp_server |
 | `skills` | skill |
 

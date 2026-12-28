@@ -192,12 +192,16 @@ class Provenance(BaseModel):
 class MarketplaceEntry(BaseModel):
     marketplace: str
     name: str
-    source_kind: Literal["local", "git", "git-subdir", "github", "url", "npm"]
+    source_kind: Literal[
+        "local", "git", "git-subdir", "github", "url", "npm", "archive", "command", "other"
+    ]
     location: str
     ref: str | None = None
     sha: str | None = None
     version: str | None = None
     policy_installation: str | None = None
+    # Components the entry itself declares (hooks, servers): read into the plugin's own.
+    declares: dict[str, Any] = Field(default={}, exclude=True, repr=False)
 
 
 class Plugin(BaseModel):
