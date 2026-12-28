@@ -23,6 +23,20 @@ A plugin gets one workflow that scans it on every pull request. A marketplace ge
 [intake recipe](../examples/marketplace-intake/README.md), which scans every submission against
 the plugins you approved. The rest of this page is for setting it up by hand, or elsewhere.
 
+### Show the result in your README
+
+The workflow also runs on `main`, so GitHub has a badge for it. Put this in the README of your
+plugin, with your own names for `OWNER/REPO`:
+
+```md
+[![pluginspector](https://github.com/OWNER/REPO/actions/workflows/pluginspector.yml/badge.svg)](https://github.com/pluginspector/pluginspector)
+```
+
+It is the result of the last check on your main branch, and turns to "failing" when that check
+fails. "Passing" means that the scan found nothing at or above your `fail-on` level. It does not
+promise that the plugin is safe, so please do not write that next to it. If your main branch has
+another name, change `main` in `.github/workflows/pluginspector.yml` first.
+
 ## GitHub Action
 
 The repository ships a JavaScript action that runs the scan, writes the Markdown report to the

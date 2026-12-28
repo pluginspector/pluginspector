@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -62,6 +63,30 @@ class Setup:
     # For a file that is there already and often holds other jobs: what to add to it by hand.
     add: dict[str, str] = field(default_factory=dict)
     approved: Report | None = None
+    badge: str = ""  # Markdown for the README: the result of the last check on main
+
+
+_BADGE = (
+    "[![pluginspector](https://github.com/{repo}/actions/workflows/pluginspector.yml/badge.svg)]"
+    "(https://github.com/pluginspector/pluginspector)"
+)
+_ORIGIN = re.compile(r'^\[remote "origin"\]\s*$(.*?)(?=^\[|\Z)', re.MULTILINE | re.DOTALL)
+_GITHUB = re.compile(
+    r"^\s*url\s*=\s*(?:https://(?:[^@/\s]+@)?github\.com/|(?:ssh://)?git@github\.com[:/])"
+    r"([\w.-]+/[\w.-]+?)(?:\.git)?/?\s*$",
+    re.MULTILINE,
+)
+
+
+def github_repo(root: Path) -> str | None:
+    """``owner/name`` of the folder's origin on GitHub, read from .git/config: git is not run."""
+    try:
+        text = (root / ".git" / "config").read_text(encoding="utf-8", errors="replace")
+    except OSError:  # no repository, or a worktree
+        return None
+    origin = _ORIGIN.search(text)
+    url = _GITHUB.search(origin.group(1)) if origin else None
+    return url.group(1) if url else None
 
 
 def is_marketplace(root: Path) -> bool:
@@ -124,6 +149,7 @@ def set_up(
 
     if not done.marketplace:
         write(f"{WORKFLOWS}/pluginspector.yml", _workflow("plugin.yml", choices))
+        done.badge = _BADGE.format(repo=github_repo(root) or "OWNER/REPO")
         return done
     if not (root / APPROVED).exists():  # before anything is written, so it is not in the scan
         done.approved = scan_target(str(root), ScanOptions())

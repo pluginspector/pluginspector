@@ -5,6 +5,11 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## Unreleased
+
+- `pluginspector init` ends with a badge for your README that shows the result of the last check
+  ([docs](docs/ci.md#show-the-result-in-your-readme)).
+
 ## 1.3.1
 
 **Please update.** Earlier versions could say SAFE about three kinds of plugins that start a program
