@@ -11,6 +11,8 @@ components:
   command: ["commands/**/*.md"]
   agent: ["agents/**/*.md", "agents/**/*.toml"]
   marketplace: [".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json"]
+# Agent Plugins 1.1: hooks of a portable plugin.
+portable_components: {hook: ["hooks.json"]}
 manifest_component_fields:
   extensions.com.openai.hooks: hook
   extensions.com.openai.apps: app

@@ -23,6 +23,12 @@ Platform value: `codex`.
 | mcp_server | `.mcp.json`, `mcp.json` |
 | skill | `skills/*/SKILL.md` |
 
+Also, when the root `plugin.json` is in the Agent Plugins format:
+
+| Kind | Paths |
+|---|---|
+| hook | `hooks.json` |
+
 ## Manifest fields that declare components
 
 | Field | Kind |

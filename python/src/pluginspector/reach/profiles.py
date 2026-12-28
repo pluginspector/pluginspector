@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pluginspector._paths import shared_dir
 from pluginspector.classify.kinds import compatible
 from pluginspector.models import ComponentKind, FileKind, Manifest, Platform
+from pluginspector.parse.agent_plugins import schema_of
 from pluginspector.reach.globmatch import glob_match
 
 _PORTABLE_SCHEMA = "agent-plugins.org/schemas"
@@ -61,6 +62,8 @@ class Profile(BaseModel):
     extends: Platform | None = None
     manifests: list[ManifestSpec]
     components: dict[ComponentKind, list[str]]
+    # Loaded as well, from these places, when the plugin has a portable manifest.
+    portable_components: dict[ComponentKind, list[str]] = {}
     manifest_component_fields: dict[str, ComponentKind] = {}
     replace_defaults_when_declared: set[ComponentKind] = set()
     auto_run_kinds: set[ComponentKind]
@@ -144,10 +147,19 @@ def load_profiles(directory: Path | None = None) -> dict[Platform, list[Profile]
     return out
 
 
+def _with_portable(p: Profile, manifests: list[Manifest]) -> Profile:
+    if not p.portable_components:
+        return p
+    if not any(m.path == "plugin.json" and schema_of(m.raw.get("$schema")) for m in manifests):
+        return p
+    components = _merge(p.components, p.portable_components)
+    return p.model_copy(update={"components": components})
+
+
 def select_profile(candidates: list[Profile], manifests: list[Manifest]) -> Profile:
     for p in candidates:
         if p.matches_manifests(manifests):
-            return p
+            return _with_portable(p, manifests)
     for p in candidates:
         if p.variant == "default":
             return p

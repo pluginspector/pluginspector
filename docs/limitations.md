@@ -34,6 +34,9 @@ It reads a plugin the way a careful reviewer would, without running anything:
   plugin's skills and programs elsewhere and add them on publishing. If its manifest names files
   that are not there, the scan is incomplete (CAUTION). A folder scanned on its own also
   leaves out what its marketplace entry adds, so scan the repository with the `marketplace.json`.
+- **Formats change.** PluginSpector knows Agent Plugins 1.0 and 1.1. A plugin that says it uses a
+  newer version makes the scan incomplete (CAUTION), because it may start things in ways nobody
+  here has looked for. Update PluginSpector and scan again.
 - **Packaged MCP servers are not opened.** A `.mcpb` or `.dxt` bundle makes the scan
   incomplete.
 - **Remote content is not scanned by default.** Packages an MCP server launches

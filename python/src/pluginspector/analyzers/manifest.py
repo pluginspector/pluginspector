@@ -28,13 +28,14 @@ from pluginspector.models import (
     Plugin,
     Severity,
 )
+from pluginspector.parse.agent_plugins import KNOWN_VERSIONS, is_known, schema_of
 from pluginspector.parse.jsonc import loads_jsonc
 from pluginspector.reach.globmatch import glob_match
 from pluginspector.reach.profiles import Profile, select_profile
 from pluginspector.reach.resolve import resolve_vars
 
 _SCHEMAS = {
-    FileKind.MANIFEST_PORTABLE: "agent-plugins-plugin-1.0.0.json",
+    FileKind.MANIFEST_PORTABLE: "agent-plugins-plugin-{version}.json",
     FileKind.MANIFEST_PLUGIN: "claude-plugin.json",
     FileKind.MANIFEST_GEMINI: "gemini-extension.json",
 }
@@ -42,13 +43,14 @@ _EXTRA_PATH_FIELDS = ("icon", "logo", "composerIcon", "contextFileName")
 _PICTURES = (".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp", ".ico")
 _DATA = "\x00data"
 MISSING_FILES = "missing_files"
+UNKNOWN_FORMAT = "unknown_format_version"
 _DRIVE = re.compile(r"^[A-Za-z]:")
 _LEADING_VAR = re.compile(r"^\$\{([^}]+)\}")
 
 
 @cache
-def _validator(kind: FileKind) -> Draft202012Validator:
-    path = shared_dir() / "schemas" / "vendored" / _SCHEMAS[kind]
+def _validator(kind: FileKind, version: str = "") -> Draft202012Validator:
+    path = shared_dir() / "schemas" / "vendored" / _SCHEMAS[kind].format(version=version)
     return Draft202012Validator(json.loads(path.read_text(encoding="utf-8")))
 
 
@@ -115,9 +117,36 @@ class ManifestAnalyzer:
 
     def run(self, plugin: Plugin, ctx: AnalysisContext) -> Iterable[Finding]:
         comps = {c.id: c for c in plugin.components}
+        self._format_versions(plugin, ctx)
         yield from self._mf1(plugin, ctx, comps)
         yield from self._mf2(plugin, ctx, comps)
         yield from self._mf6(plugin, ctx, comps)
+
+    def _format_versions(self, plugin: Plugin, ctx: AnalysisContext) -> None:
+        """A newer format can start things in ways nobody here has looked for."""
+        paths = [f.path for f in plugin.files if "/" not in f.path and f.path.endswith(".json")]
+        paths += [m.path for m in plugin.manifests if read_by_a_client(m, ctx.profiles)]
+        for path in sorted(set(paths)):
+            text = ctx.read_text(path)
+            if text is None or "agent-plugins.org/schemas" not in text.replace("\\/", "/"):
+                continue
+            try:
+                doc = loads_jsonc(text)
+            except ValueError:
+                continue  # reported as a file that cannot be parsed
+            schema = schema_of(doc.get("$schema")) if isinstance(doc, dict) else None
+            if schema is None or is_known(schema):
+                continue
+            document, version = schema
+            ctx.issues.append(
+                CompletenessIssue(
+                    reason=UNKNOWN_FORMAT,
+                    path=path,
+                    analyzer=self.name,
+                    detail=f"Agent Plugins {version[:40]} ({document[:40]}): this scanner knows "
+                    f"up to {KNOWN_VERSIONS[-1]}",
+                )
+            )
 
     def _mf1(
         self, plugin: Plugin, ctx: AnalysisContext, comps: dict[str, Component]
@@ -137,8 +166,12 @@ class ManifestAnalyzer:
                 continue
             added = _install_fields(m, ctx.profiles)
             raw = {k: v for k, v in m.raw.items() if k not in added}
+            schema = schema_of(m.raw.get("$schema"))
+            if schema is not None and not is_known(schema):
+                continue  # said by _format_versions
+            version = schema[1] if schema else KNOWN_VERSIONS[-1]
             errors = sorted(
-                _validator(m.platform_hint).iter_errors(raw), key=lambda e: list(e.path)
+                _validator(m.platform_hint, version).iter_errors(raw), key=lambda e: list(e.path)
             )
             if errors:
                 e = errors[0]

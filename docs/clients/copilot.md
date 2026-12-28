@@ -16,7 +16,7 @@ Platform value: `copilot`.
 |---|---|
 | agent | `com.github.copilot/agents/**/*.md` |
 | command | `com.github.copilot/commands/**/*.md` |
-| hook | `com.github.copilot/hooks/hooks.json` |
+| hook | `com.github.copilot/hooks/hooks.json`, `hooks.json` |
 | lsp | `com.github.copilot/lsp.json` |
 | marketplace | `.claude-plugin/marketplace.json`, `.github/plugin/marketplace.json` |
 | mcp_server | `mcp.json` |
@@ -28,6 +28,15 @@ Platform value: `copilot`.
 
 Without the model asking: hook, lsp, mcp_server, rule.
 Hooks run with no extra approval.
+
+## Path variables
+
+| Variable | Means |
+|---|---|
+| `${CLAUDE_PLUGIN_DATA}` | the plugin's data folder |
+| `${COPILOT_PLUGIN_DATA}` | the plugin's data folder |
+| `${PLUGIN_DATA}` | the plugin's data folder |
+| `${PLUGIN_ROOT}` | the plugin's install folder |
 
 ## Where installed plugins live
 
