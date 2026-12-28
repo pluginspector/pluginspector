@@ -5,7 +5,7 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
-## Unreleased
+## 1.3.0
 
 31 new checks, 149 in all, and an AI review that reads everything.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- No change in the extension. It shows whatever the installed `pluginspector` finds, so update
+  that to 1.3.0 for the 31 new checks.
+
 ## 1.2.0
 
 - No change in the extension.
