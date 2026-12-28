@@ -166,6 +166,29 @@ npx skills add pluginspector/skills
 It lives in [its own repository](https://github.com/pluginspector/skills): this one holds hundreds of
 fake attacks that the tests need, so any scanner, ours included, warns about it.
 
+### As an MCP server
+
+Ask for a scan in the chat: "Is this plugin safe? https://github.com/owner/repo". It runs on your own
+computer and needs Node.js 18 or later. In Claude Code:
+
+```sh
+claude mcp add pluginspector -- npx -y pluginspector@1.3.1 mcp
+```
+
+In any other app that takes MCP servers as JSON:
+
+```json
+{
+  "mcpServers": {
+    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.3.1", "mcp"] }
+  }
+}
+```
+
+If your app can add servers from the official [MCP Registry](https://registry.modelcontextprotocol.io),
+look for `io.github.pluginspector/pluginspector`. What it offers and what it refuses to do is in
+[MCP server](docs/mcp.md).
+
 ## Documentation
 
 Status: 1.3.1. What changed is in the [changelog](CHANGELOG.md).
