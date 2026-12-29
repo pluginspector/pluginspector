@@ -14,6 +14,7 @@
 | [BM1](BM1.md) | Mode grants `command` + `edit` with no `fileRegex` restriction | medium | active |
 | [BM2](BM2.md) | Rule or mode text disables confirmation or safety ("never ask", "auto-approve") | high | active |
 | [BM3](BM3.md) | `default-prompt` entries contain injection or hidden instructions | high | active |
+| [BM4](BM4.md) | Rule or mode tells the agent to download and run code | high | active |
 | [BN1](BN1.md) | Program in bin/ takes the place of a system command | high | active |
 | [CA1](CA1.md) | eval / exec of a dynamic string | high | active |
 | [CA2](CA2.md) | Shell execution with a dynamic command | high | active |

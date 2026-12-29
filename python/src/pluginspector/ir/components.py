@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import posixpath
+import re
 import shlex
 import tomllib
 from collections.abc import Sequence
@@ -48,6 +49,11 @@ _MD_KINDS = {
     FileKind.PROSE_MD,
     FileKind.CONTEXT_FILE,
 }
+# Bob adds every file in these folders to its prompt, whatever its extension.
+_BOB_RULE = re.compile(r"(?:^|/)\.bob/rules(?:-[^/]+)?/")
+_RULE_FOLDER = re.compile(r"rules(?:-[^/]+)?/")
+_MODES_FILE = "custom_modes.yaml"
+_NOT_A_RULE = re.compile(r"(?i)(?:^|/)(?:\.DS_Store|Thumbs\.db|[^/]*\.(?:bak|cache|log|tmp))$")
 _INLINE_HOOK_FIELDS = ("hooks", "extensions.com.openai.hooks")
 _INLINE_MONITOR_FIELDS = ("experimental.monitors", "monitors")
 _BUNDLE_EXT = (".mcpb", ".dxt")
@@ -438,6 +444,26 @@ class _Builder:
         self.simple(path, ComponentKind.LSP, exec_targets=_lsp_targets(loads_jsonc(text)))
 
 
+def _bob_rules(root: Path, files: list[FileEntry]) -> set[str]:
+    """Rule files of Bob: in `.bob`, or next to a modes file that is handed out without it."""
+    beside = {
+        f.path.removesuffix(_MODES_FILE) for f in files if f.path.split("/")[-1] == _MODES_FILE
+    }
+    if root.resolve().name == ".bob":  # the folder itself is scanned
+        beside.add("")
+    return {
+        f.path
+        for f in files
+        if not _NOT_A_RULE.search(f.path)
+        and (
+            _BOB_RULE.search(f.path)
+            or any(
+                f.path.startswith(b) and _RULE_FOLDER.match(f.path.removeprefix(b)) for b in beside
+            )
+        )
+    }
+
+
 def build_components(
     root: Path,
     files: list[FileEntry],
@@ -445,6 +471,7 @@ def build_components(
     declared: Sequence[Manifest] = (),
 ) -> tuple[list[Manifest], list[Component], list[CompletenessIssue]]:
     b = _Builder()
+    rules = _bob_rules(root, files)
     for entry in files:
         if entry.skipped_reason or entry.is_symlink or entry.size > limits.max_file_bytes:
             continue
@@ -459,6 +486,11 @@ def build_components(
         entry.kind = classified.kind
         if classified.reason == TOO_DEEP:
             b.issues.append(CompletenessIssue(reason=TOO_DEEP, path=entry.path))
+        if entry.path in rules and b"\x00" not in data:
+            b.markdown(entry.path, ComponentKind.RULE, data.decode("utf-8", errors="replace"))
+            if entry.kind is not FileKind.SCRIPT:
+                entry.kind = FileKind.PROSE_MD
+                continue
         try:
             b.add(entry.path, entry.kind, data)
         except (ValueError, yaml.YAMLError, tomllib.TOMLDecodeError) as exc:
