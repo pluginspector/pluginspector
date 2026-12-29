@@ -13,7 +13,7 @@ from typing import Any
 
 from pluginspector.exit import Gates, failure
 from pluginspector.models import PluginReport, Report, Verdict
-from pluginspector.report.explain import Problem, advice, by_risk, headline, split, tally
+from pluginspector.report.explain import Problem, advice, by_risk, headline, limits, split, tally
 from pluginspector.report.sanitize import clean
 from pluginspector.rules.registry import load_rules
 
@@ -39,7 +39,8 @@ _ORDERS = {
 _CAN_DO = (
     ("runs_automatically", "runs by itself"),
     ("launches_processes", "starts programs"),
-    ("network", "connects to servers"),
+    ("connects_by_default", "can connect to servers by itself"),
+    ("connects_optional", "can connect to servers if used"),
     ("reads_credentials", "reads secrets"),
     ("writes_outside_project", "writes outside the project"),
     ("unpinned_sources", "uses sources without a fixed version"),
@@ -110,8 +111,10 @@ def _problem(p: Problem) -> dict[str, Any]:
 
 
 def _hosts(pr: PluginReport) -> list[str]:
-    """The card's network lines start with a host; whatever follows is not needed."""
-    names = (re.split(r"[\s(]", n.strip(), maxsplit=1)[0] for n in pr.capability_card.network)
+    """The servers it connects to, those it only names left out."""
+    card = pr.capability_card
+    lines = [*card.connects_by_default, *card.connects_optional]
+    names = (re.split(r"[\s(]", n.strip(), maxsplit=1)[0] for n in lines)
     return list(dict.fromkeys(safe_host(n.lower()) for n in names if n))
 
 
@@ -137,6 +140,7 @@ def plugin_view(pr: PluginReport) -> dict[str, Any]:
         "more_problems": max(0, len(main) - MAX_PROBLEMS),
         "minor": [p.rule_id for p in minor],
         "complete": pr.analysis_completeness.complete,
+        "not_checked": {label: len(names) for label, names in limits(pr)},
     }
 
 
@@ -173,6 +177,9 @@ def _text(p: dict[str, Any]) -> list[str]:
         out.append("What it can do: " + ", ".join(f"{k} ({n})" for k, n in p["can_do"].items()))
     if p["hosts"]:
         out.append("Servers: " + ", ".join(p["hosts"]))
+    if p["not_checked"]:
+        outside = ", ".join(f"{k} ({n})" for k, n in p["not_checked"].items())
+        out.append(f"Not checked, because it is outside the plugin's files: {outside}")
     for i, x in enumerate(p["problems"], 1):
         more = f" and {x['more_places']} more" if x["more_places"] else ""
         out += [

@@ -37,7 +37,7 @@ with status 2.
 Claude Code:
 
 ```sh
-claude mcp add pluginspector -- npx -y pluginspector@1.3.2 mcp
+claude mcp add pluginspector -- npx -y pluginspector@1.4.0 mcp
 ```
 
 Any client that takes an `mcpServers` JSON block:
@@ -45,7 +45,7 @@ Any client that takes an `mcpServers` JSON block:
 ```json
 {
   "mcpServers": {
-    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.3.2", "mcp"] }
+    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.4.0", "mcp"] }
   }
 }
 ```

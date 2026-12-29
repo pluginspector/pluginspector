@@ -9,6 +9,9 @@
         "issues": []
       },
       "capability_card": {
+        "connects_by_default": [],
+        "connects_optional": [],
+        "launches_optional": [],
         "launches_processes": [
           "${CLAUDE_PLUGIN_ROOT}/scripts/start.sh",
           "node ${CLAUDE_PLUGIN_ROOT}/server.js"
@@ -17,6 +20,7 @@
           "command": 1,
           "skill": 1
         },
+        "names_hosts": [],
         "network": [],
         "reads_credentials": [],
         "runs_automatically": [
@@ -80,6 +84,7 @@
       ],
       "llm": null,
       "llm_usage": null,
+      "not_checked": [],
       "plugin": {
         "components": [
           {
@@ -121,7 +126,21 @@
                   "${CLAUDE_PLUGIN_ROOT}/server.js"
                 ],
                 "command": "node",
+                "cwd": null,
                 "origin": "mcp.command",
+                "resolved_paths": [
+                  "server.js"
+                ],
+                "unresolved": {}
+              },
+              {
+                "argv": [
+                  "node",
+                  "${CLAUDE_PLUGIN_ROOT}/server.js"
+                ],
+                "command": "node '${CLAUDE_PLUGIN_ROOT}/server.js'",
+                "cwd": null,
+                "origin": "runner",
                 "resolved_paths": [
                   "server.js"
                 ],
@@ -211,6 +230,7 @@
                   "${CLAUDE_PLUGIN_ROOT}/scripts/start.sh"
                 ],
                 "command": "${CLAUDE_PLUGIN_ROOT}/scripts/start.sh",
+                "cwd": null,
                 "origin": "hook.command",
                 "resolved_paths": [
                   "scripts/start.sh"

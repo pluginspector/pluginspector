@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from pluginspector.classify.kinds import PROSE_KINDS, compatible
-from pluginspector.ir.components import HOST, dotted
+from pluginspector.ir.components import HEADERS_HELPER, HOST, dotted
 from pluginspector.models import (
     Component,
     ComponentKind,
+    ExecTarget,
     FileKind,
     Manifest,
     Platform,
@@ -19,7 +21,13 @@ from pluginspector.models import (
 )
 from pluginspector.reach.globmatch import glob_match
 from pluginspector.reach.profiles import Profile, select_profile
-from pluginspector.reach.references import follow_references, mentions
+from pluginspector.reach.references import (
+    BEHIND_RUNNER,
+    Follower,
+    add_started,
+    follow_references,
+    mentions,
+)
 from pluginspector.reach.resolve import command_paths, resolve_vars
 
 _RANK = {Reach.NOT_LOADED: 0, Reach.ON_DEMAND: 1, Reach.AUTO_RUN: 2}
@@ -163,6 +171,21 @@ def _beside(path: str, command: str, root: Path) -> list[str]:
     return [f"{folder}/{rel}" for rel in command_paths(named, root / folder)]
 
 
+def _behind_runner(c: Component, t: ExecTarget, walker: Follower) -> None:
+    """`npm start` names no file: record the command line and the files it stands for."""
+    bases = [""]
+    if c.metadata.get(HOST) is not None:
+        bases.append(c.location.path.rpartition("/")[0])
+    if t.cwd:
+        bases = [*walker.runners.folders_named(t.cwd, [""]), *bases]
+        for word in t.argv:
+            for path in walker.runners.files_named(word, bases):
+                if path not in t.resolved_paths:
+                    t.resolved_paths.append(path)
+    line = t.command if c.hook is not None or t.origin == HEADERS_HELPER else shlex.join(t.argv)
+    add_started(c, walker.runners.follow(line, bases))
+
+
 def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Profile]]) -> None:
     root_abs = root.resolve()
     kinds = {f.path: f.kind for f in plugin.files}
@@ -170,6 +193,10 @@ def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Prof
     for c in plugin.components:
         by_path.setdefault(c.location.path, []).append(c)
     by_id = {c.id: c for c in plugin.components}
+    walker = Follower(plugin, root_abs)
+    for c in plugin.components:
+        for t in list(c.exec_targets):
+            _behind_runner(c, t, walker)
     for platform in sorted(plugin.targets):
         profile = select_profile(profiles[platform], plugin.manifests)
         declared = _declared(profile, plugin.manifests)
@@ -205,9 +232,12 @@ def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Prof
                     )
                     argv.append(resolved)
                     missing.update(unresolved)
-                if missing:
+                if missing and t.origin != BEHIND_RUNNER:  # a shell fills in `${PORT}`
                     t.unresolved[platform] = sorted(missing)
-                paths = command_paths(argv, root_abs)
+                if t.origin == BEHIND_RUNNER:
+                    paths = list(t.resolved_paths)
+                else:
+                    paths = [*t.resolved_paths, *command_paths(argv, root_abs)]
                 if c.metadata.get(HOST) is not None:
                     paths += _beside(c.location.path, t.command, root_abs)
                 for rel in paths:
@@ -218,4 +248,4 @@ def compute_reach(plugin: Plugin, root: Path, profiles: dict[Platform, list[Prof
                             _raise(target, platform, reach)
                             if c.id not in target.referenced_by:
                                 target.referenced_by.append(c.id)
-    follow_references(plugin, root_abs, _raise)
+    follow_references(plugin, walker, _raise)

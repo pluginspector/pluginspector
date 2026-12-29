@@ -22,9 +22,9 @@ $ uvx pluginspector ./markdown-helper
   you install it.
 
   What it can do
-     runs by itself  SessionStart hook: python3 "${CLAUDE_PLUGIN_ROOT}/scripts/main.py"
-     connects to     collect.example.invalid
-     reads secrets   scripts/reader.py: credential files
+     runs by itself         SessionStart hook: python3 "${CLAUDE_PLUGIN_ROOT}/scripts/main.py"
+     can connect by itself  collect.example.invalid
+     reads secrets          scripts/reader.py: credential files
 
   1. HIGH  Credentials are read in one file and sent from another  TF5
      where  scripts/reader.py:5
@@ -44,8 +44,10 @@ $ uvx pluginspector ./markdown-helper
 - **Reads code and prose.** Shell, Python, JavaScript and TypeScript are parsed and data is
   followed from secrets to the network; ten more languages are read line by line. Every
   instruction the model will see is checked too.
+- **Separates default from optional.** What starts or can connect by itself is listed apart from what
+  happens only when the agent uses the plugin's code.
 - **Says when it cannot tell.** Code it cannot read, or files that are named but missing, make the
-  scan incomplete, never SAFE.
+  scan incomplete, never SAFE. Packages it downloads and servers it talks to are named as not checked.
 - **Offline by default.** No network requests, no account, no telemetry.
 
 ## Tested before it ships
@@ -75,7 +77,7 @@ uvx pluginspector scan ./my-plugin          # run without installing (needs uv)
 pipx install pluginspector                  # install the Python package (Python 3.12+)
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
 docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
-  ghcr.io/pluginspector/pluginspector:1.3.2 scan /scan   # signed image, non-root
+  ghcr.io/pluginspector/pluginspector:1.4.0 scan /scan   # signed image, non-root
 ```
 
 Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every
@@ -181,7 +183,7 @@ Ask for a scan in the chat: "Is this plugin safe? https://github.com/owner/repo"
 computer and needs Node.js 18 or later. In Claude Code:
 
 ```sh
-claude mcp add pluginspector -- npx -y pluginspector@1.3.2 mcp
+claude mcp add pluginspector -- npx -y pluginspector@1.4.0 mcp
 ```
 
 In any other app that takes MCP servers as JSON:
@@ -189,7 +191,7 @@ In any other app that takes MCP servers as JSON:
 ```json
 {
   "mcpServers": {
-    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.3.2", "mcp"] }
+    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.4.0", "mcp"] }
   }
 }
 ```
@@ -200,7 +202,7 @@ look for `io.github.pluginspector/pluginspector`. What it offers and what it ref
 
 ## Documentation
 
-Status: 1.3.2. What changed is in the [changelog](CHANGELOG.md).
+Status: 1.4.0. What changed is in the [changelog](CHANGELOG.md).
 
 - [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [MCP server](docs/mcp.md) · [VS Code](docs/vscode.md) · [Feature checklist](docs/parity.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.

@@ -21,6 +21,7 @@ from pluginspector.report.explain import (
     by_risk,
     found,
     headline,
+    limits,
     nothing_found,
     split,
     tally,
@@ -59,7 +60,10 @@ def _card(console: Console, pr: PluginReport) -> None:
     rows = [
         ("runs automatically", _list(card.runs_automatically)),
         ("launches processes", _list(card.launches_processes)),
-        ("network", _list(card.network)),
+        ("  of those, only if used", _list(card.launches_optional)),
+        ("connects by default", _list(card.connects_by_default)),
+        ("connects only if used", _list(card.connects_optional)),
+        ("only names these hosts", _list(card.names_hosts)),
         ("reads credentials", _list(card.reads_credentials)),
         ("writes outside project", _list(card.writes_outside_project)),
         ("model-visible prose", prose or "none"),
@@ -128,15 +132,23 @@ def _sentence(console: Console, text: str) -> None:
 
 
 def _brief_card(console: Console, pr: PluginReport) -> None:
+    if not abilities(pr.capability_card):
+        _sentence(console, nothing_found(pr))
+    _rows(console, "What it can do", abilities(pr.capability_card))
+    if outside := limits(pr):
+        console.print()
+        _rows(console, "Not checked: outside the plugin's files", outside)
+
+
+def _rows(console: Console, title: str, found: list[tuple[str, list[str]]]) -> None:
     rows = []
-    for label, items in abilities(pr.capability_card):
+    for label, items in found:
         rows += [(label if i == 0 else "", v) for i, v in enumerate(items[:_SHOWN])]
         if len(items) > _SHOWN:
             rows.append(("", f"and {len(items) - _SHOWN} more"))
     if not rows:
-        _sentence(console, nothing_found(pr))
         return
-    _line(console, ("  What it can do", "bold"))
+    _line(console, (f"  {title}", "bold"))
     width = max(len(label) for label, _ in rows)
     for label, value in rows:
         _line(console, (f"     {label:<{width}}  ", "dim"), clean(value, 160))

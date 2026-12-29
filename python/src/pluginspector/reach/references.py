@@ -14,8 +14,10 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
-from pluginspector.models import Component, ComponentKind, Platform, Plugin, Reach
+from pluginspector.models import Component, ComponentKind, ExecTarget, Platform, Plugin, Reach
+from pluginspector.reach.runners import Runners, Started
 
+BEHIND_RUNNER = "runner"  # ExecTarget.origin: a line of package.json, a makefile, ...
 RUN_AS_SCRIPT = "run_as_script"  # component metadata: a shell is told to run this file
 MAX_FOLLOWED = 2000  # files reached per plugin; a bound, not a budget anyone should meet
 
@@ -110,8 +112,9 @@ def _imports(path: str, text: str) -> Iterator[str]:
                 yield p
 
 
-class _Follower:
-    def __init__(self, plugin: Plugin, root: Path) -> None:
+class Follower:
+    def __init__(self, plugin: Plugin, folder: Path) -> None:
+        root = Path(os.path.realpath(folder))
         self.root = root
         self.files = {f.path: f for f in plugin.files if not f.is_symlink and not f.skipped_reason}
         self.by_path: dict[str, list[Component]] = {}
@@ -122,6 +125,8 @@ class _Follower:
         for path in self.files:
             self.dirs.setdefault(posixpath.dirname(path), []).append(path)
         self._refs: dict[str, list[str]] = {}
+        every = (f.path for f in plugin.files if not f.is_symlink)
+        self.runners = Runners(every, self.read, str(root))
 
     def read(self, path: str) -> str:
         entry = self.files.get(path)
@@ -182,6 +187,7 @@ class _Follower:
                     for p in found:
                         self._ran_as_script(p, token, text)
                     out.extend(found)
+                out += add_started(c, self.runners.follow_code(text, bases, prose=True))
         elif c.kind in (ComponentKind.SCRIPT, ComponentKind.ASSET):
             text = self.read(path)
             out.extend(p for p in _imports(path, text) if p in self.files)
@@ -191,17 +197,39 @@ class _Follower:
                     code = p.lower().endswith(_CODE_EXT) and not p.lower().endswith(".d.ts")
                     if code or self._ran_as_script(p, token, text):
                         out.append(p)
+            shell = path.lower().endswith(
+                (".sh", ".bash", ".zsh", ".ksh")
+            ) or not path.lower().endswith(_CODE_EXT)
+            out += add_started(
+                c,
+                self.runners.follow(text, bases)
+                if shell
+                else self.runners.follow_code(text, bases, prose=False),
+            )
         self._refs[path] = [p for p in dict.fromkeys(out) if p != path]
         return self._refs[path]
 
 
+def add_started(c: Component, started: list[Started]) -> list[str]:
+    """Record the command lines behind a runner on ``c``; returns the files they run."""
+    known = {t.command for t in c.exec_targets if t.origin == BEHIND_RUNNER}
+    for s in started:
+        if s.line not in known:
+            known.add(s.line)
+            c.exec_targets.append(
+                ExecTarget(
+                    origin=BEHIND_RUNNER, command=s.line, argv=s.argv, resolved_paths=s.files
+                )
+            )
+    return [p for s in started for p in s.files]
+
+
 def follow_references(
-    plugin: Plugin, root: Path, raise_reach: Callable[[Component, Platform, Reach], None]
+    plugin: Plugin, walker: Follower, raise_reach: Callable[[Component, Platform, Reach], None]
 ) -> None:
     """Raise every file a loaded component leads to, to the reach of what leads there."""
     if not plugin.manifests:
         return  # everything is assumed loaded already
-    walker = _Follower(plugin, Path(os.path.realpath(root)))
     for platform in sorted(plugin.targets):
         for reach in (Reach.AUTO_RUN, Reach.ON_DEMAND):
             queue = deque(

@@ -24,6 +24,7 @@ report ◀─ redact ◀─ card ◀─ score ◀─ apply_reach ◀─ analyzer
 | reach | `reach/` | Applies `shared/profiles/*.yaml`: for each component and client, is it loaded, auto-run or not loaded. Resolves variables like `${CLAUDE_PLUGIN_ROOT}`. |
 | references | `reach/references.py` | Follows what loaded components point at: a skill to its script, a script to its imports. A file is inert only when nothing that loads leads to it. |
 | analyzers | `analyzers/` | One analyzer per area; see below. |
+| runners | `reach/runners.py` | Finds the code behind `npm start`, `make x`, `uv run x` and the like, in the file that defines the script. |
 | apply_reach | `scoring/reach_adjust.py` | Caps findings on components no target client loads at LOW, marks them inert, adds the CX4 note. |
 | llm | `llm/` | Optional, only with `--llm-provider`: the review described in [LLM review](llm.md). See below. |
 | score | `scoring/score.py` | Points, multipliers, diminishing repeats, bands, overrides ([Reports and scoring](reports.md)). |

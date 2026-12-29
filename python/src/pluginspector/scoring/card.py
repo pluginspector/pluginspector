@@ -6,10 +6,11 @@ import re
 import shlex
 
 from pluginspector.code.common import find_urls, host_of, write_sink
-from pluginspector.code.model import CodeSummary, Source
+from pluginspector.code.model import CodeSummary, Sink, Source
 from pluginspector.code.summaries import COMMAND_SUFFIX, is_launch, owner
 from pluginspector.models import CapabilityCard, Component, ComponentKind, Plugin, Reach
 from pluginspector.reach.reach import EXTENSION
+from pluginspector.reach.references import BEHIND_RUNNER
 
 _PROSE = (
     ComponentKind.SKILL,
@@ -24,7 +25,7 @@ _SECRET = re.compile(r"(?i)token|secret|key|password|auth|credential")
 _MAX = 120
 
 
-def _loaded(c: Component, plugin: Plugin) -> bool:
+def is_loaded(c: Component, plugin: Plugin) -> bool:
     return any(c.loaded_by.get(p, Reach.NOT_LOADED) != Reach.NOT_LOADED for p in plugin.targets)
 
 
@@ -37,11 +38,11 @@ def _unique(items: list[str]) -> list[str]:
 
 
 def build_card(plugin: Plugin, summaries: dict[str, CodeSummary] | None = None) -> CapabilityCard:
-    loaded = [c for c in plugin.components if _loaded(c, plugin)]
+    loaded = [c for c in plugin.components if is_loaded(c, plugin)]
     code = [
         (key, s)
         for key, s in (summaries or {}).items()
-        if (c := owner(plugin, key)) is not None and _loaded(c, plugin)
+        if (c := owner(plugin, key)) is not None and is_loaded(c, plugin)
     ]
     hooks = [c for c in loaded if c.kind == ComponentKind.HOOK and c.hook]
     mcps = [c for c in loaded if c.mcp is not None]
@@ -55,6 +56,7 @@ def build_card(plugin: Plugin, summaries: dict[str, CodeSummary] | None = None) 
         for c in lsps
         if _auto(c, plugin)
         for t in c.exec_targets
+        if t.origin != BEHIND_RUNNER
     ]
     runs += [
         f"extension {c.metadata[EXTENSION]} at startup"
@@ -73,18 +75,41 @@ def build_card(plugin: Plugin, summaries: dict[str, CodeSummary] | None = None) 
         for c in mcps
         if c.mcp and c.mcp.transport == "stdio" and c.mcp.command
     ]
-    launches += [shlex.join(t.argv)[:_MAX] for c in lsps for t in c.exec_targets]
-
     launches += [
-        f"{key}:{call.line}: {call.text}"[:_MAX]
-        for key, s in code
-        if not key.endswith(COMMAND_SUFFIX)
-        for call in s.calls
-        if is_launch(s, call)
+        shlex.join(t.argv)[:_MAX] for c in lsps for t in c.exec_targets if t.origin != BEHIND_RUNNER
     ]
 
+    # Code that something runs by itself, against code the agent has to decide to run.
+    auto_code = {key for key, _ in code if (o := owner(plugin, key)) and _auto(o, plugin)}
+    by_code = {
+        key: [
+            f"{key}:{call.line}: {call.text}"[:_MAX]
+            for call in s.calls
+            if is_launch(s, call) and not key.endswith(COMMAND_SUFFIX)
+        ]
+        for key, s in code
+    }
+    launches += [x for found in by_code.values() for x in found]
+    commands = [
+        (c.hook.command[:_MAX], _auto(c, plugin)) for c in hooks if c.hook and c.hook.command
+    ]
+    always = {text for text, auto in commands if auto}
+    optional = [text for text, _ in commands if text not in always]
+    optional += [x for key, found in by_code.items() if key not in auto_code for x in found]
+
+    by_default: set[str] = set()
+    on_use: set[str] = set()
+    for c in loaded:  # remote servers, and hooks that post what happens to an address
+        url = c.mcp.url if c.mcp else c.hook.url if c.hook else None
+        if url and (host := host_of(url)):
+            (by_default if _auto(c, plugin) else on_use).add(host)
+    for key, s in code:
+        if Sink.NETWORK in s.sinks:
+            (by_default if key in auto_code else on_use).update(s.hosts)
+
     network = sorted(
-        {h for c in mcps if c.mcp and c.mcp.url and (h := host_of(c.mcp.url))}
+        by_default
+        | on_use
         | {h for _, s in code for h in s.hosts}
         | {
             h
@@ -131,7 +156,11 @@ def build_card(plugin: Plugin, summaries: dict[str, CodeSummary] | None = None) 
     return CapabilityCard(
         runs_automatically=_unique(runs),
         launches_processes=_unique(launches),
+        launches_optional=_unique(optional),
         network=network,
+        connects_by_default=sorted(by_default),
+        connects_optional=sorted(on_use - by_default),
+        names_hosts=sorted(set(network) - by_default - on_use),
         reads_credentials=creds,
         writes_outside_project=_unique(writes),
         model_visible_prose=prose,

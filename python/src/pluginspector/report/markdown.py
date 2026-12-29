@@ -17,6 +17,7 @@ from pluginspector.report.explain import (
     by_risk,
     found,
     headline,
+    limits,
     nothing_found,
     place,
     split,
@@ -93,12 +94,16 @@ def _flat(findings: list[Finding]) -> list[str]:
 
 
 def _card(pr: PluginReport) -> list[str]:
+    return _items(abilities(pr.capability_card)) or [f"- {nothing_found(pr)}"]
+
+
+def _items(found: list[tuple[str, list[str]]]) -> list[str]:
     out = []
-    for label, values in abilities(pr.capability_card):
+    for label, values in found:
         more = f"; and {len(values) - _SHOWN} more" if len(values) > _SHOWN else ""
         shown = "; ".join(clean_md(v, 160) for v in values[:_SHOWN])
         out.append(f"- {label[:1].upper()}{label[1:]}: {shown}{more}")
-    return out or [f"- {nothing_found(pr)}"]
+    return out
 
 
 def _llm(pr: PluginReport) -> list[str]:
@@ -154,6 +159,8 @@ def _plugin(pr: PluginReport, why_failed: str | None) -> list[str]:
     out += ["", "**What it can do**", "", *_card(pr)]
     if pr.dependencies is not None:
         out.append(f"- Dependencies: {dependencies_line(pr.dependencies)}")
+    if outside := _items(limits(pr)):
+        out += ["", "**Not checked: outside the plugin's files**", "", *outside]
     out += _llm(pr)
     if main:
         out += _fold("Why it matters, and what exactly was found", _why(main))

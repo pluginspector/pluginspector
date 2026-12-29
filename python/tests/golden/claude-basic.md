@@ -7,7 +7,7 @@
 **What it can do**
 
 - Runs by itself: SessionStart hook: ${CLAUDE_PLUGIN_ROOT}/scripts/start.sh; MCP server local at startup
-- Starts: node ${CLAUDE_PLUGIN_ROOT}/server.js
+- Also starts: node ${CLAUDE_PLUGIN_ROOT}/server.js
 
 <details><summary>1 minor point</summary>
 

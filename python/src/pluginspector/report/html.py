@@ -21,12 +21,14 @@ from pluginspector.models import (
 )
 from pluginspector.report.dependencies import dependencies_line
 from pluginspector.report.explain import (
+    LIMITS,
     Problem,
     abilities,
     advice,
     by_risk,
     found,
     headline,
+    limits,
     nothing_found,
     place,
     short_title,
@@ -219,12 +221,16 @@ def _flat(findings: list[Finding]) -> str:
 
 
 def _card(pr: PluginReport) -> str:
+    return _items(abilities(pr.capability_card)) or f"<p>{nothing_found(pr)}</p>"
+
+
+def _items(found: list[tuple[str, list[str]]]) -> str:
     rows = []
-    for label, values in abilities(pr.capability_card):
+    for label, values in found:
         items = "".join(f"<li><code>{_e(v, 300)}</code></li>" for v in values)
         rows.append(f"<dt>{label[:1].upper()}{label[1:]}</dt><dd><ul>{items}</ul></dd>")
     if not rows:
-        return f"<p>{nothing_found(pr)}</p>"
+        return ""
     return f'<dl class="card">{"".join(rows)}</dl>'
 
 
@@ -277,6 +283,7 @@ def _plugin(n: int, pr: PluginReport) -> str:
     out += ["<h3>What it can do</h3>", _card(pr)]
     if pr.dependencies is not None:
         out.append(f"<p>Dependencies: {_e(dependencies_line(pr.dependencies))}</p>")
+    out.append("<h3>What this scan did not check</h3>" + _items(limits(pr)) + f"<p>{LIMITS}</p>")
     out.append(_llm(pr))
     main, minor = split(pr)
     accepted = [f for f in pr.findings if not f.inert and f.baseline is not None]

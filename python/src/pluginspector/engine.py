@@ -78,6 +78,7 @@ from pluginspector.report.build import build_report
 from pluginspector.report.redact import redact
 from pluginspector.rules.registry import Rule, load_rules
 from pluginspector.scoring.card import build_card
+from pluginspector.scoring.limits import not_checked
 from pluginspector.scoring.reach_adjust import apply_reach
 from pluginspector.scoring.score import apply_llm_floor, score
 
@@ -365,13 +366,15 @@ class _Scanner:
         done = AnalysisCompleteness(complete=not issues, coverage=round(coverage, 4), issues=issues)
         components = {c.id: c for c in plugin.components}
         risk = score(findings, components, done)
-        card = build_card(plugin, summaries_for(plugin, ctx))
+        code = summaries_for(plugin, ctx)
+        card = build_card(plugin, code)
         report = PluginReport(
             plugin=plugin,
             findings=findings,
             risk_assessment=risk,
             capability_card=card,
             analysis_completeness=done,
+            not_checked=not_checked(plugin, code),
             dependencies=dependency_report,
         )
         if self.llm is not None:

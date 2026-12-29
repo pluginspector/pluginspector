@@ -1,6 +1,6 @@
 {
   "name": "pluginspector",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "mcpName": "io.github.pluginspector/pluginspector",
   "description": "Security scanner for AI agent plugins (Claude Code, Bob, Codex, Copilot CLI, Gemini CLI). Installs the standalone PluginSpector binary.",
   "license": "Apache-2.0",

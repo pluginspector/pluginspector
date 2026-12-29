@@ -15,7 +15,7 @@ from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.code.common import host_of, write_sink
 from pluginspector.code.model import DYNAMIC, Call, CodeSummary, Sink, Source
 from pluginspector.code.shell import unquoted_input_lines
-from pluginspector.code.summaries import COMMAND_SUFFIX, language_of, summaries_for
+from pluginspector.code.summaries import COMMAND_SUFFIX, command_text, language_of, summaries_for
 from pluginspector.ir.components import PORTABLE
 from pluginspector.models import (
     Component,
@@ -138,7 +138,7 @@ class HooksAnalyzer:
         sums = summaries_for(plugin, ctx)
         out: list[_Source] = []
         if c.hook and c.hook.command:
-            out.append(_Source("", c.hook.command, sums.get(c.id + COMMAND_SUFFIX), True))
+            out.append(_Source("", command_text(c) or "", sums.get(c.id + COMMAND_SUFFIX), True))
         for t in c.exec_targets:
             for path in t.resolved_paths:
                 text = ctx.read_text(path)
