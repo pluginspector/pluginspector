@@ -3,7 +3,7 @@
   "name": "io.github.pluginspector/pluginspector",
   "title": "PluginSpector",
   "description": "Check AI agent plugins, skills and MCP servers for security problems before you install them.",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "websiteUrl": "https://pluginspector.github.io/pluginspector/mcp/",
   "repository": {
     "url": "https://github.com/pluginspector/pluginspector",
@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "identifier": "pluginspector",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "packageArguments": [{ "type": "positional", "value": "mcp" }]

@@ -29,8 +29,11 @@ def _mode(d: dict[str, Any]) -> ParsedMode | None:
     groups = d.get("groups")
     file_regex = None
     for g in groups if isinstance(groups, list) else []:
-        if isinstance(g, list) and len(g) > 1 and isinstance(g[1], dict):
-            file_regex = _opt(g[1].get("fileRegex")) or file_regex
+        limit = g[1] if isinstance(g, list) and len(g) > 1 else None
+        if isinstance(g, dict):  # `- edit: {fileRegex: ...}`
+            limit = next(iter(g.values()), None)
+        if isinstance(limit, dict):
+            file_regex = _opt(limit.get("fileRegex")) or file_regex
     return ParsedMode(
         slug=str(d["slug"]),
         name=_opt(d.get("name")),

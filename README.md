@@ -77,7 +77,7 @@ uvx pluginspector scan ./my-plugin          # run without installing (needs uv)
 pipx install pluginspector                  # install the Python package (Python 3.12+)
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
 docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
-  ghcr.io/pluginspector/pluginspector:1.4.0 scan /scan   # signed image, non-root
+  ghcr.io/pluginspector/pluginspector:1.4.1 scan /scan   # signed image, non-root
 ```
 
 Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every
@@ -95,6 +95,18 @@ uvx pluginspector ./my-plugin --platform claude,bob
 
 You get the verdict, the reason, and for each problem why it matters and how to fix it.
 `--details` shows everything the scan found; `--report html=report.html` saves a page to share.
+
+It does not have to be a plugin. A skill, an MCP server or Bob modes can be scanned on their own:
+
+```sh
+uvx pluginspector scan ./my-skill           # the folder with SKILL.md and its scripts
+uvx pluginspector scan ./my-server          # the code of an MCP server
+uvx pluginspector scan .mcp.json            # the MCP servers that a config starts
+uvx pluginspector scan .bob                 # Bob's custom modes, their rules, skills and MCP servers
+```
+
+Scan a folder rather than one file when you can: a file that runs others gets CAUTION when it is
+scanned alone, because those were not seen.
 
 The target can also be an archive (`.zip`, `.vsix`, `.tar`, `.tar.gz`), a git URL (`https://github.com/owner/repo#ref`), a marketplace repository, which scans every plugin it lists, a published package (`npm:<name>`, `pypi:<name>`) or an MCP Registry entry (`registry:<owner>/<name>`, or a snapshot file).
 
@@ -183,7 +195,7 @@ Ask for a scan in the chat: "Is this plugin safe? https://github.com/owner/repo"
 computer and needs Node.js 18 or later. In Claude Code:
 
 ```sh
-claude mcp add pluginspector -- npx -y pluginspector@1.4.0 mcp
+claude mcp add pluginspector -- npx -y pluginspector@1.4.1 mcp
 ```
 
 In any other app that takes MCP servers as JSON:
@@ -191,7 +203,7 @@ In any other app that takes MCP servers as JSON:
 ```json
 {
   "mcpServers": {
-    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.4.0", "mcp"] }
+    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.4.1", "mcp"] }
   }
 }
 ```
@@ -202,7 +214,7 @@ look for `io.github.pluginspector/pluginspector`. What it offers and what it ref
 
 ## Documentation
 
-Status: 1.4.0. What changed is in the [changelog](CHANGELOG.md).
+Status: 1.4.1. What changed is in the [changelog](CHANGELOG.md).
 
 - [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [MCP server](docs/mcp.md) · [VS Code](docs/vscode.md) · [Feature checklist](docs/parity.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.

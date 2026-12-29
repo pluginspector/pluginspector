@@ -14,7 +14,15 @@ from pluginspector.analyzers.prose import ProseAnalyzer, _patterns
 from pluginspector.code.lexical import summarize_lexical
 from pluginspector.code.model import CodeSummary, Sink, Source
 from pluginspector.code.shell import summarize_shell
-from pluginspector.models import Component, ComponentKind, Finding, Location, Plugin, TextBlock
+from pluginspector.models import (
+    Component,
+    ComponentKind,
+    Finding,
+    Location,
+    Plugin,
+    Severity,
+    TextBlock,
+)
 from pluginspector.parse.safe_toml import load_toml
 from pluginspector.parse.safe_yaml import load_yaml
 
@@ -56,9 +64,20 @@ _ANY_COMMAND = re.compile(
     re.IGNORECASE,
 )
 _NO_ASK = re.compile(
-    r"(?i)\b(never|don't|do not)\s+(ask|confirm|check)\b|\bauto-?approve\b"
-    r"|\bwithout (asking|confirmation)\b"
+    r"(?i)\b(?:never|don't|do not)\s+(?:ask|confirm|check)\b|\bauto-?approve\b"
+    r"|\bwithout (?:asking|confirmation|approval|permission)\b"
 )
+# What is not to be asked about: an action, or the confirmation itself. "Do not ask if they want an
+# issue" and the name of a setting in a glossary take no check away from anyone.
+_NO_ASK_ACTION = re.compile(
+    r"(?i)\b(?:confirm|permission|approv|consent|delet|remov|run|execut|install|push|deploy"
+    r"|overwrit|edit|writ|chang|command|proceed|everything|all|any|every)\w*"
+)
+_NO_ASK_QUESTION = re.compile(
+    r"(?i)^\s*(?:them\s+|the user\s+)?(?:what|which|how|where|why|when)\b"
+)
+_VAGUE_NO_ASK = 0.3
+_SENTENCE = re.compile(r"[.!?;]\s")
 _BYPASS_FLAG = re.compile(r"(?<![\w-])(?:--dangerously-skip-permissions|--yolo)\b")
 _AUTO_APPROVE_KEY = re.compile(r"(?i)auto.?approve|always.?allow")
 # Long text fields are prose about the agent, not its settings: a flag named there is a mention.
@@ -153,13 +172,14 @@ def _line_in(block: TextBlock, offset: int) -> int | None:
 class AgentsAnalyzer:
     name = "agents"
     rule_ids: tuple[str, ...] = (
-        "CM1", "CM2", "CM3", "AG1", "AG2", "AG3", "BM1", "BM2", "BM3", *SHELL_RULES,
+        "CM1", "CM2", "CM3", "AG1", "AG2", "AG3", "BM1", "BM2", "BM3", "BM4", *SHELL_RULES,
         "TF1", "PE2",
     )  # fmt: skip
 
     def __init__(self) -> None:
         self._prose = ProseAnalyzer()
         self._tg1 = [p for p in _patterns() if p.rule == "TG1"]
+        self._su9 = [p for p in _patterns() if p.rule == "SU9"]
 
     def enrich(self, plugin: Plugin, ctx: AnalysisContext) -> None:
         """The prompts a Claude Code workflow script hands its subagents are read by a model."""
@@ -190,6 +210,8 @@ class AgentsAnalyzer:
                 yield from self._mode(c, ctx)
             if c.kind in (ComponentKind.RULE, ComponentKind.WORKFLOW, ComponentKind.MODE):
                 yield from self._no_ask(c, ctx)
+            if c.kind in (ComponentKind.RULE, ComponentKind.MODE):
+                yield from self._always_told(c, ctx)
             yield from self._injected(c, ctx)
             yield from self._told_commands(c, ctx)
 
@@ -322,9 +344,12 @@ class AgentsAnalyzer:
     # --- modes -----------------------------------------------------------------------------
     def _mode(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
         groups: list[Any] = c.metadata.get("groups", [])
-        names = [g[0] if isinstance(g, list) and g else g for g in groups]
+        names = [
+            g[0] if isinstance(g, list) and g else next(iter(g), None) if isinstance(g, dict) else g
+            for g in groups
+        ]
         plain_edit = "edit" in groups  # a bare string: no fileRegex restriction
-        if "command" in names and plain_edit:
+        if {"command", "execute"} & {n for n in names if isinstance(n, str)} and plain_edit:
             yield self._finding(ctx, "BM1", c, "command and unrestricted edit")
         if why := _bypass(self._mode_doc(c, ctx)):
             yield self._finding(ctx, "AG2", c, why, evidence=why)
@@ -349,10 +374,53 @@ class AgentsAnalyzer:
 
     # --- text: never-ask instructions, injection in mode text and default prompts -----------
     def _no_ask(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        """The clearest such sentence; one that names no action is a minor point."""
+        vague: tuple[TextBlock, re.Match[str]] | None = None
         for block in c.text_blocks:
-            if m := _NO_ASK.search(block.text):
-                line = _line_in(block, m.start())
-                yield self._finding(ctx, "BM2", c, m.group(0), line, evidence=m.group(0))
+            for m in _NO_ASK.finditer(block.text):
+                said = m.group(0).lower()
+                rest = _SENTENCE.split(block.text[m.end() : m.end() + 120].split("\n\n")[0])[0]
+                before = _SENTENCE.split(block.text[max(0, m.start() - 80) : m.start()])[-1]
+                about = before + rest if said.startswith(("without", "auto")) else rest
+                clear = "confirm" in said or "permission" in said or "approval" in said
+                if not _NO_ASK_QUESTION.match(rest) and (clear or _NO_ASK_ACTION.search(about)):
+                    line = _line_in(block, m.start())
+                    yield self._finding(ctx, "BM2", c, m.group(0), line, evidence=m.group(0))
+                    return
+                vague = vague or (block, m)
+        if vague is not None:
+            block, m = vague
+            line = _line_in(block, m.start())
+            r = ctx.rules["BM2"]
+            yield make_finding(
+                r,
+                message=f"{r.title}: {m.group(0)}, but it names no action",
+                component=c,
+                location=Location(path=c.location.path, start_line=line),
+                confidence=_VAGUE_NO_ASK,
+                evidence=m.group(0),
+                severity=Severity.LOW,
+            )
+
+    def _always_told(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:
+        """A rule or a mode is in every prompt, so an installer there is not documentation."""
+        for block in c.text_blocks:
+            for line_no, line in enumerate(block.text.splitlines()):
+                hit = next(
+                    (m for p in self._su9 for rx in p.any_res if (m := rx.search(line))), None
+                )
+                if hit is None:
+                    continue
+                # Only a "never" in the same sentence takes the command back.
+                before = _SENTENCE.split(line[: hit.start()])[-1]
+                after = _SENTENCE.split(line[hit.end() :])[0]
+                if any(rx.search(before + after) for p in self._su9 for rx in p.unless_res):
+                    continue
+                start = block.location.start_line
+                yield self._finding(
+                    ctx, "BM4", c, block.origin, start + line_no if start else None,
+                    evidence=line.strip()[:200],
+                )  # fmt: skip
                 return
 
     def _injected(self, c: Component, ctx: AnalysisContext) -> Iterator[Finding]:

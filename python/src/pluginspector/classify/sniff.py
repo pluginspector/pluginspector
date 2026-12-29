@@ -150,6 +150,8 @@ def _classify_json(name: str, obj: dict[str, Any]) -> Classification:
         if _has_template(obj):
             return Classification(FileKind.MCP_TEMPLATE, "mcp servers with {{placeholders}}")
         return Classification(FileKind.MCP_CONFIG, "mcp servers")
+    if isinstance(obj.get("customModes"), list) or ("slug" in obj and "roleDefinition" in obj):
+        return Classification(FileKind.MODE, "mode keys")
     if _is_bare_server_map(name, obj):
         return Classification(FileKind.MCP_CONFIG, "mcp servers without a wrapper")
     plugins = obj.get("plugins")

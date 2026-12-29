@@ -5,6 +5,28 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 1.4.1
+
+**Please update** if you scan Bob modes or single files. In these cases earlier versions could say SAFE
+when they should not:
+
+- **Fixed: rules folders of Bob.** Bob adds every file in `.bob/rules/` and `.bob/rules-<mode>/` to its
+  prompt. They were read as ordinary documents, and files other than Markdown were not read as
+  instructions at all. The same goes for such a folder next to a `custom_modes.yaml` that is handed
+  out to be copied.
+- **Fixed: one file scanned alone.** A `SKILL.md`, an MCP config or a modes file that runs or links to
+  files that were not scanned now gets CAUTION, names them, and asks for a scan of the whole folder.
+- **Fixed: Bob modes.** Modes written as JSON are read. The command permission is also known under its
+  new name, `execute`, for BM1.
+- **New rule BM4:** a rule or a mode that tells the agent to download and run code.
+- **Fewer false alarms (BM2):** "do not ask if they want an issue" is no longer treated like "never ask
+  before you delete files". A sentence that names no action is a minor point.
+- Modes and `.bob` folders without a plugin manifest are now checked as Bob's, without `--platform bob`.
+- A scan of one file shows the name of that file instead of "single".
+- The README explains how to scan a skill, an MCP server or Bob modes on their own.
+
+None of the 259 public plugins we measure on got another verdict.
+
 ## 1.4.0
 
 **Please update.** Earlier versions could say SAFE about a plugin that starts its code through a script

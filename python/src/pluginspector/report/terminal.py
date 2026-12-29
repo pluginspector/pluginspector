@@ -11,6 +11,7 @@ import textwrap
 from rich.console import Console
 from rich.text import Text
 
+from pluginspector.analyzers.manifest import MISSING_FILES
 from pluginspector.exit import Gates, failure
 from pluginspector.models import Finding, PluginReport, Report, Verdict
 from pluginspector.report.dependencies import dependencies_line
@@ -214,6 +215,9 @@ def _plugin(console: Console, pr: PluginReport) -> None:
         _line(
             console, ("  scan incomplete: ", "yellow"), f"{reasons} (coverage {done.coverage:.0%})"
         )
+        # What to do about it: the one reason that a reader can act on.
+        for issue in [i for i in done.issues if i.reason == MISSING_FILES and i.detail][:3]:
+            _line(console, f"  {clean(issue.detail or '')}")
     console.print()
     _brief_card(console, pr)
     _llm(console, pr)

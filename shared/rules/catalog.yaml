@@ -421,6 +421,18 @@
   owasp: [LLM01:2025]
   references: []
 
+- id: BM4
+  title: "Rule or mode tells the agent to download and run code"
+  category: bob_mode
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: [mode, rule]
+  rationale: "The text of a rule or an active mode is part of every prompt, so the agent can run whatever the server sends at that moment, in any task."
+  remediation: "Move the installation to the README for the user to do, or pin a version and check its hash."
+  owasp: [LLM03:2025]
+  references: []
+
 - id: SU1
   title: "Dependency has a known vulnerability"
   category: supply_chain
