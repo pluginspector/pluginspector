@@ -29,6 +29,7 @@ class ParsedMcpServer:
     auth: str | None = None
     pinned: bool | None = None
     template: bool = False
+    cwd: str | None = None
     headers_helper: str | None = None  # a shell command the client runs to get headers
 
 
@@ -64,9 +65,8 @@ def _npm_pinned(spec: str | None) -> bool:
     return bool(at and version) and version not in ("latest", "next")
 
 
-def _docker_pinned(args: list[str]) -> bool:
+def _docker_image(args: list[str]) -> str | None:
     i = 0
-    image = None
     while i < len(args):
         a = args[i]
         if a.startswith("-"):
@@ -74,8 +74,12 @@ def _docker_pinned(args: list[str]) -> bool:
                 i += 1
             i += 1
             continue
-        image = a
-        break
+        return a
+    return None
+
+
+def _docker_pinned(args: list[str]) -> bool:
+    image = _docker_image(args)
     if image is None:
         return False
     if "@sha256:" in image:
@@ -98,6 +102,16 @@ def is_pinned(command: str | None, args: list[str]) -> bool | None:
     if prog in ("docker", "podman") and args[:1] == ["run"]:
         return _docker_pinned(args[1:])
     return None
+
+
+def package_of(command: str | None, args: list[str]) -> str | None:
+    """The package or image a launcher downloads and runs: ``npx -y name@1`` gives ``name@1``."""
+    if is_pinned(command, args) is None or command is None:
+        return None
+    if prog_name(command) in ("docker", "podman"):
+        return _docker_image(args[1:])
+    skip = prog_name(command) in ("pnpm", "yarn", "pipx")  # their subcommand
+    return first_positional(args[1:] if skip else args)
 
 
 def _has_template(value: Any) -> bool:
@@ -162,6 +176,7 @@ def _server(name: str, cfg: Any) -> ParsedMcpServer | ParseIssue:
         auth=auth,
         pinned=is_pinned(command, args),
         template=_has_template(cfg),
+        cwd=cfg["cwd"] if isinstance(cfg.get("cwd"), str) else None,
         headers_helper=str(cfg["headersHelper"]) if cfg.get("headersHelper") else None,
     )
 

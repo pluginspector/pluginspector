@@ -9,6 +9,9 @@
         "issues": []
       },
       "capability_card": {
+        "connects_by_default": [],
+        "connects_optional": [],
+        "launches_optional": [],
         "launches_processes": [
           "echo start",
           "npx -y s-server@1.2.3"
@@ -17,6 +20,7 @@
           "agent": 1,
           "skill": 1
         },
+        "names_hosts": [],
         "network": [],
         "reads_credentials": [],
         "runs_automatically": [
@@ -148,6 +152,12 @@
       ],
       "llm": null,
       "llm_usage": null,
+      "not_checked": [
+        {
+          "kind": "package",
+          "name": "s-server@1.2.3"
+        }
+      ],
       "plugin": {
         "components": [
           {
@@ -205,6 +215,7 @@
                   "start"
                 ],
                 "command": "echo start",
+                "cwd": null,
                 "origin": "hook.command",
                 "resolved_paths": [],
                 "unresolved": {}
@@ -248,6 +259,7 @@
                   "s-server@1.2.3"
                 ],
                 "command": "npx",
+                "cwd": null,
                 "origin": "mcp.command",
                 "resolved_paths": [],
                 "unresolved": {}

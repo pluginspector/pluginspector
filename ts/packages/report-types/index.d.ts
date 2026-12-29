@@ -125,6 +125,7 @@ export interface PluginReport {
   findings: Finding[];
   llm?: LlmReport | null;
   llm_usage?: LlmUsage | null;
+  not_checked?: NotChecked[];
   plugin: Plugin;
   risk_assessment: RiskAssessment;
 }
@@ -152,10 +153,14 @@ export interface CompletenessIssue {
  * via the `definition` "CapabilityCard".
  */
 export interface CapabilityCard {
+  connects_by_default?: string[];
+  connects_optional?: string[];
+  launches_optional?: string[];
   launches_processes: string[];
   model_visible_prose: {
     [k: string]: number;
   };
+  names_hosts?: string[];
   network: string[];
   reads_credentials: string[];
   runs_automatically: string[];
@@ -296,6 +301,16 @@ export interface LlmCall {
   sha256: string;
 }
 /**
+ * Something the plugin uses that no scan of its files can judge.
+ *
+ * This interface was referenced by `Report`'s JSON-Schema
+ * via the `definition` "NotChecked".
+ */
+export interface NotChecked {
+  kind: "package" | "program" | "server" | "address";
+  name: string;
+}
+/**
  * This interface was referenced by `Report`'s JSON-Schema
  * via the `definition` "Plugin".
  */
@@ -341,6 +356,7 @@ export interface Component {
 export interface ExecTarget {
   argv: string[];
   command: string;
+  cwd?: string | null;
   origin: string;
   resolved_paths?: string[];
   unresolved?: {

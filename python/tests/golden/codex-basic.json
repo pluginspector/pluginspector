@@ -9,12 +9,16 @@
         "issues": []
       },
       "capability_card": {
+        "connects_by_default": [],
+        "connects_optional": [],
+        "launches_optional": [],
         "launches_processes": [
           "echo start"
         ],
         "model_visible_prose": {
           "skill": 1
         },
+        "names_hosts": [],
         "network": [],
         "reads_credentials": [],
         "runs_automatically": [
@@ -123,6 +127,7 @@
       ],
       "llm": null,
       "llm_usage": null,
+      "not_checked": [],
       "plugin": {
         "components": [
           {
@@ -178,6 +183,7 @@
                   "start"
                 ],
                 "command": "echo start",
+                "cwd": null,
                 "origin": "hook.command",
                 "resolved_paths": [],
                 "unresolved": {}

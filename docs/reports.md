@@ -95,11 +95,33 @@ that do it. Heuristic rules start lower; the rule pages say how each one is set.
 |---|---|
 | `runs_automatically` | Hooks, MCP servers and LSP servers the client starts without asking. |
 | `launches_processes` | Commands the plugin starts (hook commands, MCP launch commands, scripts). |
-| `network` | Hosts the plugin's code or config contacts. |
+| `launches_optional` | Those of them that start only when the agent uses the plugin's code, or after you trust a hook. |
+| `connects_by_default` | Hosts it can contact without the agent deciding it: remote MCP servers, and code that starts by itself. |
+| `connects_optional` | Hosts only code that the agent has to run can contact. |
+| `names_hosts` | Hosts that only appear in text or code, with no connection seen. |
+| `network` | All of these hosts together. |
 | `reads_credentials` | Credential files and secret environment variables it reads. |
 | `writes_outside_project` | Paths outside the project it writes to. |
 | `model_visible_prose` | How many characters of text each component puts in front of the model. |
 | `unpinned_sources` | Packages or images launched without a pinned version. |
+
+A host in code that uses the network counts as one the code *can* contact. A scan does not run the
+code, so it cannot say whether or when that happens.
+
+## What a scan did not check
+
+`not_checked` lists what the plugin uses that is not in its files. It is shown next to the verdict,
+because finding nothing in the files says nothing about these. It does not change the verdict, and
+the scan is still complete.
+
+| `kind` | Meaning |
+|---|---|
+| `package` | Code it downloads when it runs (`npx`, `uvx`, a container image). The package was not opened. |
+| `program` | Software that has to be on your computer already, such as a language server. |
+| `server` | A remote server. What happens to your data there cannot be seen from here. |
+| `address` | Code that uses the network, but the address is not written in it. |
+
+SAFE means that no known problem was found in the files. It is not a certificate.
 
 ## Scan completeness
 

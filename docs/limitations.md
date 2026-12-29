@@ -30,6 +30,9 @@ It reads a plugin the way a careful reviewer would, without running anything:
   next attacker will have others. Still missed today: harmful orders in plain, official-sounding
   sentences, or split over several files. Only the AI review reads for meaning. A skill that pipes an installer into a shell is reported (SU9) but does not change the
   verdict on its own, because many honest skills do it.
+- **Runners it does not know.** Code behind npm, pnpm, yarn, bun, deno, make, just, Task, composer, uv,
+  `python -m` and a few more is looked up and read. A build tool outside that list, such as Gradle
+  or Nx, that is started on the plugin's own folder makes the scan incomplete (CAUTION).
 - **Only what is in front of it.** Scan the plugin as it is served. Some repositories keep a
   plugin's skills and programs elsewhere and add them on publishing. If its manifest names files
   that are not there, the scan is incomplete (CAUTION). A folder scanned on its own also

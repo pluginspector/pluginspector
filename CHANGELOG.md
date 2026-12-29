@@ -5,6 +5,33 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 1.4.0
+
+**Please update.** Earlier versions could say SAFE about a plugin that starts its code through a script
+runner.
+
+- **Fixed: code behind `npm start` and other runners.** A server, hook or skill can run
+  `npm start`, `bun run x`, `make x`, `uv run x` or `python -m x`. Such a command names no file, so
+  what it ran was not read. PluginSpector now looks it up in `package.json`, `deno.json`,
+  `composer.json`, makefiles, `Taskfile.yml` and `pyproject.toml`, and reads the commands and files
+  behind it, also through several steps. None of the 259 public plugins we measure on got another
+  verdict.
+- **A build tool it cannot follow is never SAFE.** Gradle, Nx and others started on the plugin's own
+  folder make the scan incomplete, so the plugin gets CAUTION.
+- **Fixed:** the working folder (`cwd`) of an MCP server was ignored, so a file named from there was
+  not read.
+- **Fixed:** a key copied into a variable called just `TOKEN` or `KEY` was not looked at when deciding
+  whether a request only sends a service its own key.
+- **By default or optional.** Every report now separates what a plugin starts and can connect to by
+  itself from what happens only when the agent uses its code. Hosts that are only named in a text
+  are no longer listed as connections.
+- **What was not checked.** Next to the verdict, a report now names what lies outside the plugin's
+  files: packages it downloads, programs it needs, remote servers, and code whose address is not
+  written in it ([docs](docs/reports.md#what-a-scan-did-not-check)). This does not change verdicts.
+- Hooks that post to a web address now show that address.
+- JSON: new fields `launches_optional`, `connects_by_default`, `connects_optional`, `names_hosts` and
+  `not_checked`. Nothing was removed.
+
 ## 1.3.2
 
 **Please update** if you install plugins for Codex, GitHub Copilot or another app that reads the

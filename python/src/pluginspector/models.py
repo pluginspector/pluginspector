@@ -127,6 +127,7 @@ class ExecTarget(BaseModel):
     origin: str
     command: str
     argv: list[str]
+    cwd: str | None = None
     resolved_paths: list[str] = []
     unresolved: dict[Platform, list[str]] = {}
 
@@ -303,6 +304,15 @@ class AnalysisCompleteness(BaseModel):
     issues: list[CompletenessIssue]
 
 
+class NotChecked(BaseModel):
+    """Something the plugin uses that no scan of its files can judge."""
+
+    # package: code it downloads · program: software that has to be on the computer already
+    # server: what happens to data there · address: code that connects, to where is not written
+    kind: Literal["package", "program", "server", "address"]
+    name: str
+
+
 class RiskAssessment(BaseModel):
     score: int
     severity: Severity
@@ -312,8 +322,12 @@ class RiskAssessment(BaseModel):
 
 class CapabilityCard(BaseModel):
     runs_automatically: list[str]
-    launches_processes: list[str]
-    network: list[str]
+    launches_processes: list[str]  # all of them
+    launches_optional: list[str] = []  # of those, only when the agent uses the plugin's code
+    network: list[str]  # every host: connected to, or only named
+    connects_by_default: list[str] = []  # without the agent deciding it
+    connects_optional: list[str] = []  # only when the agent uses the plugin's code
+    names_hosts: list[str] = []  # in text or code, with no connection seen
     reads_credentials: list[str]
     writes_outside_project: list[str]
     model_visible_prose: dict[str, int]
@@ -361,6 +375,8 @@ class PluginReport(BaseModel):
     risk_assessment: RiskAssessment
     capability_card: CapabilityCard
     analysis_completeness: AnalysisCompleteness
+    # Outside every scan of files, also of a complete one.
+    not_checked: list[NotChecked] = []
     llm_usage: LlmUsage | None = None
     dependencies: DependencyReport | None = None
     llm: LlmReport | None = None

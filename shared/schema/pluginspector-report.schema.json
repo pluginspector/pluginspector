@@ -55,6 +55,30 @@
     },
     "CapabilityCard": {
       "properties": {
+        "connects_by_default": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Connects By Default",
+          "type": "array"
+        },
+        "connects_optional": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Connects Optional",
+          "type": "array"
+        },
+        "launches_optional": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Launches Optional",
+          "type": "array"
+        },
         "launches_processes": {
           "items": {
             "type": "string"
@@ -68,6 +92,14 @@
           },
           "title": "Model Visible Prose",
           "type": "object"
+        },
+        "names_hosts": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Names Hosts",
+          "type": "array"
         },
         "network": {
           "items": {
@@ -460,6 +492,18 @@
         "command": {
           "title": "Command",
           "type": "string"
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cwd"
         },
         "origin": {
           "title": "Origin",
@@ -1248,6 +1292,31 @@
       "title": "McpSpec",
       "type": "object"
     },
+    "NotChecked": {
+      "description": "Something the plugin uses that no scan of its files can judge.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "package",
+            "program",
+            "server",
+            "address"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "title": "NotChecked",
+      "type": "object"
+    },
     "Platform": {
       "enum": [
         "claude",
@@ -1416,6 +1485,14 @@
             }
           ],
           "default": null
+        },
+        "not_checked": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/NotChecked"
+          },
+          "title": "Not Checked",
+          "type": "array"
         },
         "plugin": {
           "$ref": "#/$defs/Plugin"

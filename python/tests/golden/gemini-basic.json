@@ -9,6 +9,9 @@
         "issues": []
       },
       "capability_card": {
+        "connects_by_default": [],
+        "connects_optional": [],
+        "launches_optional": [],
         "launches_processes": [
           "node ${extensionPath}${/}server.js"
         ],
@@ -16,6 +19,7 @@
           "command": 1,
           "context_file": 1
         },
+        "names_hosts": [],
         "network": [],
         "reads_credentials": [],
         "runs_automatically": [
@@ -30,6 +34,12 @@
       "findings": [],
       "llm": null,
       "llm_usage": null,
+      "not_checked": [
+        {
+          "kind": "program",
+          "name": "node"
+        }
+      ],
       "plugin": {
         "components": [
           {
@@ -130,6 +140,7 @@
                   "${extensionPath}${/}server.js"
                 ],
                 "command": "node",
+                "cwd": null,
                 "origin": "mcp.command",
                 "resolved_paths": [],
                 "unresolved": {}

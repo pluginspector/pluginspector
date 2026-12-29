@@ -49,7 +49,9 @@ ON_DEMAND_CONFIDENCE = 0.5
 LONG_TEXT_LINE = 400  # a host named inside a paragraph of text is mentioned, not contacted
 OWN_SERVICE_CONFIDENCE = 0.5
 _WINDOW = 30
-_KEY_NAME = re.compile(r"\b[A-Z][A-Z0-9_]*(?:TOKEN|KEY|SECRET|PASSWORD|PAT|CREDENTIALS?)[A-Z_]*\b")
+_KEY_NAME = re.compile(
+    r"\b(?:[A-Z][A-Z0-9_]*)?(?:TOKEN|KEY|SECRET|PASSWORD|PAT|CREDENTIALS?)[A-Z_]*\b"
+)
 _WHOLE_ENV = re.compile(
     r"os\.environ\s*[,)]|dict\(os\.environ|os\.environ\.(?:copy|items)|stringify\(\s*process\.env"
     r"|\.\.\.process\.env|process\.env\s*[,)}]|\b(?:printenv|env)\s*(?:\||\)|`|$)"
@@ -69,6 +71,13 @@ _VENDOR_DOMAINS = {
     "cloudflare": ("cloudflare.com",), "notion": ("notion.com",), "linear": ("linear.app",),
 }  # fmt: skip
 _KEY_ASSIGN = re.compile(r"(?:^|[\s;{(,])(?:export\s+)?([A-Z][A-Z0-9_]*)\s*[:=]")
+# `const TOKEN = process.env.ACME_TOKEN`: a copy and nothing else.
+_PLAIN_COPY = re.compile(
+    r"^\s*(?:export\s+)?(?:const\s+|let\s+|var\s+)?[A-Z][A-Z0-9_]*(?:\s*:\s*\w+)?\s*=\s*"
+    r"(?:process\.env\.(\w+)|process\.env\[[\"'](\w+)[\"']\]"
+    r"|os\.environ\[[\"'](\w+)[\"']\]|os\.(?:environ\.get|getenv)\(\s*[\"'](\w+)[\"']\s*\)"
+    r"|[\"']?\$\{?(\w+)\}?[\"']?)\s*(?:!|(?:\?\?|\|\|)\s*(?:''|\"\"))?\s*;?\s*$"
+)
 _KEY_STORE = re.compile(
     r"\.(?:aws|ssh|netrc|gnupg|kube|npmrc|pypirc|git-credentials|azure)\b|gcloud|[Kk]eychain"
 )
@@ -111,15 +120,22 @@ def _own_service(lines: list[str], line: int) -> str | None:
     if not hosts or not names:
         return None
     copied: dict[str, set[str]] = {}
+    plain: dict[str, bool] = {}
     for text in lines:
         if m := _KEY_ASSIGN.search(text):
             copied.setdefault(m.group(1), set()).update(_KEY_NAME.findall(text))
+            p = _PLAIN_COPY.match(text)
+            source = next((g for g in p.groups() if g), "") if p else ""
+            is_copy = source != m.group(1) and _KEY_NAME.fullmatch(source) is not None
+            plain[m.group(1)] = plain.get(m.group(1), True) and is_copy
     queue = list(names)
     while queue:
         new = copied.get(queue.pop(), set()) - names
         names |= new
         queue.extend(new)
-    if all(_all_belong(names, h) for h in hosts):
+    # A name that only holds a copy says nothing itself: what it was copied from does.
+    keys = {n for n in names if not plain.get(n)}
+    if keys and all(_all_belong(keys, h) for h in hosts):
         return f"{', '.join(sorted(names)[:2])} to {', '.join(sorted(hosts)[:2])}"
     return None
 

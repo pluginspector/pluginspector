@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- No change in the extension.
+
 ## 1.3.2
 
 - No change in the extension.

@@ -18,8 +18,10 @@ RULE_PAGE = "https://github.com/pluginspector/pluginspector/blob/main/docs/rules
 
 _CARD_LABELS = (
     ("runs_automatically", "runs by itself"),
-    ("launches_processes", "starts"),
-    ("network", "connects to"),
+    ("launches_processes", "also starts"),
+    ("launches_optional", "starts if used"),
+    ("connects_by_default", "can connect by itself"),
+    ("connects_optional", "can connect if used"),
     ("reads_credentials", "reads secrets"),
     ("writes_outside_project", "writes outside the project"),
     ("unpinned_sources", "not pinned"),
@@ -33,10 +35,33 @@ def abilities(card: CapabilityCard) -> list[tuple[str, list[str]]]:
     for name, label in _CARD_LABELS:
         items: list[str] = getattr(card, name)
         if name == "launches_processes":  # what runs by itself already names its command
-            items = [i for i in items if i not in auto]
+            items = [i for i in items if i not in auto and i not in card.launches_optional]
         if items:
             out.append((label, items))
+    split_up = card.connects_by_default or card.connects_optional or card.names_hosts
+    if card.network and not split_up:  # a report from before 1.4
+        out.append(("connects to or names", card.network))
     return out
+
+
+_LIMITS = (
+    ("package", "code it downloads"),
+    ("program", "programs it needs"),
+    ("server", "remote servers"),
+    ("address", "unknown address in"),
+)
+LIMITS = (
+    "A scan reads files and runs nothing. Finding nothing in them is not a certificate of safety."
+)
+
+
+def limits(pr: PluginReport) -> list[tuple[str, list[str]]]:
+    """What the plugin uses that this scan could not judge."""
+    return [
+        (label, names)
+        for kind, label in _LIMITS
+        if (names := [n.name for n in pr.not_checked if n.kind == kind])
+    ]
 
 
 @cache
@@ -157,6 +182,8 @@ def _unread(pr: PluginReport) -> str:
 def nothing_found(pr: PluginReport) -> str:
     """For an empty capability card: never more than what was really looked at."""
     done = pr.analysis_completeness
+    if done.complete and any(n.kind == "address" for n in pr.not_checked):
+        return "It runs nothing by itself and reads no secrets. Its code can use the network."
     if done.complete:
         return "It runs nothing by itself, contacts no server and reads no secrets."
     if done.coverage == 0:

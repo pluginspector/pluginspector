@@ -23,7 +23,8 @@ from pluginspector.code.shell import summarize_shell
 from pluginspector.ir.components import HEADERS_HELPER
 from pluginspector.models import CompletenessIssue, Component, ComponentKind, Plugin, Reach
 from pluginspector.parse.jsonc import loads_jsonc
-from pluginspector.reach.references import RUN_AS_SCRIPT
+from pluginspector.parse.mcp import prog_name
+from pluginspector.reach.references import BEHIND_RUNNER, RUN_AS_SCRIPT
 
 COMMAND_SUFFIX = "#command"
 _CACHE_KEY = "code.summaries"
@@ -45,6 +46,14 @@ _DATA_SUFFIXES = (
 _BUILD_FILE = re.compile(
     r"(?:^|/)(?:Cargo\.toml|Package\.swift|pom\.xml|build\.gradle|\w+\.csproj)"
 )
+
+
+# These start code named in build files that no reader here covers.
+_BUILD_TOOLS = {
+    "gradle", "gradlew", "mvn", "mvnw", "ant", "sbt", "nx", "turbo", "lerna", "moon", "bazel",
+    "bazelisk", "buck", "buck2", "pants", "rake", "bundle", "mix", "mise", "invoke", "inv",
+    "tox", "nox", "cmake", "ninja", "meson", "zig", "stack", "cabal", "lein", "gulp", "grunt",
+}  # fmt: skip
 
 
 def language_of(path: str, text: str) -> Lang | None:
@@ -133,16 +142,16 @@ def notebook_code(text: str) -> str:
 
 
 def command_text(c: Component) -> str | None:
-    """The command line a component runs: a hook's, a server's, or a language server's."""
+    """The command lines a component runs, with those behind `npm start` and the like."""
+    lines = [t.command for t in c.exec_targets if t.origin == BEHIND_RUNNER]
     if c.kind is ComponentKind.HOOK:
-        return c.hook.command if c.hook else None
-    if c.kind not in (ComponentKind.MCP_SERVER, ComponentKind.LSP):
-        return None
-    lines = [
-        t.command if t.origin == HEADERS_HELPER else shlex.join(t.argv)
-        for t in c.exec_targets
-        if t.argv
-    ]
+        lines[:0] = [c.hook.command] if c.hook and c.hook.command else []
+    elif c.kind in (ComponentKind.MCP_SERVER, ComponentKind.LSP):
+        lines[:0] = [
+            t.command if t.origin == HEADERS_HELPER else shlex.join(t.argv)
+            for t in c.exec_targets
+            if t.argv and t.origin != BEHIND_RUNNER
+        ]
     return "\n".join(lines) or None
 
 
@@ -205,7 +214,7 @@ def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary
     for c in plugin.components:
         if c.kind is ComponentKind.SCRIPT:
             add_file(c.location.path, argv=argv_of.get(c.location.path), runs=on_exec_path(c))
-        elif command := command_text(c):
+        if command := command_text(c):
             key = c.id + COMMAND_SUFFIX
             powershell = c.hook is not None and c.hook.shell == "powershell"
             out[key] = (
@@ -217,6 +226,20 @@ def summaries_for(plugin: Plugin, ctx: AnalysisContext) -> dict[str, CodeSummary
         for target in c.exec_targets:
             for path in target.resolved_paths:
                 add_file(path, argv=target.argv, runs=True)
+    for c in plugin.components:
+        if c.kind in (ComponentKind.HOOK, ComponentKind.MCP_SERVER) and on_exec_path(c):
+            for target in c.exec_targets:
+                here = target.cwd or "${" in " ".join(target.argv)  # it builds the plugin's folder
+                tool = next((w for w in target.argv if prog_name(w) in _BUILD_TOOLS), None)
+                if tool and here and not target.resolved_paths:
+                    ctx.issues.append(
+                        CompletenessIssue(
+                            reason="unsupported_language",
+                            path=c.location.path,
+                            detail=f"{prog_name(tool)} starts code that is not followed",
+                            analyzer="code",
+                        )
+                    )
     ctx.cache[_CACHE_KEY] = out
     return out
 

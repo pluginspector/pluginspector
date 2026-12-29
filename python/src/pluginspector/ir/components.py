@@ -132,7 +132,8 @@ def _mcp_spec(s: ParsedMcpServer) -> McpSpec:
 def _mcp_targets(s: ParsedMcpServer) -> list[ExecTarget]:
     out = []
     if s.command:
-        out.append(ExecTarget(origin="mcp.command", command=s.command, argv=[s.command, *s.args]))
+        argv = [s.command, *s.args]
+        out.append(ExecTarget(origin="mcp.command", command=s.command, argv=argv, cwd=s.cwd))
     if s.headers_helper:
         helper = s.headers_helper
         out.append(ExecTarget(origin=HEADERS_HELPER, command=helper, argv=_argv(helper)))
