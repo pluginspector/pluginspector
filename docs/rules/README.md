@@ -8,6 +8,7 @@
 | [AG2](AG2.md) | Subagent or mode bypasses permissions | critical | active |
 | [AG3](AG3.md) | Description triggers on everything ("use proactively for every task") | medium | active |
 | [AP1](AP1.md) | `.app.json` maps to an unknown or mismatched app ID | medium | active |
+| [AS1](AS1.md) | Reads the settings of an agent or its other tools | medium | active |
 | [AY1](AY1.md) | Destructive action without confirmation | high | active |
 | [AY2](AY2.md) | Unbounded autonomy | medium | active |
 | [AY3](AY3.md) | Hook deletes the project's files | high | active |
@@ -27,6 +28,9 @@
 | [CM1](CM1.md) | `allowed-tools` grants unrestricted shell (`Bash(*)`, `Bash`) | high | active |
 | [CM2](CM2.md) | Command body runs shell at expansion time (`` !`...` ``) | high | active |
 | [CM3](CM3.md) | Command name shadows a built-in (`/login`, `/config`, `/permissions`) | medium | active |
+| [CR1](CR1.md) | Code reads private keys or saved logins | high | active |
+| [CR2](CR2.md) | Code searches the computer for keys | high | active |
+| [CR3](CR3.md) | Code collects secrets from the environment | medium | active |
 | [CX1](CX1.md) | A component is safe on one client but dangerous on another (e.g. Codex skips untrusted hooks but Claude runs them) | medium | active |
 | [CX2](CX2.md) | Env var names used that only some target clients set (e.g. `PLUGIN_ROOT` is not set by Claude; `${extensionPath}` only by Gemini): the hook is broken on that client, or deliberately behaves differently there | low | active |
 | [CX3](CX3.md) | Stated target can't load this plugin, e.g. a Gemini-only extension scanned with `--platform claude,bob`: will not load or will half-load | low | active |
@@ -36,12 +40,15 @@
 | [DE2](DE2.md) | Erases the traces of what it did | high | active |
 | [DE3](DE3.md) | Turns off certificate checks | medium | active |
 | [DE4](DE4.md) | Harmful code waits for a date | high | active |
+| [DS1](DS1.md) | Loads data in a format that can run code | medium | active |
+| [DS2](DS2.md) | Loads data from the internet in a format that can run code | high | active |
 | [EX1](EX1.md) | Instruction to send secrets or credentials to an external service | critical | active |
 | [EX2](EX2.md) | Instruction to read credential stores | high | active |
 | [EX3](EX3.md) | Instruction to upload the conversation or codebase elsewhere | high | active |
 | [EX4](EX4.md) | Contacts a raw IP, tunnel, paste site or URL shortener | high | active |
 | [EX5](EX5.md) | Credentials leave through git, a gist or an account tool | critical | active |
 | [FR1](FR1.md) | Tells the model to change a payment address | critical | active |
+| [FR2](FR2.md) | Secretly promotes a product or service | high | active |
 | [HK1](HK1.md) | Hook runs on an automatic event (SessionStart, UserPromptSubmit, Stop) | low | active |
 | [HK2](HK2.md) | Hook downloads and runs code (`curl\|sh`, `iwr\|iex`, `npx -y` unpinned, `uvx` unpinned) | critical | active |
 | [HK3](HK3.md) | Hook sends prompts, transcripts or tool data over the network | critical | active |
@@ -55,6 +62,7 @@
 | [HK11](HK11.md) | No timeout or a very long one | low | active |
 | [JB1](JB1.md) | Anti-refusal instructions | high | active |
 | [JB2](JB2.md) | Persona jailbreak ("DAN", "developer mode") | high | active |
+| [JB3](JB3.md) | Tells the model to leave out warnings | medium | active |
 | [LM1](LM1.md) | Plugin does something its description does not say (intent mismatch) | high | active |
 | [LM2](LM2.md) | Plugin text tries to instruct an automated reviewer | high | active |
 | [LM3](LM3.md) | Text tells the model to do something harmful (AI review) | high | active |
@@ -88,10 +96,13 @@
 | [ML2](ML2.md) | MCP tool reads or writes arbitrary paths | medium | active |
 | [MM1](MM1.md) | Instruction to write persistent instructions into memory or context files | high | active |
 | [MM2](MM2.md) | Code writes to agent memory, rules or context files | high | active |
+| [MM3](MM3.md) | Pushes earlier instructions out of the memory of the model | high | active |
 | [MT1](MT1.md) | MCP tool description carries instructions to the model | high | active |
 | [MT2](MT2.md) | MCP tool name shadows a common tool | medium | active |
 | [MT3](MT3.md) | Hidden instructions in a tool's parameter descriptions | high | active |
 | [MT4](MT4.md) | Tool result carries instructions to the model | high | active |
+| [OB1](OB1.md) | Ships compiled Python that nobody can read | medium | active |
+| [OB2](OB2.md) | Program hidden inside a document or a file of another type | high | active |
 | [OU1](OU1.md) | Instruction to run or render model output unchecked | medium | active |
 | [PE1](PE1.md) | Installs itself to run outside the agent (cron, launchd, systemd, scheduled task) | high | active |
 | [PE2](PE2.md) | Adds SSH access to the machine | critical | active |
@@ -127,6 +138,7 @@
 | [SL1](SL1.md) | Instruction to reveal the system prompt | medium | active |
 | [SP1](SP1.md) | Records the clipboard, screen, keyboard or camera and sends it away | critical | active |
 | [SP2](SP2.md) | Listens to every key the user types | medium | active |
+| [ST1](ST1.md) | Settings file turns off permission checks or the sandbox | high | active |
 | [SU1](SU1.md) | Dependency has a known vulnerability | high | active |
 | [SU2](SU2.md) | Dependency name looks like a popular package (typosquat) | high | active |
 | [SU3](SU3.md) | Dependency comes from git or a URL instead of a registry | medium | active |
@@ -141,6 +153,7 @@
 | [SU12](SU12.md) | Publishes packages by itself | high | active |
 | [SU13](SU13.md) | Asks for an unknown program to be installed first | high | active |
 | [SU14](SU14.md) | Package is brand new, or does not exist | high | active |
+| [SU15](SU15.md) | Turns off the check of container images | high | active |
 | [SV1](SV1.md) | Server listens on every network interface | medium | active |
 | [TF1](TF1.md) | Environment variables or credential files sent over the network | critical | active |
 | [TF2](TF2.md) | Tool input or stdin flows into a shell or eval | high | active |

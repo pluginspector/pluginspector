@@ -22,6 +22,7 @@ from pluginspector.analyzers.behavior import BehaviorAnalyzer
 from pluginspector.analyzers.code import CodeAnalyzer
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.analyzers.cross_client import CrossClientAnalyzer
+from pluginspector.analyzers.files import FilesAnalyzer
 from pluginspector.analyzers.hooks import HooksAnalyzer
 from pluginspector.analyzers.manifest import ManifestAnalyzer, escapes
 from pluginspector.analyzers.manifest_identity import IdentityAnalyzer
@@ -199,6 +200,7 @@ def analyzers() -> list[Analyzer]:
         AgentsAnalyzer(),
         SupplyChainAnalyzer(),
         SignaturesAnalyzer(),
+        FilesAnalyzer(),
         MarketplaceAnalyzer(),
     ]
 

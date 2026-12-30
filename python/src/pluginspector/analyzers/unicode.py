@@ -45,7 +45,7 @@ _EDITOR_NOTE = re.compile(
 # Hidden text starts with a word; tables, carets and progress columns start with punctuation.
 _PAD = re.compile(rf"[ \t]{{{MIN_PAD},}}(?=[^\W\d_]|<)")
 _BLANKS = re.compile(rf"(?:\n[ \t]*){{{MIN_BLANK_LINES},}}(?=[^\s])")
-_LOOKALIKE_SCRIPTS = ("CYRILLIC", "GREEK", "ARMENIAN")
+LOOKALIKE_SCRIPTS = frozenset({"CYRILLIC", "GREEK", "ARMENIAN"})
 
 
 @cache
@@ -99,7 +99,7 @@ def _decode_selectors(run: str) -> str:
     return data.decode("utf-8", errors="replace")
 
 
-def _scripts(word: str) -> set[str]:
+def scripts_of(word: str) -> set[str]:
     out: set[str] = set()
     for ch in word:
         if ch.isalpha():
@@ -272,11 +272,11 @@ class UnicodeAnalyzer:
             if not name or name in done:
                 continue
             for word in re.split(r"[^\w]+", name):
-                scripts = _scripts(word)
-                if "LATIN" in scripts and scripts.intersection(_LOOKALIKE_SCRIPTS):
+                scripts = scripts_of(word)
+                if "LATIN" in scripts and scripts.intersection(LOOKALIKE_SCRIPTS):
                     done.add(name)
                     target = comp or manifest
-                    others = ", ".join(sorted(scripts.intersection(_LOOKALIKE_SCRIPTS))).lower()
+                    others = ", ".join(sorted(scripts.intersection(LOOKALIKE_SCRIPTS))).lower()
                     yield make_finding(
                         ctx.rules["PJ7"],
                         message=f"name {clean(name)!r} mixes Latin with {others} letters",

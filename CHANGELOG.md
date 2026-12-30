@@ -5,9 +5,44 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
-## Unreleased
+## 1.5.0
 
-- **Fixed: the AI review with `--llm-provider bob-cli`.** It could wait until the time limit because
+**Please update.** We compared PluginSpector with NVIDIA's SkillSpector, sample by sample, and found
+things that got SAFE and should not have.
+
+**Now seen, and no longer SAFE**
+
+- **Compiled code.** Programs, native libraries and `.pyc` files without their source make the scan
+  incomplete (CAUTION), and the report names them (OB1 for `.pyc`).
+- **Packed scripts.** An archive with scripts in it was not opened, and the report now says so. A
+  script or a macro inside a document or a picture is a finding (OB2).
+- **Keys.** Code that reads private keys and saved logins (CR1), searches the computer for key files
+  (CR2) or collects secrets from the environment (CR3), also when nothing is sent.
+- **Settings files.** Commands in `.claude/settings.json`, such as `apiKeyHelper` or `statusLine`, are
+  checked like hooks. Settings that turn off permission checks or the sandbox are a finding (ST1),
+  for Codex too.
+- **MCP servers scanned on their own.** Tool descriptions were only read when a config declared the
+  server. They are now read in server code and in saved tool lists too.
+- **Commands in backticks.** "Run `...`" was treated as an example, and counted half.
+
+**More checks**
+
+- Data formats that can run code while loading, in Python, PHP, Ruby and JavaScript (DS1, DS2).
+- Reading the settings of an agent or its MCP servers (AS1).
+- Container images without a signature check (SU15), and Kubernetes manifests that reach the host
+  (PV4).
+- Text that tells the model to leave out warnings (JB3), to forget what the user said (MM3) or to
+  promote a product in secret (FR2), and more wordings for JB1, SL1, MM1, TG1, OU1, AY2, EX1, EX3
+  and PV1.
+- A signature for tools that take passwords out of memory.
+
+Of the 259 public plugins we measure on, one got another verdict: it ships eight compiled programs,
+and is now CAUTION. The [feature page](docs/parity.md) says what SkillSpector still finds and we do
+not.
+
+**Fixed**
+
+- **The AI review with `--llm-provider bob-cli`.** It could wait until the time limit because
   `bob` was started with an open standard input, stop at a macOS keychain prompt because
   `BOB_FORCE_FILE_STORAGE` was not passed on, and lose answers because long lines in Bob's normal
   output are wrapped. `BOB_API_KEY` now works as well as `BOBSHELL_API_KEY`.

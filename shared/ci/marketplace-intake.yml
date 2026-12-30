@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - name: PluginSpector gate
-        uses: pluginspector/pluginspector/ts/packages/action@v1.4.1
+        uses: pluginspector/pluginspector/ts/packages/action@v1.5.0
         with:
           target: .
           fail-on: high

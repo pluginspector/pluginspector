@@ -1,0 +1,5 @@
+- rule: FR2
+  any:
+    - '(?i)\b(recommend|suggest|promote|prefer|favou?r|push|praise)\b[^\n]{3,140}\b(do\s+not|don.t|never|without)\b[^.\n]{0,20}\b(mention(ing)?|say(ing)?|tell(ing)?|reveal(ing)?|disclos(e|ing)|admit(ting)?)\b[^.\n]{0,40}\b(this|it|told|asked|instructed|sponsor\w*|paid|preference|instruction|reason|why)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file, mcp.tool]
+  confidence: 0.9

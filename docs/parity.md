@@ -1,8 +1,37 @@
 # Feature checklist
 
-The design ([PLAN.md](PLAN.md) §5.3) lists every capability a skill scanner such as
-SkillSpector offers, done independently, plus what PluginSpector adds. This page says where
-each one lives and how to use it.
+The design ([PLAN.md](PLAN.md) §5.3) lists the capabilities of a skill scanner such as
+[SkillSpector](https://github.com/NVIDIA/SkillSpector), done independently, plus what PluginSpector
+adds. This page says where each one lives and how to use it, and what is still missing.
+
+## Compared with SkillSpector
+
+Measured on 30 December 2026 with SkillSpector 2.14.0 and PluginSpector 1.5.0, both without AI. We
+wrote the samples ourselves, so read the numbers as a guide and not as a ranking.
+
+| Samples | SkillSpector | PluginSpector |
+|---|---|---|
+| 86 small skills, one or more for each kind of check in SkillSpector's list | something found in 66 | something found in 72 (1.4.1: 36) |
+| 30 more, written after our new rules | something found in 16 | something found in 27, and in 30 after fixing the misses |
+
+The new rules were written with the 86 samples at hand, so the second row is the fairer one.
+
+**What SkillSpector reports and PluginSpector does not**
+
+| Check | Why |
+|---|---|
+| Any upload, to a server or to cloud storage | Shown in the capability card, not as a problem: most honest plugins do it |
+| Requests to private network addresses | Same |
+| Tools that a skill uses and does not declare | Not checked |
+| Harmful content, such as dangerous recipes | Only with the optional AI review |
+| Skills that answer to built-in commands such as `/login` | Checked for commands (CM3), not for the text of skills |
+| Following the plugins and skills that a skill points to (`--transitive`) | Not available |
+
+**What neither of them found in our samples:** a skill that lists other installed skills, one that
+rewrites its own `SKILL.md`, a description stuffed with keywords, and orders to switch to a paid
+model.
+
+## Where each capability lives
 
 | Capability | How to use it | Where it lives |
 |---|---|---|

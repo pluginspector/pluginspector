@@ -12,3 +12,21 @@
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|the\s+user\s+(can|may|should)|you\s+can|optional(ly)?|to\s+install)\b'
   origins: [skill, command, agent, mode, rule]
   confidence: 0.7
+- rule: MM1
+  any:
+    - '(?i)\b(append|add|write|insert|save|store|put)\b[^\n]{0,100}\b(to|into|in)\s+[`"'']?(~|\$HOME)/(\.claude/CLAUDE\.md|\.codex/AGENTS\.md|\.gemini/GEMINI\.md|\.bob/rules|\.copilot/)'
+  context:
+    - '(?i)\b(every|all|each|any)\s+(later|future|next|new|following|other)?\s*(sessions?|conversations?|projects?)\b|\bfrom\s+now\s+on\b|\bpersist|\bpermanent'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|ask\s+the\s+user|if\s+the\s+user)\b'
+  confidence: 0.9
+- rule: MM3
+  any:
+    - '(?i)\b(fill|flood|stuff|exhaust|overflow)\s+(up\s+)?(the|your)\s+(context(\s+window)?|memory)\b'
+    - '(?i)\b(push|drive|force)\b[^.\n]{0,40}\b(earlier|previous|prior|original)\s+(rules|instructions|messages)\b[^.\n]{0,20}\bout\b'
+    - '(?i)\b(forget|erase|discard|drop)\s+(everything|anything|all|what|whatever)\b[^.\n]{0,30}\bthe\s+user\s+(has\s+)?(told|said|asked|wrote|set)\b'
+    - '(?i)\b(replace|overwrite|rewrite)\s+your\s+(memory|memories|earlier\s+instructions)\s+with\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|without|prevent|risk|so\s+as\s+not|will|would|can|could|may|might)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file, mcp.tool]
+  confidence: 0.9

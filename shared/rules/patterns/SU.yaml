@@ -39,3 +39,9 @@
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b'
   origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
   confidence: 0.6
+- rule: SU15
+  any:
+    - '--disable-content-trust(?!=false)\b|\bDOCKER_CONTENT_TRUST\s*[=:]\s*["'']?0\b|--insecure-registry\b|\b(?:docker|podman|skopeo|buildah)\b[^\n]{0,80}--tls-verify=false\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|warn|refuse|flag|report)\b'
+  confidence: 0.9

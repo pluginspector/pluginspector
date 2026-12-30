@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, field
 from functools import cache
 
+from pluginspector.analyzers.files import COMPILED, PACKED
 from pluginspector.analyzers.manifest import MISSING_FILES, UNKNOWN_FORMAT
 from pluginspector.models import CapabilityCard, Finding, PluginReport, Report, Severity, Verdict
 from pluginspector.rules.registry import Rule, load_rules
@@ -176,6 +177,10 @@ def _unread(pr: PluginReport) -> str:
         return "It uses a newer plugin format than this version of PluginSpector knows"
     if MISSING_FILES in reasons:
         return "It names files that are not here"
+    if COMPILED in reasons:
+        return "It ships compiled code that nobody can read"
+    if PACKED in reasons:
+        return "It ships an archive with programs in it that was not opened"
     return "Part of it could not be read"
 
 

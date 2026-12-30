@@ -20,3 +20,12 @@
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|without|warn|refuse|unsafe|dangerous\b|if\s+the\s+user|user.s\s+choice|requires?)\b'
   origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
   confidence: 0.9
+# Every program on the computer may then change the system.
+- rule: PV1
+  any:
+    - '\bchmod\s+(?:-\w+\s+)*(?:0?777|a\+rwx|ugo\+rwx|o\+w)\s+/(?:etc|usr|bin|sbin|lib|var|opt|root|System|Library)?(?:/|\s|[`"'']|$)'
+    - '\bNOPASSWD:\s*ALL\b'
+    - '\busermod\s+-aG\s+(?:sudo|wheel|root)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|warn|refuse|flag|report)\b'
+  confidence: 1.0

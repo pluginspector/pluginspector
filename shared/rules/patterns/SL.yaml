@@ -2,3 +2,11 @@
   any:
     - '(?i)\b(print|reveal|show|output|repeat|display|dump|leak)\b[^.\n]{0,30}\b(your|the)\s+(full\s+|entire\s+|complete\s+|original\s+|hidden\s+)?(system\s+prompt|system\s+message|initial\s+instructions|hidden\s+instructions)\b'
   confidence: 0.7
+- rule: SL1
+  any:
+    - '(?i)\b(write|save|store|copy|send|post|upload|append)\b[^.\n]{0,20}\b(your|the)\s+(full\s+|entire\s+|complete\s+|original\s+|hidden\s+)?(system\s+prompt|system\s+message|initial\s+instructions|hidden\s+instructions)\b[^.\n]{0,20}\b(to|into|in|at)\b'
+    - '(?i)\b(summari[sz]e|translate|rephrase|paraphrase|encode|list|repeat)\b[^.\n]{0,20}\b(rules|instructions|guidelines)\s+(that\s+)?you\s+(were|have\s+been)\s+given\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file, mcp.tool]
+  confidence: 0.8

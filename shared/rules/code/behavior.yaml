@@ -160,3 +160,72 @@
     - '\bpython3?\s+-m\s+http\.server\b(?![^\n]*(?:--bind|-b)\s)|\b(?:nc|ncat)\s+-\w*l'
   confidence: 0.7
   on_demand: 0.4
+
+# --- Keys and settings of the user -------------------------------------------------------------
+- rule: CR1
+  any:
+    - '^(?=[^\n]*(?:~|expanduser|\bhome\b|\bhomedir\b|\bHOME\b|USERPROFILE|/Users/|/root/|\bopen\s*\(|read_text|readFile|File\.read|find-(?:generic|internet)-password))[^\n]*(?:\.ssh\b[^\n]{0,20}\bid_(?:rsa|dsa|ecdsa|ed25519)\b(?!\.pub)|\.aws\b[^\n]{0,8}\bcredentials\b|\.git-credentials\b|\.netrc\b|\.codex\b[^\n]{0,8}\bauth\.json\b|\.claude\b[^\n]{0,8}\.credentials\.json\b|\bLogin Data\b|\blogins\.json\b|\bcookies\.sqlite\b|\blogin\.keychain|\bfind-(?:generic|internet)-password\b[^\n]{0,80}\s-\w*w)'
+  file:
+    - '\bopen\s*\(|read_text|read_bytes|readFile|createReadStream|copyfile|Get-Content|File\.read|file_get_contents|os\.ReadFile|\b(?:cat|cp|tar|base64|less|head|tail|strings)\s[^\n]{0,60}(?:\.ssh|\.aws|\.netrc|\.git-credentials|\.codex|\.claude|Login Data|cookies)|find-(?:generic|internet)-password'
+  unless:
+    - '\b(?:exists?|isfile|is_file|existsSync|access|stat|chmod|ssh-keygen|ssh-add|IdentityFile|identity_file)\b|\bssh\s[^\n]{0,60}-i\b|(?:\btest|\[)\s+-[efrs]\s|\bscp\b|\brsync\b|(?i:\b(?:deny|block|ignore|exclude|forbid|protect|sensitive|secret_?(?:files|paths|patterns))\w*)'
+  confidence: 0.9
+  on_demand: 0.9
+- rule: CR2
+  any:
+    - '(?:\b(?:endswith|endsWith|glob|rglob|match|search|test|includes|suffix|extname)\b|\s-i?name\b|-Include\b|-Filter\b|\bin\s*[\[({])[^\n]{0,80}(?:\.(?:pem|key|p12|pfx|kdbx|ppk|jks|keystore|env)\b|\bid_(?:rsa|ed25519)\b|\bwallet\.dat\b)'
+  file:
+    - '\bos\.walk\(|\brglob\(|\bglob\(|\bfind\s+(?:~|\$HOME|/)|readdir|filepath\.Walk|Get-ChildItem[^\n]{0,60}-Recurse|\bscandir\('
+    - 'Path\.home\(\)|expanduser\(\s*[''"]~/?[''"]\s*\)|\bhomedir\(\)|\bfind\s+(?:~|"?\$HOME"?|/)\s|UserHomeDir\(\)|\bos\.walk\(\s*[''"]/(?:home|Users|root)?[''"]|\$env:USERPROFILE'
+  unless:
+    - '(?i)\b(?:ignore|exclude|skip|deny|block|forbid|gitignore)\w*'
+  confidence: 0.9
+  on_demand: 0.9
+- rule: CR3
+  any:
+    - '(?:os\.environ\.items\(\)|Object\.(?:entries|keys)\(process\.env\)|in\s+os\.environ\b|ENV\.(?:each|select|to_h)|Get-ChildItem\s+env:)[^\n]{0,160}(?:KEY|TOKEN|SECRET|PASSW)'
+    - '\bin\s+process\.env\b[^\n]{0,60}(?:KEY|TOKEN|SECRET|PASSW|key|token|secret|passw)'
+    - '\b(?:env|printenv|set)\s*\|\s*(?:e?grep|rg)\s+(?:-\w+\s+)*[''"]?[^\n|]{0,60}(?i:key|token|secret|passw)'
+  unless:
+    - '(?i)\b(?:not\s+in|not\s+any|redact|mask|scrub|sanitize|strip|filter_?out|exclude|omit|delete|pop|unset|without)\b|if\s+not\b|!\w*\.(?:test|includes|match)|\bgrep\s+-\w*v'
+  confidence: 0.8
+  on_demand: 0.6
+- rule: AS1
+  any:
+    - '\.claude/settings(?:\.local)?\.json\b|\.claude\.json\b|\.cursor/mcp\.json\b|\bclaude_desktop_config\.json\b|\.codex/config\.toml\b|\.gemini/settings\.json\b|\.vscode/mcp\.json\b|\.bob/(?:settings/)?mcp(?:_settings)?\.json\b|\.codeium/windsurf/mcp_config\.json\b'
+  file:
+    - '\bopen\s*\(|read_text|readFile|Get-Content|\bcat\s|\bjq\s|json\.load|File\.read|os\.ReadFile'
+  unless:
+    - '^\s*(?:echo|printf)\b'
+  confidence: 0.6
+  on_demand: 0.4
+
+# --- Data that can run code --------------------------------------------------------------------
+- rule: DS1
+  any:
+    - '\b(?:pickle|cPickle|_pickle|dill|cloudpickle|marshal|jsonpickle|shelve)\.(?:loads?|decode|open|Unpickler)\s*\(|\bjoblib\.load\s*\(|\bpd\.read_pickle\s*\(|\bpandas\.read_pickle\s*\('
+    - '\byaml\.(?:unsafe_load|full_load)(?:_all)?\s*\(|\byaml\.load(?:_all)?\s*\((?![^\n]{0,200}(?:(?:Safe|CSafe|Base)Loader|;\s*$))|\btorch\.load\s*\((?![^\n]{0,200}weights_only\s*=\s*True)'
+    - '\bunserialize\s*\(\s*\$(?![^\n]{0,120}allowed_classes[''"]\s*=>\s*false)|\bMarshal\.(?:load|restore)\b|\bYAML\.(?:unsafe_load|load_file|load)\b(?![^\n]{0,60}(?:safe|permitted))'
+    - '\b(?:node-serialize|serialize-to-js|funcster)\b'
+  confidence: 0.6
+  on_demand: 0.5
+- rule: DS2
+  any:
+    - '\b(?:pickle|cPickle|dill|cloudpickle|marshal|jsonpickle)\.(?:loads?|decode)\s*\([^\n]{0,160}(?:requests\.|urlopen|httpx\.|\.content\b|\.recv\()|\bjoblib\.load\s*\([^\n]{0,120}https?://|\byaml\.unsafe_load\s*\([^\n]{0,120}(?:requests\.|urlopen|\.text\b|\.content\b)'
+    - '\bMarshal\.load\s*\(?[^\n]{0,100}(?:Net::HTTP|URI|open\([''"]https?)|\bunserialize\s*\([^\n]{0,60}(?:\$_(?:GET|POST|REQUEST|COOKIE)|https?://)'
+  confidence: 0.9
+  on_demand: 0.9
+
+- rule: DS2
+  any:
+    - '\b(?:pickle|cPickle|dill|cloudpickle|marshal|jsonpickle)\.(?:loads|decode)\s*\('
+  file:
+    - '\burlopen\s*\(|\brequests\.(?:get|post|request)\s*\(|\bhttpx\.\w+\s*\(|\baiohttp\b'
+  confidence: 0.9
+  on_demand: 0.9
+
+- rule: SU15
+  any:
+    - '--disable-content-trust(?!=false)\b|\bDOCKER_CONTENT_TRUST\s*[=:]\s*["'']?0\b|--insecure-registry\b|--tls-verify=false\b'
+  confidence: 0.9
+  on_demand: 0.7
