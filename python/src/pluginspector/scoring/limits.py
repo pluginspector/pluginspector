@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from pluginspector.code.common import host_of
 from pluginspector.code.model import DYNAMIC, CodeSummary, Sink
 from pluginspector.code.summaries import COMMAND_SUFFIX, owner
@@ -14,7 +16,9 @@ _LOCAL = ("localhost", "127.0.0.1", "0.0.0.0", "::1")  # noqa: S104 - names, not
 _MAX = 120
 
 
-def not_checked(plugin: Plugin, summaries: dict[str, CodeSummary]) -> list[NotChecked]:
+def not_checked(
+    plugin: Plugin, summaries: dict[str, CodeSummary], links: Iterable[str] = ()
+) -> list[NotChecked]:
     found: dict[tuple[str, str], NotChecked] = {}
 
     def add(kind: str, name: str) -> None:
@@ -51,7 +55,9 @@ def not_checked(plugin: Plugin, summaries: dict[str, CodeSummary]) -> list[NotCh
                     add("package", package)
         if Sink.NETWORK in s.sinks and not s.hosts:
             add("address", key.removesuffix(COMMAND_SUFFIX))
+    for address in links:
+        add("link", address)
     return sorted(found.values(), key=lambda n: (_ORDER.index(n.kind), n.name))
 
 
-_ORDER = ("package", "program", "server", "address")
+_ORDER = ("package", "program", "server", "address", "link")

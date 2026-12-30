@@ -2,7 +2,7 @@
   "mcpServers": {
     "pluginspector": {
       "command": "npx",
-      "args": ["-y", "pluginspector@1.5.0", "mcp"]
+      "args": ["-y", "pluginspector@1.6.0", "mcp"]
     }
   }
 }

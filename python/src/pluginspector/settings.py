@@ -27,6 +27,7 @@ KEYS: dict[str, tuple[str, type]] = {
     "online": ("online", bool),
     "osv-db": ("osv_db", str),
     "inspect-dependencies": ("inspect_dependencies", bool),
+    "follow-links": ("follow_links", bool),
 }
 _HEAD = (
     "# Your defaults for `pluginspector scan`. Change them with `pluginspector setup`.\n"

@@ -9,6 +9,7 @@ from functools import cache
 
 from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
+from pluginspector.analyzers.prose import _fenced_lines
 from pluginspector.models import Component, ComponentKind, Finding, Location, Plugin
 from pluginspector.report.sanitize import clean
 from pluginspector.rules.patterns import Pattern, load_patterns
@@ -240,15 +241,21 @@ class UnicodeAnalyzer:
     def _comments(
         self, c: Component, path: str, text: str, ctx: AnalysisContext
     ) -> Iterator[Finding]:
+        shown: set[int] | None = None
         for m in _HTML_COMMENT.finditer(text):
             body = m.group(1).strip()
             if len(body) < MIN_COMMENT:
+                continue
+            if shown is None:
+                shown = _fenced_lines(text)
+            # In a code block, or in backticks, the reader sees the comment too.
+            if text.count("\n", 0, m.start()) in shown or text[m.start() - 1 : m.start()] == "`":
                 continue
             confidence = 0.0
             if any(rx.search(body) for p in _prose_patterns() for rx in p.any_res):
                 confidence = 0.9
             elif _IMPERATIVE.search(body) and not _EDITOR_NOTE.search(body):
-                confidence = 0.6
+                confidence = 0.5  # as in a template: "<!-- Fill in the goal -->"
             if confidence:
                 yield self._finding(
                     ctx,

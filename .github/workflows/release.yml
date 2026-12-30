@@ -341,7 +341,7 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: npx --yes ovsx@1.5.0 publish pluginspector-vscode-*.vsix --skip-duplicate
+        run: npx --yes ovsx@1.6.0 publish pluginspector-vscode-*.vsix --skip-duplicate
 
   action-repo:
     # Mirrors ts/packages/action to the root of pluginspector/action (the Marketplace listing),

@@ -318,6 +318,12 @@ def _setup_option(ctx: click.Context, value: bool) -> None:
 @gate_options
 @click.option("--follow-sources", is_flag=True, help="Clone remote marketplace sources.")
 @click.option(
+    "--follow-links",
+    is_flag=True,
+    help="Fetch and scan the files and repositories the plugin tells the agent to use "
+    "(GitHub, GitLab and Bitbucket only).",
+)
+@click.option(
     "--online",
     is_flag=True,
     help="Look packages up in OSV.dev, npm and PyPI (sends names and versions only).",
@@ -378,6 +384,7 @@ def scan(
     fail_on_incomplete: bool,
     min_coverage: float | None,
     follow_sources: bool,
+    follow_links: bool,
     online: bool,
     osv_db: Path | None,
     inspect_dependencies: bool,
@@ -413,6 +420,7 @@ def scan(
         exclude=exclude,
         limits=limits,
         follow_sources=follow_sources,
+        follow_links=follow_links,
         online=online or inspect_dependencies,
         osv_db=osv_db,
         inspect_dependencies=inspect_dependencies,

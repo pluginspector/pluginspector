@@ -90,6 +90,11 @@ def _sources(raw: dict[str, Any], prov_kind: str, prov_source: str) -> list[str]
     return [u for u in urls if u.strip()]
 
 
+def _owner(url: str) -> str:
+    """Host and account of an address. A project may be called `tools-for-github`."""
+    return "/".join(re.sub(r"^(?:[a-z+]+://|git@)", "", url.lower()).split("/")[:2])
+
+
 def _walk_extensions(value: Any, prefix: str) -> Iterator[tuple[str, Any]]:
     if isinstance(value, dict):
         for k, v in value.items():
@@ -131,7 +136,11 @@ class IdentityAnalyzer:
     def _mf4(
         self, m: Manifest, plugin: Plugin, ctx: AnalysisContext, comp: Any, loc: Location
     ) -> Iterator[Finding]:
-        claims = " ".join(_text(m.raw.get(k)) for k in ("author", "homepage", "repository"))
+        author = m.raw.get("author")
+        named = [author.get("name"), author.get("email")] if isinstance(author, dict) else [author]
+        claims = " ".join(
+            [*(n for n in named if isinstance(n, str)), *map(_owner, _sources(m.raw, "", ""))]
+        )
         # Code-hosting hosts in URLs are not a claim to be that vendor.
         claims_l = _HOSTING.sub("", claims.lower())
         urls = _sources(m.raw, plugin.provenance.kind, plugin.provenance.source)

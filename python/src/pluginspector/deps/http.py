@@ -1,6 +1,7 @@
 """The one way PluginSpector talks to the network: HTTPS to a fixed set of hosts.
 
-Callers only reach this with ``--online``; nothing here runs on a default scan.
+Callers only reach this with ``--online`` or ``--follow-links``; nothing here runs on a default
+scan.
 """
 
 from __future__ import annotations
@@ -32,26 +33,23 @@ class TooLarge(ValueError):
     pass
 
 
-def check_url(url: str) -> None:
+def check_url(url: str, hosts: frozenset[str] = ALLOWED_HOSTS) -> None:
     """Raise ``ValueError`` unless ``url`` is HTTPS to an allowed host."""
     parts = urlsplit(url)
-    if (
-        parts.scheme != "https"
-        or parts.hostname not in ALLOWED_HOSTS
-        or parts.port not in {None, 443}
-    ):
-        raise ValueError(
-            f"refusing to fetch {url}: only https to {', '.join(sorted(ALLOWED_HOSTS))}"
-        )
+    if parts.scheme != "https" or parts.hostname not in hosts or parts.port not in {None, 443}:
+        raise ValueError(f"refusing to fetch {url}: only https to {', '.join(sorted(hosts))}")
 
 
 class SafeRedirect(urllib.request.HTTPRedirectHandler):
     """Follow a redirect only when it stays on an allowed host."""
 
+    def __init__(self, hosts: frozenset[str] = ALLOWED_HOSTS) -> None:
+        self.hosts = hosts
+
     def redirect_request(  # type: ignore[no-untyped-def]
         self, req, fp, code, msg, headers, newurl
     ):
-        check_url(newurl)
+        check_url(newurl, self.hosts)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -67,9 +65,17 @@ default_opener: Opener = _urlopen
 
 
 def _fetch(
-    url: str, data: bytes | None, opener: Opener | None, max_bytes: int, content_type: str | None
+    url: str,
+    data: bytes | None,
+    opener: Opener | None,
+    max_bytes: int,
+    content_type: str | None,
+    hosts: frozenset[str] = ALLOWED_HOSTS,
 ) -> bytes:
-    check_url(url)
+    check_url(url, hosts)
+    if opener is None and hosts != ALLOWED_HOSTS and default_opener is _urlopen:
+        guarded = urllib.request.build_opener(SafeRedirect(hosts))
+        opener = lambda req, timeout: guarded.open(req, timeout=timeout)  # noqa: E731
     headers = {"User-Agent": f"pluginspector/{__version__}", "Accept": "application/json"}
     if content_type:
         headers["Content-Type"] = content_type
@@ -82,8 +88,14 @@ def _fetch(
     return body
 
 
-def get_bytes(url: str, *, opener: Opener | None = None, max_bytes: int = MAX_BYTES) -> bytes:
-    return _fetch(url, None, opener, max_bytes, None)
+def get_bytes(
+    url: str,
+    *,
+    opener: Opener | None = None,
+    max_bytes: int = MAX_BYTES,
+    hosts: frozenset[str] = ALLOWED_HOSTS,
+) -> bytes:
+    return _fetch(url, None, opener, max_bytes, None, hosts)
 
 
 def get_json(url: str, *, opener: Opener | None = None, max_bytes: int = MAX_BYTES) -> Any:

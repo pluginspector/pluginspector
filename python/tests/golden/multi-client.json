@@ -107,6 +107,7 @@
           "title": "No timeout or a very long one"
         }
       ],
+      "followed_links": [],
       "llm": null,
       "llm_usage": null,
       "not_checked": [],

@@ -123,6 +123,7 @@ export interface PluginReport {
   change?: ("new" | "changed" | "unchanged") | null;
   dependencies?: DependencyReport | null;
   findings: Finding[];
+  followed_links?: FollowedLink[];
   llm?: LlmReport | null;
   llm_usage?: LlmUsage | null;
   not_checked?: NotChecked[];
@@ -256,6 +257,21 @@ export interface Location {
   start_line?: number | null;
 }
 /**
+ * A file or repository the plugin links to, scanned too (``--follow-links``).
+ *
+ * This interface was referenced by `Report`'s JSON-Schema
+ * via the `definition` "FollowedLink".
+ */
+export interface FollowedLink {
+  address: string;
+  error?: string | null;
+  kind: "file" | "repository";
+  linked_from?: string | null;
+  problems?: string[];
+  score?: number | null;
+  verdict?: Verdict | null;
+}
+/**
  * What the optional LLM review added; the static result is kept for comparison.
  *
  * This interface was referenced by `Report`'s JSON-Schema
@@ -307,7 +323,7 @@ export interface LlmCall {
  * via the `definition` "NotChecked".
  */
 export interface NotChecked {
-  kind: "package" | "program" | "server" | "address";
+  kind: "package" | "program" | "server" | "address" | "link";
   name: string;
 }
 /**

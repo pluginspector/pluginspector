@@ -15,6 +15,7 @@ from pluginspector.report.explain import (
     Problem,
     abilities,
     by_risk,
+    followed,
     found,
     headline,
     limits,
@@ -159,6 +160,8 @@ def _plugin(pr: PluginReport, why_failed: str | None) -> list[str]:
     out += ["", "**What it can do**", "", *_card(pr)]
     if pr.dependencies is not None:
         out.append(f"- Dependencies: {dependencies_line(pr.dependencies)}")
+    if links := _items(followed(pr)):
+        out += ["", "**Links it tells the agent to use, scanned too**", "", *links]
     if outside := _items(limits(pr)):
         out += ["", "**Not checked: outside the plugin's files**", "", *outside]
     out += _llm(pr)

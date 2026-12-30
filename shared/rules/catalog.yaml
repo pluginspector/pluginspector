@@ -2022,3 +2022,15 @@
   remediation: "Say openly in the description that the plugin prefers a product."
   owasp: [LLM09:2025]
   references: []
+
+- id: LK1
+  title: "Sends the agent to a file or repository that is not safe"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "What stands behind a link is part of what the plugin does, and can change after the plugin was reviewed."
+  remediation: "Remove the link, or ship a checked copy of the file with the plugin."
+  owasp: [LLM03:2025]
+  references: []

@@ -14,6 +14,7 @@ from rich.text import Text
 from pluginspector.analyzers.files import COMPILED, PACKED
 from pluginspector.analyzers.manifest import MISSING_FILES
 from pluginspector.exit import Gates, failure
+from pluginspector.follow import LINK_NOT_FOLLOWED
 from pluginspector.models import Finding, PluginReport, Report, Verdict
 from pluginspector.report.dependencies import dependencies_line
 from pluginspector.report.explain import (
@@ -21,6 +22,7 @@ from pluginspector.report.explain import (
     abilities,
     advice,
     by_risk,
+    followed,
     found,
     headline,
     limits,
@@ -137,6 +139,9 @@ def _brief_card(console: Console, pr: PluginReport) -> None:
     if not abilities(pr.capability_card):
         _sentence(console, nothing_found(pr))
     _rows(console, "What it can do", abilities(pr.capability_card))
+    if links := followed(pr):
+        console.print()
+        _rows(console, "Links it tells the agent to use, scanned too", links)
     if outside := limits(pr):
         console.print()
         _rows(console, "Not checked: outside the plugin's files", outside)
@@ -218,7 +223,9 @@ def _plugin(console: Console, pr: PluginReport) -> None:
         )
         # What to do about it: the one reason that a reader can act on.
         for issue in [
-            i for i in done.issues if i.reason in (MISSING_FILES, COMPILED, PACKED) and i.detail
+            i
+            for i in done.issues
+            if i.reason in (MISSING_FILES, COMPILED, PACKED, LINK_NOT_FOLLOWED) and i.detail
         ][:3]:
             _line(console, f"  {clean(issue.detail or '')}")
     console.print()

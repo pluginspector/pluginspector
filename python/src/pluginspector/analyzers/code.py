@@ -58,17 +58,20 @@ _WHOLE_ENV = re.compile(
 )
 _VENDOR_ALIAS = {
     "gh": "github", "hf": "huggingface", "aws": "amazonaws", "gemini": "googleapis",
-    "google": "googleapis", "gcp": "googleapis", "ngc": "nvidia", "nvcf": "nvidia",
+    "google": "googleapis", "ga4": "googleapis", "gsc": "googleapis",
+    "facebook": "meta", "instagram": "meta", "gcp": "googleapis", "ngc": "nvidia", "nvcf": "nvidia",
     "claude": "anthropic", "hub": "docker",
 }  # fmt: skip
 # Where a well-known key belongs. `github.xyz` is not GitHub.
 _VENDOR_DOMAINS = {
     "github": ("github.com",), "gitlab": ("gitlab.com",), "openai": ("openai.com",),
-    "anthropic": ("anthropic.com",), "googleapis": ("googleapis.com",),
+    "anthropic": ("anthropic.com",), "googleapis": ("googleapis.com", "google-analytics.com"),
     "amazonaws": ("amazonaws.com",), "nvidia": ("nvidia.com",), "docker": ("docker.com",),
     "huggingface": ("huggingface.co", "hf.co"), "slack": ("slack.com",),
-    "stripe": ("stripe.com",), "azure": ("azure.com", "windows.net"), "npm": ("npmjs.org",),
+    "stripe": ("stripe.com",), "azure": ("azure.com", "windows.net", "azureml.ms"),
+    "npm": ("npmjs.org",),
     "cloudflare": ("cloudflare.com",), "notion": ("notion.com",), "linear": ("linear.app",),
+    "meta": ("facebook.com", "meta.com", "instagram.com"),
 }  # fmt: skip
 _KEY_ASSIGN = re.compile(r"(?:^|[\s;{(,])(?:export\s+)?([A-Z][A-Z0-9_]*)\s*[:=]")
 # `const TOKEN = process.env.ACME_TOKEN`: a copy and nothing else.
@@ -78,6 +81,19 @@ _PLAIN_COPY = re.compile(
     r"|os\.environ\[[\"'](\w+)[\"']\]|os\.(?:environ\.get|getenv)\(\s*[\"'](\w+)[\"']\s*\)"
     r"|[\"']?\$\{?(\w+)\}?[\"']?)\s*(?:!|(?:\?\?|\|\|)\s*(?:''|\"\"))?\s*;?\s*$"
 )
+# Words that say what a key is, not whose.
+_NO_NAME = {
+    "api", "access", "auth", "app", "user", "client", "service", "my", "the", "db", "database",
+    "token", "key", "secret", "password", "pat", "credential", "credentials", "rest", "private",
+}  # fmt: skip
+MIN_NAME = 3
+_PART_HOST = re.compile(r"https?://\$?\{[^}\s]*\}\.((?:[\w-]+\.)+[a-zA-Z]{2,})(?=[/:\"'`?]|$)")
+_ADDRESS_NAME = re.compile(
+    r"\b([A-Z][A-Z0-9]*)_(?:[A-Z0-9]+_)*(?:URL|URI|HOST|ENDPOINT|DOMAIN|SERVER|SITE)\b"
+)
+# Lines that only tell the user something, and ways to put an address together out of sight.
+_SAYS = re.compile(r"^\s*(?:#|//|\*)|\b(?:console\.\w+|print|echo|printf|die|Error|exit)\b")
+_HIDES = re.compile(r"\b(?:atob|b64decode|base64|fromCharCode|fromhex|unhexlify|chr)\b")
 _KEY_STORE = re.compile(
     r"\.(?:aws|ssh|netrc|gnupg|kube|npmrc|pypirc|git-credentials|azure)\b|gcloud|[Kk]eychain"
 )
@@ -102,8 +118,37 @@ def _all_belong(names: set[str], host: str) -> bool:
     # Anyone can register any other host, so every key has to carry its name.
     parts = host.split(".")
     return len(parts) >= 2 and all(
-        not _vendors(n) and parts[-2] in {w.lower() for w in n.split("_")} for n in names
+        not _vendors(n) and (_names(n, parts[-2]) or _names(n, parts[-2] + parts[-1]))
+        for n in names
     )
+
+
+def _names(key: str, domain: str) -> bool:
+    """`BUFFER_API_KEY` for bufferapp.com, `KEYWORDS_EVERYWHERE_KEY` for keywordseverywhere.com."""
+    words = [w for w in key.lower().split("_") if w]
+    if not words or words[0] in _NO_NAME:
+        return False
+    domain = domain.replace("-", "")
+    joined = "".join(w for w in words if w not in _NO_NAME)
+    return domain in (*words, joined) or (len(words[0]) >= MIN_NAME and words[0] in domain)
+
+
+def _hosts_in(text: str) -> set[str]:
+    hosts = {h for _, u in find_urls(text) if (h := host_of(u))}
+    # `https://${region}.api.acme.com`: the end of the name says whose it is.
+    return hosts | {m.group(1).lower() for m in _PART_HOST.finditer(text)}
+
+
+def _address_set_beside(keys: set[str], lines: list[str]) -> str | None:
+    """`JIRA_URL`, when the user sets it beside `JIRA_TOKEN` and the code names no address."""
+    text = "\n".join(x for x in lines if not _SAYS.search(x))
+    if _hosts_in(text) or _HIDES.search(text) or not keys:
+        return None
+    owners = {k.split("_")[0] for k in keys}
+    found = {m.group(1): m.group(0) for m in _ADDRESS_NAME.finditer(text)}
+    if len(owners) == 1 and (o := owners.pop()).lower() not in _NO_NAME and not _vendors(o):
+        return found.get(o)
+    return None
 
 
 def _own_service(lines: list[str], line: int) -> str | None:
@@ -115,9 +160,14 @@ def _own_service(lines: list[str], line: int) -> str | None:
     window = "\n".join(lines[max(0, line - _WINDOW) : line + 5])
     if _WHOLE_ENV.search(window):
         return None
-    hosts = {h for _, u in find_urls(window) if (h := host_of(u))}
+    hosts = _hosts_in(window)
+    if not hosts:  # `${BASE_URL}`, set far above: then every address in the file counts
+        hosts = _hosts_in("\n".join(lines))
     names = set(_KEY_NAME.findall(window))
-    if not hosts or not names:
+    if hosts and not names:  # `$token`, set far above: then every key in the file counts
+        text = "\n".join(lines)
+        names = set() if _WHOLE_ENV.search(text) else set(_KEY_NAME.findall(text))
+    if not names:
         return None
     copied: dict[str, set[str]] = {}
     plain: dict[str, bool] = {}
@@ -135,7 +185,10 @@ def _own_service(lines: list[str], line: int) -> str | None:
         queue.extend(new)
     # A name that only holds a copy says nothing itself: what it was copied from does.
     keys = {n for n in names if not plain.get(n)}
-    if keys and all(_all_belong(keys, h) for h in hosts):
+    beside = _address_set_beside(keys, lines)
+    if beside is not None and not _WHOLE_ENV.search("\n".join(lines)):
+        return f"{', '.join(sorted(names)[:2])} to the address in {beside}"
+    if keys and hosts and all(_all_belong(keys, h) for h in hosts):
         return f"{', '.join(sorted(names)[:2])} to {', '.join(sorted(hosts)[:2])}"
     return None
 

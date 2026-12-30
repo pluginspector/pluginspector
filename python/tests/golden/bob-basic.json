@@ -83,6 +83,7 @@
           "title": "Remote server with `auth: none` to a non-local host"
         }
       ],
+      "followed_links": [],
       "llm": null,
       "llm_usage": null,
       "not_checked": [

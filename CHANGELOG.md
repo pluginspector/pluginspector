@@ -5,6 +5,33 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## 1.6.0
+
+- **Links the agent is told to use.** A skill can look clean and say "read and follow this file on
+  GitHub". Every report now names such files and repositories under "Not checked". Ordinary links, for
+  example to documentation, are left out.
+- **New option `--follow-links`.** Fetches those files and repositories and scans them too, one more
+  step deep for files. The plugin is judged no better than a file it sends the agent to (LK1). A link
+  that cannot be opened makes the scan incomplete, so the plugin gets CAUTION. Off by default,
+  because it goes online. It only contacts GitHub, GitLab and Bitbucket, opens at most 10 links, skips
+  very large repositories and says so, and
+  runs nothing.
+- **Fewer false alarms on public skills.** Tried on 1,043 skill folders from 22 public repositories:
+  28 were rated DO NOT INSTALL before (22 of them copies of one skill), 2 are now. No attack in our own samples is missed because of it. What changed:
+  - A key sent to its own service is recognized in more cases: the address or the key set far above
+    the request, `BUFFER_API_KEY` for bufferapp.com, a region in front of the address, and
+    `JIRA_TOKEN` sent to the address in `JIRA_URL`.
+  - Checking whether a port is open through `/dev/tcp` is not a reverse shell (CA7).
+  - Fixed code in `python3 -c` that reads a web answer is not "running" that answer (TF4).
+  - `call :label` in a batch file is not a program (CA6).
+  - An attack that a document explains counts less than one it tells you to paste (SG1).
+  - A comment inside a code block is not hidden from the reader (PJ2).
+  - "github" in the name of a project is not a claim to be GitHub (MF4).
+  - `rsync` from one folder to another is not an upload (TF3).
+- **Plugins that share files.** A link from one plugin to a folder in the same repository was a CRITICAL
+  finding. Now the shared files are scanned as part of the plugin. Links that leave the repository are
+  reported as before (MF2).
+
 ## 1.5.0
 
 **Please update.** We compared PluginSpector with NVIDIA's SkillSpector, sample by sample, and found

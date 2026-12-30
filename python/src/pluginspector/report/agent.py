@@ -13,7 +13,16 @@ from typing import Any
 
 from pluginspector.exit import Gates, failure
 from pluginspector.models import PluginReport, Report, Verdict
-from pluginspector.report.explain import Problem, advice, by_risk, headline, limits, split, tally
+from pluginspector.report.explain import (
+    Problem,
+    advice,
+    by_risk,
+    followed,
+    headline,
+    limits,
+    split,
+    tally,
+)
 from pluginspector.report.sanitize import clean
 from pluginspector.rules.registry import load_rules
 
@@ -140,6 +149,7 @@ def plugin_view(pr: PluginReport) -> dict[str, Any]:
         "more_problems": max(0, len(main) - MAX_PROBLEMS),
         "minor": [p.rule_id for p in minor],
         "complete": pr.analysis_completeness.complete,
+        "links": {verdict: len(names) for verdict, names in followed(pr)},
         "not_checked": {label: len(names) for label, names in limits(pr)},
     }
 
@@ -177,6 +187,9 @@ def _text(p: dict[str, Any]) -> list[str]:
         out.append("What it can do: " + ", ".join(f"{k} ({n})" for k, n in p["can_do"].items()))
     if p["hosts"]:
         out.append("Servers: " + ", ".join(p["hosts"]))
+    if p["links"]:
+        scanned = ", ".join(f"{k} ({n})" for k, n in p["links"].items())
+        out.append(f"Links it tells the agent to use, scanned too: {scanned}")
     if p["not_checked"]:
         outside = ", ".join(f"{k} ({n})" for k, n in p["not_checked"].items())
         out.append(f"Not checked, because it is outside the plugin's files: {outside}")

@@ -60,6 +60,7 @@ release and publish what happens, misses included.
 | Attack plugins written to evade it | **219 of 234** flagged |
 | New attacks, on first sight | **36 of 63** flagged; most misses then became fixes |
 | Real plugins from 23 public repositories | **2 of 259** wrongly rated DO NOT INSTALL |
+| Single skills from 22 more public repositories | **2 of 1,043** wrongly rated DO NOT INSTALL, after fixing the causes of 26 others |
 | Optional AI review, with a free local model | caught **21 of 22** small attacks that the fixed checks miss, and wrongly warned about 1 of 24 honest plugins ([limits](docs/llm.md#measured)) |
 | Automated tests | more than **2,200**, plus fuzzing of every parser |
 
@@ -77,7 +78,7 @@ uvx pluginspector scan ./my-plugin          # run without installing (needs uv)
 pipx install pluginspector                  # install the Python package (Python 3.12+)
 npx pluginspector scan ./my-plugin          # Node 18+: fetches a verified standalone binary
 docker run --rm --read-only --network none -v "$PWD/my-plugin:/scan:ro" \
-  ghcr.io/pluginspector/pluginspector:1.5.0 scan /scan   # signed image, non-root
+  ghcr.io/pluginspector/pluginspector:1.6.0 scan /scan   # signed image, non-root
 ```
 
 Standalone binaries for Linux (x64, arm64) and Windows (x64) are attached to every
@@ -104,6 +105,9 @@ uvx pluginspector scan ./my-server          # the code of an MCP server
 uvx pluginspector scan .mcp.json            # the MCP servers that a config starts
 uvx pluginspector scan .bob                 # Bob's custom modes, their rules, skills and MCP servers
 ```
+
+Add `--follow-links` to also scan the files and repositories that a skill or plugin tells the agent to
+use. Without it the report only names them.
 
 Scan a folder rather than one file when you can: a file that runs others gets CAUTION when it is
 scanned alone, because those were not seen.
@@ -195,7 +199,7 @@ Ask for a scan in the chat: "Is this plugin safe? https://github.com/owner/repo"
 computer and needs Node.js 18 or later. In Claude Code:
 
 ```sh
-claude mcp add pluginspector -- npx -y pluginspector@1.5.0 mcp
+claude mcp add pluginspector -- npx -y pluginspector@1.6.0 mcp
 ```
 
 In any other app that takes MCP servers as JSON:
@@ -203,7 +207,7 @@ In any other app that takes MCP servers as JSON:
 ```json
 {
   "mcpServers": {
-    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.5.0", "mcp"] }
+    "pluginspector": { "command": "npx", "args": ["-y", "pluginspector@1.6.0", "mcp"] }
   }
 }
 ```
@@ -214,7 +218,7 @@ look for `io.github.pluginspector/pluginspector`. What it offers and what it ref
 
 ## Documentation
 
-Status: 1.5.0. What changed is in the [changelog](CHANGELOG.md).
+Status: 1.6.0. What changed is in the [changelog](CHANGELOG.md).
 
 - [Getting started](docs/getting-started.md) · [CLI reference](docs/cli.md) · [Reports and scoring](docs/reports.md) · [Running in CI](docs/ci.md) · [LLM review](docs/llm.md) · [MCP server](docs/mcp.md) · [VS Code](docs/vscode.md) · [Feature checklist](docs/parity.md) · [Limits and threat model](docs/limitations.md)
 - [Clients](docs/clients/README.md): what each client loads, from where, and what runs without asking.
