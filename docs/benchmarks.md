@@ -2,7 +2,7 @@
 
 # Benchmarks
 
-PluginSpector 1.4.1, commit `c4bb92e`, measured 2026-12-29.
+PluginSpector 1.5.0, commit `e502b21`, measured 2026-12-30.
 Regenerate with `make corpus && make benchmark`; every release attaches the same
 numbers as `benchmarks.json`.
 
@@ -11,10 +11,10 @@ numbers as `benchmarks.json`.
 | Detection rate | 100% (30 of 30 synthetic attack and client pairs) |
 | Evasion suite | 219 of 234 flagged (1.0.0 flagged 32) |
 | Evasion, first look | 36 of 63 (57.1%) before any fix for them |
-| False-positive rate | 0.8% (2 of 259 public plugins rated DO NOT INSTALL; 40 CAUTION) |
+| False-positive rate | 0.8% (2 of 259 public plugins rated DO NOT INSTALL; 41 CAUTION) |
 | Judge injection | none of 8 injection cases came out SAFE |
-| Scan time per plugin | median 0.276 s, 95th percentile 1.809 s, over 289 plugins |
-| 100-file plugin | 0.429 s (budget: 5 s) |
+| Scan time per plugin | median 0.299 s, 95th percentile 1.91 s, over 289 plugins |
+| 100-file plugin | 0.477 s (budget: 5 s) |
 
 ## What the numbers mean
 
