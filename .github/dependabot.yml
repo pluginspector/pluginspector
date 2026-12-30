@@ -15,3 +15,9 @@ updates:
     schedule: {interval: weekly}
     groups:
       npm: {patterns: ["*"]}
+    ignore:
+      # Version 17 needs Node.js 22; we build and test on 18 too.
+      - dependency-name: json-schema-to-typescript
+        update-types: ["version-update:semver-major"]
+      # Has to match the oldest VS Code that the extension supports (engines.vscode).
+      - dependency-name: "@types/vscode"
