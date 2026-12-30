@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -34,6 +35,14 @@ def done(stdout: str, code: int = 0, stderr: str = "") -> subprocess.CompletedPr
     return subprocess.CompletedProcess([], code, stdout=stdout, stderr=stderr)
 
 
+def bob_events(last_message: str | None, *before: dict[str, Any]) -> str:
+    """What `bob run --format json` prints: one JSON event per line, the answer in the last one."""
+    result: dict[str, Any] = {"type": "result", "status": "success", "stats": {"tool_calls": 1}}
+    if last_message is not None:
+        result["last_message"] = last_message
+    return "".join(json.dumps(e) + "\n" for e in [*before, result])
+
+
 def provider(name: str, runner: FakeRunner, model: str = "") -> CliProvider:
     spec = load_providers()[name]
     return CliProvider(spec, LlmOptions(provider=name, model=model), runner=runner)
@@ -64,15 +73,54 @@ def test_cli_model_flag() -> None:
 
 
 def test_prompt_file_provider(monkeypatch: pytest.MonkeyPatch) -> None:
-    r = FakeRunner(done('{"verdict": "confirmed"}'))
+    r = FakeRunner(done(bob_events('{"verdict": "confirmed"}')))
     c = provider("bob-cli", r, "anything").complete_json("SYS", "USER-TEXT", SCHEMA, 10)
     assert r.files == ["prompt.md"]
     assert "USER-TEXT" in r.prompt_file["prompt.md"]
-    assert r.kwargs["input"] is None
+    assert r.kwargs["input"] == ""  # an inherited stdin that stays open makes bob wait forever
     assert r.argv[:2] == ["bob", "run"] and "--disable-mcp" in r.argv
     assert not any("USER-TEXT" in a for a in r.argv)
     assert "anything" not in r.argv  # bob has no model flag
     assert c.data == {"verdict": "confirmed"}
+
+
+def test_bob_answer_is_read_from_the_result_event() -> None:
+    message = {"type": "message", "role": "assistant", "content": '{"verdict": "draft"}'}
+    answer = '```json\n{"verdict": "disputed", "explanation": "' + "long " * 60 + '"}\n```'
+    r = FakeRunner(done(bob_events(answer, message)))
+    c = provider("bob-cli", r).complete_json("s", "u", SCHEMA, 10)
+    assert r.argv[r.argv.index("--format") + 1] == "json"  # the default output wraps long lines
+    assert c.data == {"verdict": "disputed", "explanation": "long " * 60}
+
+
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        bob_events(None),
+        bob_events("I could not read the file."),
+        bob_events(None, {"type": "error", "message": "The task reached the maximum of 3 turns."}),
+        "not json\n[1]\n",
+        "",
+    ],
+)
+def test_bob_event_is_never_taken_for_the_answer(stdout: str) -> None:
+    with pytest.raises(ProviderError) as exc:
+        provider("bob-cli", FakeRunner(done(stdout))).complete_json("s", "u", SCHEMA, 10)
+    assert exc.value.reason == "invalid_reply"
+
+
+def test_bob_gets_its_key_and_keychain_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BOB_API_KEY", "k")
+    monkeypatch.setenv("BOB_FORCE_FILE_STORAGE", "true")
+    monkeypatch.setenv("BOB_SOMETHING_ELSE", "do-not-pass")
+    bob = FakeRunner(done(bob_events("{}")))
+    provider("bob-cli", bob).complete_json("s", "u", SCHEMA, 10)
+    assert bob.kwargs["env"]["BOB_API_KEY"] == "k"
+    assert bob.kwargs["env"]["BOB_FORCE_FILE_STORAGE"] == "true"
+    assert "BOB_SOMETHING_ELSE" not in bob.kwargs["env"]
+    claude = FakeRunner(done("{}"))
+    provider("claude-cli", claude).complete_json("s", "u", SCHEMA, 10)
+    assert not any(k.startswith("BOB") for k in claude.kwargs["env"])
 
 
 def test_extract_json() -> None:

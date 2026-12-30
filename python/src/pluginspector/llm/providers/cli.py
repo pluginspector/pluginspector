@@ -55,6 +55,19 @@ def extract_json(text: str) -> dict[str, Any] | None:
     return None
 
 
+def last_reply(stdout: str, key: str) -> str:
+    """The last text under ``key`` in JSON-lines output, or "" when no event has one."""
+    reply = ""
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except (ValueError, RecursionError):
+            continue
+        if isinstance(event, dict) and isinstance(event.get(key), str):
+            reply = event[key]
+    return reply
+
+
 class CliProvider:
     def __init__(
         self, spec: ProviderSpec, options: LlmOptions, runner: Runner = subprocess.run
@@ -72,7 +85,7 @@ class CliProvider:
         return argv
 
     def _env(self) -> dict[str, str]:
-        keep = ALLOWED_ENV | set(self.spec.credentials)
+        keep = ALLOWED_ENV | set(self.spec.credentials) | set(self.spec.settings)
         return {k: v for k, v in os.environ.items() if k in keep}
 
     def complete_json(
@@ -85,10 +98,10 @@ class CliProvider:
         argv = self._argv()
         exe = argv[0]
         with tempfile.TemporaryDirectory(prefix="pluginspector-llm-") as empty:
-            stdin: str | None = prompt
+            stdin = prompt
             if self.spec.prompt_file:
                 (Path(empty) / self.spec.prompt_file).write_text(prompt, encoding="utf-8")
-                stdin = None
+                stdin = ""  # not None: an inherited stdin that stays open can block the CLI
             try:
                 done = self.runner(
                     argv,
@@ -116,14 +129,17 @@ class CliProvider:
                 "unavailable",
                 f"{exe} exited with {done.returncode}" + (f": {first}" if first else ""),
             )
-        data = extract_json(done.stdout or "")
+        reply = done.stdout or ""
+        if self.spec.reply_key:
+            reply = last_reply(reply, self.spec.reply_key)
+        data = extract_json(reply)
         if data is None:
             raise ProviderError("invalid_reply", f"{exe} did not reply with a JSON object")
         raw = prompt.encode("utf-8")
         return Completion(
             data=data,
             input_tokens=estimate_tokens(prompt),
-            output_tokens=estimate_tokens(done.stdout or ""),
+            output_tokens=estimate_tokens(reply),
             bytes_sent=len(raw),
             sha256=digest(raw),
             endpoint=f"cli:{self.name}",

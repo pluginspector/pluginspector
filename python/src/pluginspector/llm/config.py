@@ -24,10 +24,12 @@ class ProviderSpec(BaseModel):
     kind: ProviderKind
     endpoint: str | None = None
     credentials: list[str] = []
+    settings: list[str] = []  # other environment variables the CLI needs; not secret
     default_model: str | None = None
     argv: list[str] = []
     model_flag: list[str] = []
     prompt_file: str | None = None  # CLIs that cannot read stdin get the prompt in this file
+    reply_key: str | None = None  # stdout is JSON lines; the answer is this field of an event
 
 
 @cache

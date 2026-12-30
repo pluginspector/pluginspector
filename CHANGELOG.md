@@ -5,6 +5,13 @@ All notable changes to PluginSpector are listed here. The format follows
 [Semantic Versioning](https://semver.org/). Rule IDs are never reused; a rule that is
 retired keeps its ID and is marked as such in the catalog.
 
+## Unreleased
+
+- **Fixed: the AI review with `--llm-provider bob-cli`.** It could wait until the time limit because
+  `bob` was started with an open standard input, stop at a macOS keychain prompt because
+  `BOB_FORCE_FILE_STORAGE` was not passed on, and lose answers because long lines in Bob's normal
+  output are wrapped. `BOB_API_KEY` now works as well as `BOBSHELL_API_KEY`.
+
 ## 1.4.1
 
 **Please update** if you scan Bob modes or single files. In these cases earlier versions could say SAFE
