@@ -165,7 +165,7 @@ _PROVIDERS = {
     "codex-cli": ("Codex CLI, with your login", "`codex` installed and signed in."),
     "gemini-cli": ("Gemini CLI, with your login", "`gemini` installed and signed in."),
     "copilot-cli": ("Copilot CLI, with your login", "`copilot` installed and signed in."),
-    "bob-cli": ("Bob, with your login", "`bob` installed and signed in."),
+    "bob-cli": ("Bob, with your API key", "`bob` installed, and a Bob API key in BOB_API_KEY."),
 }  # fmt: skip
 
 

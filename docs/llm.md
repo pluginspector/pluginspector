@@ -107,7 +107,7 @@ hash, with token counts and timings.
 | `codex-cli` | `codex exec` | the CLI's own login | the CLI's default |
 | `gemini-cli` | `gemini -p` | the CLI's own login | the CLI's default |
 | `copilot-cli` | `copilot -p` | the CLI's own login | the CLI's default |
-| `bob-cli` | `bob run` | the CLI's own login | the CLI's default |
+| `bob-cli` | `bob run` | `BOB_API_KEY` (or `BOBSHELL_API_KEY`) | the CLI's default |
 
 The `anthropic` provider runs at effort `medium` with replies constrained to the job's JSON
 schema. On the models that support it, it also enables the API's server-side fallback
@@ -115,8 +115,8 @@ schema. On the models that support it, it also enables the API's server-side fal
 fallback model, so a plugin full of attack text is less likely to come back as a refusal.
 
 Agent CLIs run in an empty temporary directory (never the plugin), with an environment
-reduced to `PATH`, the user name, home and temp directories, `LANG` and the provider's
-credential variables. The prompt goes on standard input (`bob-cli`: a `prompt.md` file in that
+reduced to `PATH`, the user name, home and temp directories, `LANG`, the provider's
+credential variables and, for `bob-cli`, `BOB_FORCE_FILE_STORAGE`. The prompt goes on standard input (`bob-cli`: a `prompt.md` file in that
 directory); scanned text never appears on the command line. Tools, MCP servers and settings
 are switched off with the CLI's own flags where it has them.
 
@@ -143,8 +143,8 @@ cd python
 uv run python ../scripts/ai_review_benchmark.py --llm-provider ollama --llm-model gemma3:12b
 ```
 
-So far `ollama` and `claude-cli` have been run end to end with a real model, `claude-cli` before
-the review and check jobs existed. The API providers are tested against their documented request and reply formats, and the other
+So far `ollama`, `bob-cli` and `claude-cli` have been run end to end with a real model,
+`claude-cli` before the review and check jobs existed. The API providers are tested against their documented request and reply formats, and the other
 CLIs follow each CLI's documented flags; none of them has been run live yet. Reports are
 welcome.
 
