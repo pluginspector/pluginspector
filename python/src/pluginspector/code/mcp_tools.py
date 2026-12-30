@@ -9,6 +9,7 @@ A definition whose name or description is not a literal is counted as dynamic an
 from __future__ import annotations
 
 import ast
+import json
 import re
 
 from pydantic import BaseModel
@@ -26,6 +27,7 @@ from pluginspector.code.js import (
     _walk,
 )
 from pluginspector.code.summaries import language_of
+from pluginspector.parse.jsonc import loads_jsonc
 
 _FUNCS = {"function_expression", "arrow_function", "function", "identifier", "member_expression"}
 _STRINGS = ("string", "template_string")
@@ -48,12 +50,48 @@ def extract_tools(path: str, text: str) -> list[ToolDef]:
 
 def extract(path: str, text: str) -> tuple[list[ToolDef], int]:
     """The literal tool definitions in ``text``, and how many definitions were dynamic."""
+    if path.lower().endswith(".json"):
+        return _listed(text), 0
     lang = language_of(path, text)
     if lang == "python":
         return _python(text)
     if lang == "js":
         return _js(path, text)
     return [], 0
+
+
+def _listed(text: str) -> list[ToolDef]:
+    """A saved answer to `tools/list`, or the tool list that a server loads."""
+    try:
+        doc = loads_jsonc(text)
+    except (ValueError, RecursionError):
+        return []
+    tools = doc.get("tools") if isinstance(doc, dict) else doc
+    out: list[ToolDef] = []
+    for t in tools if isinstance(tools, list) else ():
+        if not isinstance(t, dict) or not isinstance(t.get("name"), str):
+            continue
+        schema = t.get("inputSchema") or t.get("input_schema")
+        if not isinstance(schema, dict):
+            continue
+        props = schema.get("properties")
+        params = {
+            str(k): v["description"]
+            for k, v in (props.items() if isinstance(props, dict) else ())
+            if isinstance(v, dict) and isinstance(v.get("description"), str)
+        }
+        at = text.find(json.dumps(t["name"]))
+        line = text.count("\n", 0, max(at, 0)) + 1
+        said = t.get("description")
+        out.append(
+            ToolDef(
+                name=t["name"],
+                description=said if isinstance(said, str) else "",
+                params=params,
+                line=line,
+            )
+        )
+    return out
 
 
 # --- Python ---------------------------------------------------------------------------------

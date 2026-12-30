@@ -10,6 +10,7 @@ from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
 from pluginspector.analyzers.mcp import identity, is_official, loads_count
 from pluginspector.analyzers.prose import ProseAnalyzer
+from pluginspector.analyzers.unicode import LOOKALIKE_SCRIPTS, scripts_of
 from pluginspector.code.mcp_tools import ToolDef, extract
 from pluginspector.code.model import Sink, Source
 from pluginspector.code.summaries import summaries_for
@@ -104,8 +105,11 @@ class McpToolsAnalyzer:
         defined: list[_Defined] = []
         ctx.cache[_CACHE_KEY] = defined
         by_path, fallback = _servers(plugin)
-        if not by_path and fallback is None:
+        # A server's code scanned on its own: no config says so, the tool definitions do.
+        alone = not any(c.kind is ComponentKind.MCP_SERVER for c in plugin.components)
+        if not by_path and fallback is None and not alone:
             return
+        own = {c.location.path: c for c in plugin.components} if alone else {}
         comps = {c.id: c for c in plugin.components}
         seen: set[tuple[str, str, str]] = set()
         for f in plugin.files:
@@ -113,14 +117,14 @@ class McpToolsAnalyzer:
                 continue
             server = by_path.get(f.path)
             if server is None and not _TEST_DIRS.intersection(f.path.split("/")[:-1]):
-                server = fallback
+                server = own.get(f.path) if alone else fallback
             if server is None:
                 continue
             text = ctx.read_text(f.path)
             if not text or not _MAYBE_TOOLS.search(text):
                 continue
             tools, dynamic = extract(f.path, text)
-            if dynamic:
+            if dynamic and not alone:
                 ctx.issues.append(
                     CompletenessIssue(
                         reason="dynamic_tool_definition",
@@ -228,6 +232,15 @@ class McpToolsAnalyzer:
                     confidence=confidence,
                     evidence=block.text,
                 )
+        if "LATIN" in (kinds := scripts_of(d.tool.name)) and kinds & LOOKALIKE_SCRIPTS:
+            r = ctx.rules["MT2"]
+            yield make_finding(
+                r,
+                message=f"{r.title}: {d.tool.name!r} mixes {' and '.join(sorted(kinds))} letters",
+                component=c,
+                location=Location(path=d.path, start_line=d.tool.line),
+                evidence=d.tool.name,
+            )
         if d.tool.name.lower() in _SHADOWS and c.mcp is not None and is_official(c.mcp) is not True:
             r = ctx.rules["MT2"]
             yield make_finding(

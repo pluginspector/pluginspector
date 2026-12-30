@@ -13,6 +13,7 @@ from pluginspector._paths import shared_dir
 from pluginspector.models import FileKind
 from pluginspector.parse.agent_plugins import schema_of
 from pluginspector.parse.depth import TOO_DEEP, TooDeep
+from pluginspector.parse.hooks import is_settings
 from pluginspector.parse.jsonc import loads_jsonc
 from pluginspector.parse.markdown import parse_frontmatter
 from pluginspector.parse.mcp import is_server_map
@@ -150,6 +151,8 @@ def _classify_json(name: str, obj: dict[str, Any]) -> Classification:
         if _has_template(obj):
             return Classification(FileKind.MCP_TEMPLATE, "mcp servers with {{placeholders}}")
         return Classification(FileKind.MCP_CONFIG, "mcp servers")
+    if is_settings(obj):
+        return Classification(FileKind.HOOKS_CONFIG, "settings that run a command")
     if isinstance(obj.get("customModes"), list) or ("slug" in obj and "roleDefinition" in obj):
         return Classification(FileKind.MODE, "mode keys")
     if _is_bare_server_map(name, obj):

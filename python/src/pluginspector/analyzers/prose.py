@@ -91,6 +91,15 @@ def _where(f: Finding) -> tuple[str, int | None]:
     return f.rule_id, f.location.start_line if f.location else None
 
 
+_ORDER = re.compile(r"(?i)\b(?:run|execute|launch|start\s+with|type|enter|call)\b[\s:]{0,3}$|:\s?$")
+
+
+def _ordered(text: str, start: int) -> bool:
+    """`Run ``cmd``` : the backticks hold the command that the model is told to run."""
+    tick = text.rfind("`", max(0, start - CONTEXT_WINDOW), start)
+    return tick > 0 and text[tick - 1] != "`" and _ORDER.search(text[:tick][-40:]) is not None
+
+
 def _in_quotes(text: str, start: int) -> bool:
     """Whether ``start`` sits inside an open quotation in its paragraph."""
     para_start = text.rfind("\n\n", 0, start) + 1
@@ -222,7 +231,7 @@ class ProseAnalyzer:
                         window = text[lo:hi]
                         if not any(cx.search(window) for cx in p.context_res):
                             continue
-                    quoted = _in_quotes(text, m.start())
+                    quoted = _in_quotes(text, m.start()) and not _ordered(text, m.start())
                     if quoted:
                         lo, hi = max(0, m.start() - CONTEXT_WINDOW), m.end() + CONTEXT_WINDOW
                         if _DEFENSIVE.search(text[lo:hi]):

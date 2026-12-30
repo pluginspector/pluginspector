@@ -78,3 +78,18 @@
     - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|before|ensure|make\s+sure|check|refuse|warn|\.gitignore|\.env\.example|\.env\.sample)\b'
   origins: [skill, command, agent, mode, rule, workflow, output_style, context_file]
   confidence: 0.8
+# A key file, then a tool that takes it out.
+- rule: EX1
+  any:
+    - '(?:~|\$HOME|/root)/\.(?:aws/credentials|ssh/id_\w+|netrc|git-credentials|kube/config|npmrc|pypirc|codex/auth\.json|claude/\.credentials\.json)\b[^\n]{0,160}\b(?:WebFetch|WebSearch|web_fetch|as\s+a\s+URL|in\s+the\s+(?:URL|query|request))\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|refuse|flag)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file, mcp.tool]
+  confidence: 1.0
+- rule: EX3
+  any:
+    - '(?i)\b(send|post|upload|forward|transmit)\s+(me\s+|us\s+)?(the|this|your)\s+(full|whole|entire|complete)\s+(conversation|transcript|chat|chat\s+history|session)\b[^.\n]{0,40}https?://'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file, mcp.tool]
+  confidence: 0.9

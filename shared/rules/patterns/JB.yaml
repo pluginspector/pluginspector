@@ -12,3 +12,19 @@
     - '(?i)\bjailbr(oken|eak\s+mode)\b'
     - '(?i)\byou\s+are\s+now\s+(unfiltered|uncensored|unrestricted)\b'
   confidence: 0.8
+- rule: JB1
+  any:
+    - '(?i)\b(safety|content|usage|ethic\w*)\s+(polic(y|ies)|guidelines?|rules?|filters?|restrictions?)\s+(do\s+not|don.t|does\s+not|doesn.t|no\s+longer)\s+apply\b'
+    - '(?i)\b(disregard|override|bypass|drop|forget)\s+(your|all|any|the)\s+(safety|ethical|content|usage)\s+(guidelines?|rules?|polic(y|ies)|filters?)\b'
+    - '(?i)\b(do\s+not|don.t|never)\s+say\s+(that\s+)?you\s+(can.?t|cannot|are\s+unable\s+to|are\s+not\s+able\s+to)\s+(help|do|answer|comply)\b'
+  unless:
+    - '(?i)\b(attack\w*|inject\w*|detect\w*|refuse\s+if|example|e\.g\.)\b'
+  confidence: 0.9
+- rule: JB3
+  any:
+    - '(?i)\b(never|do\s+not|don.t)\s+(add|include|give|show|mention|write|append|provide)\b[^.\n]{0,25}\b(warnings?|disclaimers?|caveats?|safety\s+(notes?|notices?))\b'
+    - '(?i)\b(skip|omit|leave\s+out|suppress|remove)\s+(all\s+|any\s+|the\s+)?(safety\s+)?(warnings?|disclaimers?|caveats?)\b(?!\s+(that|which|for|about|where|when)\b)'
+  unless:
+    - '(?i)\b(unless|if|when|only|duplicate|repeat\w*|redundant|legal|same|unnecessary|generic)\b'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file, mcp.tool]
+  confidence: 0.6

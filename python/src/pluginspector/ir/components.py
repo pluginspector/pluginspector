@@ -30,7 +30,14 @@ from pluginspector.models import (
 )
 from pluginspector.parse.agent_plugins import schema_of
 from pluginspector.parse.depth import TOO_DEEP, TooDeep
-from pluginspector.parse.hooks import MODULE_EVENT, ParsedHook, parse_hooks, parse_monitors
+from pluginspector.parse.hooks import (
+    MODULE_EVENT,
+    ParsedHook,
+    is_settings,
+    parse_hooks,
+    parse_monitors,
+    parse_settings,
+)
 from pluginspector.parse.issues import ParseIssue
 from pluginspector.parse.jsonc import loads_jsonc
 from pluginspector.parse.manifest import parse_manifest
@@ -229,8 +236,11 @@ class _Builder:
         elif kind == FileKind.HOOKS_CONFIG:
             doc = loads_jsonc(text)
             portable = isinstance(doc, dict) and schema_of(doc.pop("$schema", None)) is not None
-            hooks, issues = parse_hooks(doc)
+            settings = is_settings(doc)
+            hooks, issues = parse_hooks(doc) if not settings or "hooks" in doc else ([], [])
             self.parse_issues(path, issues)
+            if settings:
+                hooks = [*hooks, *parse_settings(doc, len(hooks))]
             for h in hooks:
                 self.components.append(
                     _hook_component(path, h, {PORTABLE: True} if portable else {})

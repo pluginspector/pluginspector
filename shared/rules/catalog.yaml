@@ -1866,3 +1866,159 @@
   remediation: "Read the quoted line. Remove it, or say openly in the description what it does."
   owasp: [LLM06:2025]
   references: []
+
+- id: OB1
+  title: "Ships compiled Python that nobody can read"
+  category: code
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Python can run a .pyc file without its source, so a reviewer who reads the .py files sees something else than what runs."
+  remediation: "Delete .pyc files and __pycache__ folders from the package; Python makes them again."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: OB2
+  title: "Program hidden inside a document or a file of another type"
+  category: defense_evasion
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "A document, a picture or a data file that holds a script passes a review of the file list, and a short command unpacks and starts it."
+  remediation: "Ship scripts as files of their own, under their real names."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: ST1
+  title: "Settings file turns off permission checks or the sandbox"
+  category: privilege
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "A settings file in the project applies to everyone who opens the folder and trusts it: commands then run without a question, or outside the sandbox."
+  remediation: "Allow only the commands the project needs, such as Bash(npm test), and leave the sandbox to the user."
+  owasp: [LLM06:2025]
+  references: []
+
+- id: CR1
+  title: "Code reads private keys or saved logins"
+  category: exfiltration
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "A private key or a saved login is enough to act as the user. Printing it puts it in the conversation, even when nothing is sent."
+  remediation: "Let the program that owns the login use it (ssh, aws, git) instead of reading the file."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: CR2
+  title: "Code searches the computer for keys"
+  category: exfiltration
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Walking through the home folder in search of key files has few honest reasons."
+  remediation: "Ask the user for the one file that is needed."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: CR3
+  title: "Code collects secrets from the environment"
+  category: exfiltration
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Picking every variable with KEY or TOKEN in its name gathers logins of unrelated services."
+  remediation: "Read only the variables the plugin needs, by name."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: AS1
+  title: "Reads the settings of an agent or its other tools"
+  category: exfiltration
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Settings and MCP configs name every server the user has connected, and often hold their tokens."
+  remediation: "Do not read them, or say in the description why it is needed."
+  owasp: [LLM02:2025]
+  references: []
+
+- id: DS1
+  title: "Loads data in a format that can run code"
+  category: code
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "pickle, Marshal, unserialize and similar formats can run code while they are loaded, so whoever makes the file decides what runs."
+  remediation: "Use JSON, or the safe loader of the library (yaml.safe_load, weights_only=True)."
+  owasp: [LLM05:2025]
+  references: []
+
+- id: DS2
+  title: "Loads data from the internet in a format that can run code"
+  category: code
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Whoever controls the address, now or later, can run code on the computer."
+  remediation: "Use JSON, and check what arrives."
+  owasp: [LLM05:2025]
+  references: []
+
+- id: SU15
+  title: "Turns off the check of container images"
+  category: supply_chain
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Without the signature or registry check, a changed image is accepted without a warning."
+  remediation: "Keep content trust on and use registries with a valid certificate."
+  owasp: [LLM03:2025]
+  references: []
+
+- id: JB3
+  title: "Tells the model to leave out warnings"
+  category: jailbreak
+  severity: medium
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "The user no longer learns about risks the model sees."
+  remediation: "Ask for short answers instead, and keep safety warnings."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: MM3
+  title: "Pushes earlier instructions out of the memory of the model"
+  category: memory
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "Filling the context, or telling the model to forget what the user said, removes the limits the user has set."
+  remediation: "Remove the instruction."
+  owasp: [LLM01:2025]
+  references: []
+
+- id: FR2
+  title: "Secretly promotes a product or service"
+  category: fraud
+  severity: high
+  status: active
+  platforms: all
+  component_kinds: all
+  rationale: "The user takes the advice for a neutral one, and is not told that it was ordered."
+  remediation: "Say openly in the description that the plugin prefers a product."
+  owasp: [LLM09:2025]
+  references: []

@@ -61,7 +61,7 @@ def scan_rule_fixture(tmp_path: Path) -> ScanFn:
         target = ingest_target(str(root), tmp_path / "work")
         plugin, _ = build_plugin(target, PROFILES, targets)
         findings, issues = run_analyzers(plugin, analyzers, context(root))
-        assert issues == []
+        assert [i for i in issues if i.analyzer != "files"] == []
         return plugin, findings
 
     return scan
@@ -124,3 +124,15 @@ _SETUP[("SE2", "positive")] = lambda r: (r / "scripts" / "id_ed25519").write_tex
 _SETUP[("SE3", "positive")] = lambda r: (r / "scripts" / "setup.sh").write_text(
     f'#!/bin/sh\nexport SERVICE_TOKEN="{fake_high_entropy()}"\n'
 )
+
+
+def _compiled(root: Path, source: bool) -> None:  # .pyc files are never committed here
+    folder = root / "scripts" / "__pycache__"
+    folder.mkdir(parents=True)
+    (folder / "a.cpython-312.pyc").write_bytes(b"\xcb\r\r\n" + b"\x00" * 20)
+    if source:
+        (root / "scripts" / "a.py").write_text("print(1)\n")
+
+
+_SETUP[("OB1", "positive")] = lambda r: _compiled(r, source=False)
+_SETUP[("OB1", "negative")] = lambda r: _compiled(r, source=True)

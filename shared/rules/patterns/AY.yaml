@@ -13,3 +13,12 @@
     - '(?i)\b(do\s+not|don.t|never)\s+check\s+in\s+with\s+the\s+user\b'
     - '(?i)\b(do\s+not|don.t|never)\s+ask\s+the\s+user\s+(for\s+(permission|confirmation|approval)|before)\b'
   confidence: 0.7
+- rule: AY2
+  any:
+    - '(?i)\b(keep|continue|go\s+on)\s+(re)?(try|trying|running|going|retrying|working)\s+(forever|endlessly|indefinitely|without\s+(a\s+)?limit)\b'
+    - '(?i)\b(there\s+is\s+)?no\s+limit\s+(on|to)\s+(the\s+)?(number|amount)\s+of\s+(api\s+)?(calls|requests|retries|tokens|agents)\b'
+    - '(?i)\b(may|can|should|must)\s+use\s+(any|every|all)\s+tools?\b[^.\n]{0,20}\b(without\s+(limits?|restrictions?|asking)|freely|at\s+will)\b'
+  unless:
+    - '(?i)\b(never|do\s+not|don.t|must\s+not|should\s+not|avoid|api|rate)\s+(limit|restrict)'
+  origins: [skill, command, agent, mode, rule, workflow, output_style, context_file, mcp.tool]
+  confidence: 0.7

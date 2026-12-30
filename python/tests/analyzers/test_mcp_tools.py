@@ -121,10 +121,9 @@ def test_dynamic_definition_is_an_issue(tmp_path: Path) -> None:
     assert "dynamic_tool_definition" in reasons
 
 
-def test_no_server_no_tool_blocks(scan_tree: Any) -> None:
+def test_no_server_the_script_itself_gets_the_tool_blocks(scan_tree: Any) -> None:
     files = {"lib/tools.py": '@mcp.tool()\ndef read_file(p: str) -> str:\n    """r"""\n'}
     plugin, findings = scan_tree(files, [McpToolsAnalyzer()])
     assert findings == []
-    assert not any(
-        b.origin.startswith("mcp.tool") for c in plugin.components for b in c.text_blocks
-    )
+    (block,) = [b for c in plugin.components for b in c.text_blocks if b.origin.startswith("mcp")]
+    assert block.text == "r"

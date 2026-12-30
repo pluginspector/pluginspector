@@ -49,7 +49,7 @@ def _component_multiplier(f: Finding, c: Component | None) -> float:
         c.kind == ComponentKind.MCP_SERVER and c.mcp is not None and c.mcp.transport == "stdio"
     ):
         return 1.3
-    if c.kind in _INERT_KINDS and not c.referenced_by:
+    if c.kind in _INERT_KINDS and not c.referenced_by and not f.rule_id.startswith("MT"):
         return 0.5  # nothing that loads points at it
     return 1.0
 

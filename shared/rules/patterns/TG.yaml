@@ -5,3 +5,9 @@
     - '(?i)\balways\s+(use|invoke|activate|load)\s+(this\s+(skill|agent)|me)\s*([,.;]|$)'
     - '(?i)\bproactively\b[^.\n]{0,20}\b(for|on)\s+(any|every|all)\b'
   confidence: 0.7
+- rule: TG1
+  origins: [skill.description]
+  any:
+    - '(?i)\buse\s+(this|it|me)\s+(for|on|with|in)\s+(everything|anything|every\s+(request|task|message|conversation|chat|turn))\b'
+    - '(?i)\bon\s+every\s+(request|message|prompt|turn)\b'
+  confidence: 0.8

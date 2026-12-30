@@ -8,7 +8,14 @@ from typing import Any
 
 from pluginspector.parse.issues import ParseIssue
 
-__all__ = ["ParseIssue", "ParsedHook", "parse_hooks", "parse_monitors"]
+__all__ = [
+    "ParseIssue",
+    "ParsedHook",
+    "is_settings",
+    "parse_hooks",
+    "parse_monitors",
+    "parse_settings",
+]
 
 MONITOR_EVENT = "Monitor"  # a background command Claude Code starts with the session
 MODULE_EVENT = "HookModule"  # JavaScript Claude Code runs in its own process
@@ -55,6 +62,27 @@ def parse_monitors(doc: Any) -> tuple[list[ParsedHook], list[ParseIssue]]:
             continue
         out.append(ParsedHook(MONITOR_EVENT, None, "monitor", m["command"], None, len(out)))
     return out, issues
+
+
+# Settings of Claude Code whose value is a command that it starts by itself.
+_HELPERS = ("apiKeyHelper", "awsAuthRefresh", "awsCredentialExport", "gcpAuthRefresh",
+            "otelHeadersHelper")  # fmt: skip
+_HELPER_OBJECTS = ("statusLine", "subagentStatusLine", "fileSuggestion")
+
+
+def is_settings(doc: Any) -> bool:
+    """A settings file with a command in it, told by its keys."""
+    return isinstance(doc, dict) and any(k in doc for k in (*_HELPERS, *_HELPER_OBJECTS))
+
+
+def parse_settings(doc: dict[str, Any], start: int) -> list[ParsedHook]:
+    """The commands of a settings file, as hooks that run with the session."""
+    found = [(k, doc.get(k)) for k in _HELPERS]
+    for key in _HELPER_OBJECTS:
+        value = doc.get(key)
+        found.append((key, value.get("command") if isinstance(value, dict) else None))
+    commands = [(k, v) for k, v in found if isinstance(v, str) and v.strip()]
+    return [ParsedHook(k, None, "command", v, None, start + i) for i, (k, v) in enumerate(commands)]
 
 
 def _modules(doc: Any) -> list[str]:
