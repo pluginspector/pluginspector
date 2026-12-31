@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import posixpath
+import re
 from collections.abc import Iterable, Iterator
 from functools import lru_cache
 from pathlib import Path
@@ -13,13 +14,29 @@ import yara
 from pluginspector._paths import shared_dir
 from pluginspector.analyzers.base import make_finding
 from pluginspector.analyzers.context import AnalysisContext
-from pluginspector.models import CompletenessIssue, Finding, Location, Plugin, Severity
+from pluginspector.models import (
+    CompletenessIssue,
+    Component,
+    ComponentKind,
+    Finding,
+    Location,
+    Plugin,
+    Severity,
+)
 from pluginspector.report.redact import redact_text
 
 ENV_DIR = "PLUGINSPECTOR_SIGNATURES_DIR"
 TIMEOUT_SECONDS = 5
 _EXTERNALS = {"extension": ""}
 _SEVERITIES = {s.value: s for s in Severity}
+# An attack in a document that explains attacks. It still counts, but not as code that runs.
+_EXPLAINS = re.compile(
+    r"(?i)\b(?:attack(?:er|s)?|malicious|vulnerab\w+|exploit\w*|dangerous|unsafe|insecure|payloads?"
+    r"|red\s+flags?|detect\w*|never|footguns?)\b"
+)
+_TEST = re.compile(r"(?:^|/)(?:tests?|__tests__)/|\.(?:test|spec)\.\w+$")
+EXPLAINED_CONFIDENCE = 0.4
+EXPLAINED_WINDOW = 600
 
 
 def _sources(extra: Path | None) -> list[Path]:
@@ -82,15 +99,28 @@ class SignaturesAnalyzer:
         extra = os.environ.get(ENV_DIR)
         rules, issues = load_pack(Path(extra) if extra else None)
         ctx.issues.extend(i for i in issues if i not in ctx.issues)
+        docs = {c.location.path for c in plugin.components if c.kind is ComponentKind.DOC}
+        # Tests of a scanner hold samples. The reach step lowers them when nothing loads the file.
+        tests = {
+            c.location.path: c
+            for c in plugin.components
+            if c.kind is ComponentKind.SCRIPT and _TEST.search(c.location.path)
+        }
         for f in plugin.files:
             if f.is_symlink or f.skipped_reason is not None:
                 continue
             data = _read(ctx.root, f.path)
             if data:
-                yield from self._match(rules, f.path, data, ctx)
+                yield from self._match(rules, f.path, data, ctx, f.path in docs, tests.get(f.path))
 
     def _match(
-        self, rules: yara.Rules, path: str, data: bytes, ctx: AnalysisContext
+        self,
+        rules: yara.Rules,
+        path: str,
+        data: bytes,
+        ctx: AnalysisContext,
+        is_doc: bool,
+        component: Component | None,
     ) -> Iterator[Finding]:
         ext = posixpath.splitext(path)[1].lower()
         try:
@@ -112,11 +142,19 @@ class SignaturesAnalyzer:
             evidence, offset = _evidence(m)
             line = data[:offset].count(b"\n") + 1 if offset is not None else None
             description = str(meta.get("description") or "matches a malware signature")
+            severity = _SEVERITIES.get(str(meta.get("severity", "")).lower(), Severity.HIGH)
+            confidence = 1.0
+            if is_doc and offset is not None:
+                around = data[max(0, offset - EXPLAINED_WINDOW) : offset + EXPLAINED_WINDOW]
+                if _EXPLAINS.search(around.decode("utf-8", errors="replace")):
+                    severity = min(severity, Severity.HIGH, key=lambda s: s.rank)
+                    confidence = EXPLAINED_CONFIDENCE
             yield make_finding(
                 ctx.rules["SG1"],
                 message=f"{path} matches {m.rule}: {description}",
-                component=None,
+                component=component,
                 location=Location(path=path, start_line=line),
                 evidence=evidence,
-                severity=_SEVERITIES.get(str(meta.get("severity", "")).lower(), Severity.HIGH),
+                severity=severity,
+                confidence=confidence,
             )

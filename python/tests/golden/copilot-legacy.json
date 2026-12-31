@@ -103,6 +103,7 @@
           "title": "Subagent has all / wildcard tools"
         }
       ],
+      "followed_links": [],
       "llm": null,
       "llm_usage": null,
       "not_checked": [],

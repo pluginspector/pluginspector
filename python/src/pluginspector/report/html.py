@@ -26,6 +26,7 @@ from pluginspector.report.explain import (
     abilities,
     advice,
     by_risk,
+    followed,
     found,
     headline,
     limits,
@@ -283,6 +284,8 @@ def _plugin(n: int, pr: PluginReport) -> str:
     out += ["<h3>What it can do</h3>", _card(pr)]
     if pr.dependencies is not None:
         out.append(f"<p>Dependencies: {_e(dependencies_line(pr.dependencies))}</p>")
+    if links := followed(pr):
+        out.append("<h3>Links it tells the agent to use, scanned too</h3>" + _items(links))
     out.append("<h3>What this scan did not check</h3>" + _items(limits(pr)) + f"<p>{LIMITS}</p>")
     out.append(_llm(pr))
     main, minor = split(pr)

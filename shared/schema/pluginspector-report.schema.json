@@ -764,6 +764,84 @@
       "title": "Finding",
       "type": "object"
     },
+    "FollowedLink": {
+      "description": "A file or repository the plugin links to, scanned too (``--follow-links``).",
+      "properties": {
+        "address": {
+          "title": "Address",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "repository"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "linked_from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Linked From"
+        },
+        "problems": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Problems",
+          "type": "array"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Score"
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Verdict"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "address",
+        "kind"
+      ],
+      "title": "FollowedLink",
+      "type": "object"
+    },
     "HookSpec": {
       "properties": {
         "command": {
@@ -1300,7 +1378,8 @@
             "package",
             "program",
             "server",
-            "address"
+            "address",
+            "link"
           ],
           "title": "Kind",
           "type": "string"
@@ -1462,6 +1541,14 @@
             "$ref": "#/$defs/Finding"
           },
           "title": "Findings",
+          "type": "array"
+        },
+        "followed_links": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/FollowedLink"
+          },
+          "title": "Followed Links",
           "type": "array"
         },
         "llm": {

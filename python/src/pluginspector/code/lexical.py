@@ -80,7 +80,7 @@ _SPECS: dict[str, _Spec] = {
         fetch=r"\b(?:curl|wget|bitsadmin|certutil\b.*-urlcache|ftp|tftp)\b",
         read=r"\b(?:type|more|copy|xcopy)\b",
         env=r"%(\w+)%",
-        runs=r"^\s*@?(?:call|start)\s|\b(?:powershell|pwsh|mshta|rundll32|regsvr32|wscript"
+        runs=r"^\s*@?(?:call\s+(?!:)|start\s)|\b(?:powershell|pwsh|mshta|rundll32|regsvr32|wscript"
         r"|cscript)\b",
         write=r">>?|\b(?:copy|move|xcopy)\b",
         decode=r"certutil\b.*-decode",

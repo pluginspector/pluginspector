@@ -12,6 +12,7 @@ from functools import cache
 
 from pluginspector.analyzers.files import COMPILED, PACKED
 from pluginspector.analyzers.manifest import MISSING_FILES, UNKNOWN_FORMAT
+from pluginspector.follow import LINK_NOT_FOLLOWED
 from pluginspector.models import CapabilityCard, Finding, PluginReport, Report, Severity, Verdict
 from pluginspector.rules.registry import Rule, load_rules
 
@@ -50,6 +51,7 @@ _LIMITS = (
     ("program", "programs it needs"),
     ("server", "remote servers"),
     ("address", "unknown address in"),
+    ("link", "links it follows"),
 )
 LIMITS = (
     "A scan reads files and runs nothing. Finding nothing in them is not a certificate of safety."
@@ -63,6 +65,21 @@ def limits(pr: PluginReport) -> list[tuple[str, list[str]]]:
         for kind, label in _LIMITS
         if (names := [n.name for n in pr.not_checked if n.kind == kind])
     ]
+
+
+def followed(pr: PluginReport) -> list[tuple[str, list[str]]]:
+    """What the scanned links lead to, the worst first: (verdict, addresses)."""
+    rows: list[tuple[str, list[str]]] = []
+    for verdict in (Verdict.DO_NOT_INSTALL, Verdict.CAUTION, Verdict.SAFE, None):
+        items = []
+        for x in pr.followed_links:
+            if x.verdict is not verdict:
+                continue
+            why = f": {short_title(x.problems[0])}" if x.problems else ""
+            items.append(f"{x.address}{why}")
+        if items:
+            rows.append((verdict.value if verdict else "could not be opened", items))
+    return rows
 
 
 @cache
@@ -175,6 +192,8 @@ def _unread(pr: PluginReport) -> str:
         return "Its files were not fetched"
     if UNKNOWN_FORMAT in reasons:
         return "It uses a newer plugin format than this version of PluginSpector knows"
+    if LINK_NOT_FOLLOWED in reasons:
+        return "It links to something that could not be opened"
     if MISSING_FILES in reasons:
         return "It names files that are not here"
     if COMPILED in reasons:

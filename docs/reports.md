@@ -120,6 +120,10 @@ the scan is still complete.
 | `program` | Software that has to be on your computer already, such as a language server. |
 | `server` | A remote server. What happens to your data there cannot be seen from here. |
 | `address` | Code that uses the network, but the address is not written in it. |
+| `link` | A file or repository that it tells the agent to use. Add `--follow-links` to scan it too. |
+
+With `--follow-links`, `followed_links` lists each one that was fetched: its `address`, the `file` and
+`line` with the link, and its own `verdict`, or an `error` when it could not be opened.
 
 SAFE means that no known problem was found in the files. It is not a certificate.
 

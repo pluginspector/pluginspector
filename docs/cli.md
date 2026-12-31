@@ -44,6 +44,7 @@ whose `mcp.json` launches its packages and remotes, so the MCP rules judge it.
 | `--exclude GLOB` | Skip matching paths. Repeatable. |
 | `--jobs N` | Scan the plugins of a `--recursive` folder or a marketplace in N worker processes (1–32, default 1). The report is the same as with `--jobs 1`. The LLM review needs `--jobs 1`. |
 | `--follow-sources` | Clone the remote repositories a marketplace lists (and, with `--online`, download its npm sources). Off by default: remote sources are listed and checked for pinning, not fetched. |
+| `--follow-links` | Fetch the files and repositories that the plugin tells the agent to use, and scan them too (rule LK1). Only `https` to GitHub, GitLab and Bitbucket; at most 10 links, and one more step deep for files. A repository without plugins, skills or MCP settings is an ordinary software project: it is named, not judged. A repository with more than 2,000 files or 20 MiB is not scanned, and the report says so. Of a whole repository only a DO NOT INSTALL counts against the plugin as a serious problem, because it may use another part. Without the option these links are only named, under "Not checked". |
 | `--online` | Look the plugin's pinned dependencies up in [OSV.dev](https://osv.dev) for known vulnerabilities (rule SU1), and ask npm and PyPI whether the packages the plugin depends on, or tells the model to install, exist and when they were first published (rule SU14). Sends package names and versions only; answers are cached for 24 hours. Without it, dependencies are listed in the report but not checked. |
 | `--osv-db PATH` | Use an offline OSV snapshot instead of OSV.dev: a folder with `npm/all.zip` and `PyPI/all.zip` as published at `https://osv-vulnerabilities.storage.googleapis.com/<ecosystem>/all.zip` (or those zips extracted to `<ecosystem>/*.json`). Default: `PLUGINSPECTOR_OSV_DB_PATH`. |
 | `--inspect-dependencies` | Download the plugin's pinned npm and PyPI dependencies (lockfile versions first, at most 200), check each against the registry's digest, and analyze their code with the code, secrets and signature rules (rule SU8). Implies `--online`. The archives are unpacked and analyzed in a separate process that cannot open network connections or start programs: an audit hook in every case, plus a network namespace on Linux (when the kernel allows one) or `sandbox-exec` on macOS. When only the audit hook was available the report says so (`isolation_reduced`). Nothing is installed or run. |
@@ -92,8 +93,8 @@ fail-on: high
 online: true
 ```
 
-The settings are `platform`, `fail-on`, `fail-on-incomplete`, `details`, `online`, `osv-db` and
-`inspect-dependencies`. Good to know:
+The settings are `platform`, `fail-on`, `fail-on-incomplete`, `details`, `online`, `osv-db`,
+`inspect-dependencies` and `follow-links`. Good to know:
 
 - A scan that uses them says so on stderr: `Using your settings: --platform claude,bob …`.
 - A value you type wins. To scan once without them: `pluginspector --no-settings ./my-plugin`.

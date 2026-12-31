@@ -11,7 +11,7 @@ import tempfile
 from collections import Counter
 from collections.abc import Callable, Collection
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal
@@ -39,13 +39,16 @@ from pluginspector.code.summaries import summaries_for
 from pluginspector.deps.age import PackageAges, told_to_install
 from pluginspector.deps.collect import collect
 from pluginspector.deps.osv import OfflineOsv, OnlineOsv, OsvSource
-from pluginspector.ingest.errors import IngestError
+from pluginspector.follow import follow
+from pluginspector.ingest.errors import IngestError, NoPluginFound
 from pluginspector.ingest.git import Runner, clone
 from pluginspector.ingest.isolate import limits_payload, run_worker
 from pluginspector.ingest.limits import IngestLimits
+from pluginspector.ingest.links import fetch_link
 from pluginspector.ingest.local import walk_tree
 from pluginspector.ingest.packages import PackageRef, download_package, fetch_package
 from pluginspector.ingest.registry import load_servers, server_to_tree
+from pluginspector.ingest.shared import with_shared_files
 from pluginspector.ingest.target import IngestedTarget, ingest_target, list_children
 from pluginspector.ir.build import build_plugin
 from pluginspector.ir.marketplace import (
@@ -65,6 +68,7 @@ from pluginspector.models import (
     Dependency,
     DependencyReport,
     Finding,
+    FollowedLink,
     LlmReport,
     MarketplaceEntry,
     Platform,
@@ -74,6 +78,7 @@ from pluginspector.models import (
     Report,
 )
 from pluginspector.parse.jsonc import loads_jsonc
+from pluginspector.reach.links import Link, told_links
 from pluginspector.reach.profiles import ENTRY_STANDS_FOR, Profile, load_profiles
 from pluginspector.report.build import build_report
 from pluginspector.report.redact import redact
@@ -110,6 +115,9 @@ class ScanOptions:
     exclude: tuple[str, ...] = ()
     limits: IngestLimits = field(default_factory=IngestLimits)
     follow_sources: bool = False
+    # Fetch and scan what the plugin tells the agent to use (never what a linked file links to
+    # beyond MAX_DEPTH steps).
+    follow_links: bool = False
     online: bool = False
     osv_db: Path | None = None
     inspect_dependencies: bool = False
@@ -131,6 +139,7 @@ class WorkItem:
     entry: MarketplaceEntry | None
     label: str
     marketplace_file: str | None = None
+    repo: Path | None = None  # the folder that holds this plugin and the ones beside it
 
 
 def cache_dir() -> Path:
@@ -360,6 +369,16 @@ class _Scanner:
         findings = apply_reach(findings, plugin, self.rules)
         issues = [not_fetched] if not_fetched else []
         issues += [*target.issues, *build_issues, *analyzer_issues, *ctx.issues, *osv_issues]
+        links = told_links(plugin, ctx.read_text)
+        followed: list[FollowedLink] = []
+        behind: list[str] = []
+        if self.options.follow_links and links:
+            result = follow(links, self.linked_report, self.rules)
+            followed, behind = result.links, result.not_opened
+            findings += result.findings
+            issues += result.issues
+        # Also the ones that failed: the report says so by itself.
+        opened = {x.address for x in followed} | {x.split(" (", 1)[0] for x in behind}
         regular = [
             f for f in plugin.files if not f.is_symlink and f.skipped_reason != "special_file"
         ]
@@ -376,12 +395,39 @@ class _Scanner:
             risk_assessment=risk,
             capability_card=card,
             analysis_completeness=done,
-            not_checked=not_checked(plugin, code),
+            not_checked=not_checked(
+                plugin, code, [*(x.address for x, _ in links if x.address not in opened), *behind]
+            ),
+            followed_links=followed,
             dependencies=dependency_report,
         )
         if self.llm is not None:
             self.review(report, ctx, components)
         return report
+
+    def linked_report(self, link: Link) -> tuple[list[PluginReport], list[Link]]:
+        """Fetch and scan one link: its reports, and the links in them."""
+        child = _Scanner(
+            replace(self.options, follow_links=False, follow_sources=False, llm=None, jobs=1),
+            self.runner,
+        )
+        with tempfile.TemporaryDirectory(prefix="pluginspector-link-") as tmp:
+            root, provenance = fetch_link(link, Path(tmp), self.options.limits, self.runner)
+            listed = child.marketplace(root, Path(tmp)) if link.kind == "repository" else None
+            if listed is not None and listed[0]:
+                reports = listed[0]
+            else:
+                try:
+                    reports = [child.plugin_report(child.subtree(root, provenance), None)]
+                except NoPluginFound:  # a data or settings file: the agent reads it as text
+                    if link.kind != "file":
+                        raise
+                    (only,) = root.iterdir()
+                    only.rename(root / "SKILL.md")
+                    reports = [child.plugin_report(child.subtree(root, provenance), None)]
+            read = _reader(root, self.options.limits.max_file_bytes)
+            inner = [x for r in reports for x, _ in told_links(r.plugin, read)]
+        return reports, inner
 
     def review(
         self, report: PluginReport, ctx: AnalysisContext, components: dict[str, Component]
@@ -497,7 +543,7 @@ class _Scanner:
                     kind="marketplace",
                     fetched_at=datetime.now(UTC),
                 )
-                slots.append(WorkItem(path, prov, entry, entry.name, rel))
+                slots.append(WorkItem(path, prov, entry, entry.name, rel, root))
         return self.run_items(slots)
 
     def catalogs(self, root: Path) -> list[tuple[str, Marketplace | str]]:
@@ -530,12 +576,16 @@ class _Scanner:
         return list(out.items())
 
     def scan_item(self, item: WorkItem) -> PluginReport:
-        return self.plugin_report(
-            self.subtree(item.root, item.provenance),
-            self.options.platforms,
-            item.entry,
-            item.marketplace_file,
-        )
+        with tempfile.TemporaryDirectory(prefix="pluginspector-shared-") as tmp:
+            root = item.root
+            if item.repo is not None:
+                root = with_shared_files(root, item.repo, Path(tmp), self.options.limits)
+            return self.plugin_report(
+                self.subtree(root, item.provenance),
+                self.options.platforms,
+                item.entry,
+                item.marketplace_file,
+            )
 
     def run_items(
         self, slots: list[PluginReport | WorkItem | str]
@@ -711,7 +761,7 @@ def _scan(spec: str, options: ScanOptions, scanner: _Scanner, runner: Runner) ->
                     errors.append(f"max plugins reached ({options.max_plugins})")
                     break
                 prov = target.provenance.model_copy(update={"source": f"{spec}/{child.name}"})
-                slots.append(WorkItem(child, prov, None, child.name))
+                slots.append(WorkItem(child, prov, None, child.name, repo=target.root))
             reports, run_errors = scanner.run_items(slots)
             errors = run_errors + errors
         else:

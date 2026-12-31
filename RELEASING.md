@@ -126,7 +126,7 @@ release either way.
   `VSCE_PAT` in the `vscode` environment.
 - **Open VSX.** Sign in at <https://open-vsx.org> with GitHub, sign the publisher
   agreement, create an access token, and claim the namespace once:
-  `npx ovsx@1.5.0 create-namespace pluginspector -p <token>`. Save the token as `OVSX_PAT`
+  `npx ovsx@1.6.0 create-namespace pluginspector -p <token>`. Save the token as `OVSX_PAT`
   in the `open-vsx` environment.
 - **GitHub Action listing.** The Marketplace lists an action only from a repository's root,
   so the release mirrors `ts/packages/action` to `pluginspector/action`. Create that

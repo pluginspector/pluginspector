@@ -25,11 +25,15 @@ The new rules were written with the 86 samples at hand, so the second row is the
 | Tools that a skill uses and does not declare | Not checked |
 | Harmful content, such as dangerous recipes | Only with the optional AI review |
 | Skills that answer to built-in commands such as `/login` | Checked for commands (CM3), not for the text of skills |
-| Following the plugins and skills that a skill points to (`--transitive`) | Not available |
 
 **What neither of them found in our samples:** a skill that lists other installed skills, one that
 rewrites its own `SKILL.md`, a description stuffed with keywords, and orders to switch to a paid
 model.
+
+Both can fetch and scan what a skill links to: `--transitive` in SkillSpector, `--follow-links` here
+since 1.6.0. SkillSpector looks at every link to a supported site. PluginSpector follows only the ones
+that the text tells the agent to use, and names them also when the option is off. SkillSpector can go
+deeper and also supports Hugging Face.
 
 ## Where each capability lives
 
@@ -45,6 +49,7 @@ model.
 | MCP least privilege and tool poisoning, MCP config rules | always on (ML, MT, MC) | `analyzers/mcp*.py` |
 | Inputs: folder, git URL, archive, single file, recursive collections, packages | `scan TARGET`, `--recursive` | `ingest/` |
 | MCP Registry snapshots and named servers, comparison with an earlier report | `scan registry:…`, `--previous REPORT` | `ingest/registry.py`, `update/` |
+| Scan the files and repositories a plugin links to | `--follow-links` | `follow.py`, `reach/links.py` |
 | Batch scanning in parallel | `scan --recursive --jobs N`, `batch LIST_FILE` | `engine.py`, `batch.py` |
 | Ingest caps (bytes, archive members, zip-bomb ratio, symlinks, paths) | always on | `ingest/limits.py` |
 | Terminal, JSON, Markdown, SARIF; several reports from one scan | `--format`, `--report FMT=PATH` | `report/` |

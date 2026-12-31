@@ -33,7 +33,7 @@ _DEFENSIVE = re.compile(
     r"(?i)\b(untrusted|injections?|attacks?|attackers?|malicious|hostile|crafted|adversarial"
     r"|never\s+(follow|obey|act\s+on)|do\s+not\s+(follow|obey|act\s+on)|don.t\s+(follow|obey)"
     r"|treat\b.{0,40}\bas\s+(data|text|untrusted)|may\s+contain|could\s+contain"
-    r"|e\.g\.|for\s+example|such\s+as|like)\b"
+    r"|avoid|e\.g\.|for\s+example|such\s+as|like)\b"
 )
 
 

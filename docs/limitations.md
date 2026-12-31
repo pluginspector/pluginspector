@@ -48,6 +48,12 @@ It reads a plugin the way a careful reviewer would, without running anything:
   pinned npm and PyPI dependencies and analyzes their code; container images and git
   dependencies are never fetched. Unpinned launches are flagged so you know where trust
   is being extended.
+- **Links are named, not opened.** A skill can say "read this file on GitHub". The report names such
+  files and repositories; `--follow-links` fetches and scans them. Only links on GitHub, GitLab and
+  Bitbucket are recognized. A linked repository without plugins, skills or MCP settings is an ordinary
+  software project: it is named and not judged, even when the skill says to run something from it.
+- **Security skills look like attacks.** A skill that teaches how to find injections is full of them.
+  Quoted and explained examples count less, but a skill with many can still be rated DO NOT INSTALL.
 - **Known vulnerabilities need a source.** Without `--online` or `--osv-db`, dependencies
   are listed in the report but not checked against OSV, and the report says so. Only
   exact versions (from a lockfile or a pinned launch) can be checked.
@@ -93,8 +99,8 @@ Scanning a hostile plugin must not hurt the machine doing the scan:
   The only external programs are `git`, to clone a URL target, run with hooks and
   credential prompts disabled, and PluginSpector's own inspect worker.
 - A scan opens no network connection unless you ask: `--online` (OSV.dev, npm, PyPI, the
-  MCP Registry), `--inspect-dependencies`, a git URL target or `--follow-sources`. Online
-  requests go over HTTPS to a fixed list of hosts and send package names and versions
+  MCP Registry), `--inspect-dependencies`, a git URL target, `--follow-sources` or
+  `--follow-links` (GitHub, GitLab and Bitbucket). Online requests go over HTTPS to a fixed list of hosts and send package names and versions
   only.
 - `--inspect-dependencies` unpacks dependency archives in a separate worker process that
   cannot open sockets or start programs (an audit hook in Python). On Linux it also gets

@@ -50,6 +50,7 @@ _SECRET_STORES = {
     "op": {"read"},
     "kwallet-query": {"-r"},
 }
+_COMMENT_LINE = re.compile(r"(?m)^[ \t]*#.*$")
 # Programs that print a login for one service. Sent to that service it is ordinary use, so it
 # counts only in code that names another host.
 _LOGINS = {
@@ -60,7 +61,10 @@ _LOGINS = {
         r"\bconfigure (?:get|export-credentials)\b|\bsts get-session-token\b",
         ("amazonaws.com", "aws.amazon.com"),
     ),
-    "az": (r"\baccount get-access-token\b", ("azure.com", "windows.net", "microsoft.com")),
+    "az": (
+        r"\baccount get-access-token\b",
+        ("azure.com", "windows.net", "microsoft.com", "azureml.ms"),
+    ),
     "ibmcloud": (r"\biam oauth-tokens\b", ("cloud.ibm.com",)),
     "kubectl": (r"\bconfig view\b.*--raw|\bcreate token\b", ()),
     "git": (r"\bcredential fill\b", ()),
@@ -351,7 +355,7 @@ MAX_NESTING = 4  # sh -c "sh -c '…'" levels summarized
 class _Walker:
     def __init__(self, path: str, text: str, nesting: int = 0, hosts: tuple[str, ...] = ()) -> None:
         self.nesting = nesting
-        self.known_hosts = {*hosts, *hosts_in(text)}
+        self.known_hosts = {*hosts, *hosts_in(_COMMENT_LINE.sub("", text))}
         self.lines = text.splitlines()
         self.s = CodeSummary(language="shell", path=path)
         self.taint: dict[str, set[Source]] = {}
@@ -497,7 +501,8 @@ class _Walker:
                 continue
             raw = _text(r)
             if "/dev/tcp/" in raw or "/dev/udp/" in raw:
-                self.finding("CA7", r.start_point[0] + 1)
+                if not self._port_check(r, raw, cmd):
+                    self.finding("CA7", r.start_point[0] + 1)
                 self.sink(Sink.NETWORK, data, r.start_point[0] + 1, "/dev/tcp")
             op = raw.lstrip("0123456789")
             interactive = cmd is not None and cmd.name in _SHELLS and "-i" in cmd.flags()
@@ -508,6 +513,20 @@ class _Walker:
             dest = r.child_by_field_name("destination")
             if dest is not None:
                 self.write(dest, data, cmd.name if cmd else "redirect")
+
+    def _port_check(self, redirect: Node, raw: str, cmd: _Cmd | None) -> bool:
+        """`exec 3<>/dev/tcp/$host/$port` or `: >/dev/tcp/…`: opens a connection and no more."""
+        if cmd is not None and (cmd.name not in ("exec", ":", "true") or cmd.words):
+            return False
+        opened = re.match(r"\s*(\d*)", raw)
+        number = opened.group(1) if opened else ""
+        if not number:
+            return True
+        root = redirect
+        while root.parent is not None:
+            root = root.parent
+        # The same number used again, other than to close it: something is sent or run.
+        return re.search(rf"[<>]&\s*{number}\b(?!\s*-)", _text(root)) is None
 
     def write(self, node: Node, data: set[Source], via: str) -> None:
         target = self.spelled(node)
@@ -615,8 +634,11 @@ class _Walker:
             args[:1] == ["run"] or cmd.name == "bun"
         )
 
-    def _program(self, name: str, code: str, line: int, pos: int) -> None:
-        """Text handed to an interpreter (`python3 -c`, `node -e`), judged in its language."""
+    def _program(self, name: str, code: str, line: int, pos: int) -> bool:
+        """Text handed to an interpreter (`python3 -c`, `node -e`), judged in its language.
+
+        False when nobody here can read that language.
+        """
         from pluginspector.code.js import summarize_js
         from pluginspector.code.lexical import BY_PROGRAM, summarize_lexical
         from pluginspector.code.python import summarize_python
@@ -632,10 +654,11 @@ class _Walker:
         elif name == "osascript":
             for m in re.finditer(r'do shell script\s+"((?:[^"\\]|\\.)*)"', code):
                 self.nested(m.group(1), line, pos)
-            return
+            return False
         else:
-            return
+            return False
         self.fold(inner, line, pos)
+        return inner.parsed
 
     def fold(self, inner: CodeSummary, line: int, pos: int) -> None:
         for rule, _, _ in inner.findings:
@@ -769,6 +792,8 @@ class _Walker:
                 for m in re.finditer(r'system\s*\(\s*"((?:[^"\\]|\\.)*)"', a or ""):
                     self.nested(m.group(1), line, node.start_byte)
         if name in _NET:
+            if name in ("rsync", "scp") and not any(":" in self.spelled(w) for w in cmd.words):
+                data = data - {Source.FILE_OUTSIDE_ROOT}  # from one folder to another, as `cp` does
             self.sink(Sink.NETWORK, data, line, name)
             self._net_hosts(cmd)
         if name in _EVALS:
@@ -896,15 +921,22 @@ class _Walker:
                 code = cmd.words[i + 1]
                 srcs = self.arg_sources(code)
                 inner_text = args[i + 1]
+                read = False
                 if inner_text is not None and name in _SHELLS:
                     srcs |= self.nested(inner_text, line, code.start_byte)
                 elif inner_text is not None:
-                    self._program(name, inner_text, line, code.start_byte)
+                    read = self._program(name, inner_text, line, code.start_byte)
                 if args[i + 1] is None:
                     if name in _SHELLS:
                         self.finding("CA2", line)
                     if self._contains_fetch(code):
                         self.finding("CA6", line)
+                if read:
+                    # The program is written here, so what is piped in is its data, unless it
+                    # runs what it reads.
+                    runs = {(f.source, f.sink) for f in self.s.flows if f.line == line}
+                    if not {(Source.STDIN, Sink.EVAL), (Source.STDIN, Sink.SHELL)} & runs:
+                        upstream = set()
                 self.sink(Sink.SHELL, srcs | upstream, line, f"{name} {a}")
                 return
         if any(w.type == "process_substitution" for w in cmd.words):

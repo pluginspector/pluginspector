@@ -309,8 +309,21 @@ class NotChecked(BaseModel):
 
     # package: code it downloads · program: software that has to be on the computer already
     # server: what happens to data there · address: code that connects, to where is not written
-    kind: Literal["package", "program", "server", "address"]
+    # link: a file or repository elsewhere that the plugin tells the agent to use
+    kind: Literal["package", "program", "server", "address", "link"]
     name: str
+
+
+class FollowedLink(BaseModel):
+    """A file or repository the plugin links to, scanned too (``--follow-links``)."""
+
+    address: str
+    kind: Literal["file", "repository"]
+    verdict: Verdict | None = None  # None: it could not be fetched, see ``error``
+    score: int | None = None
+    problems: list[str] = []  # titles of the serious findings in it
+    linked_from: str | None = None  # another followed link, or None for the plugin itself
+    error: str | None = None
 
 
 class RiskAssessment(BaseModel):
@@ -377,6 +390,8 @@ class PluginReport(BaseModel):
     analysis_completeness: AnalysisCompleteness
     # Outside every scan of files, also of a complete one.
     not_checked: list[NotChecked] = []
+    # With `--follow-links`: what the links lead to.
+    followed_links: list[FollowedLink] = []
     llm_usage: LlmUsage | None = None
     dependencies: DependencyReport | None = None
     llm: LlmReport | None = None

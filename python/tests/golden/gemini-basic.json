@@ -32,6 +32,7 @@
       "change": null,
       "dependencies": null,
       "findings": [],
+      "followed_links": [],
       "llm": null,
       "llm_usage": null,
       "not_checked": [
